@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, CalendarDays, Check, LayoutGrid, MapPin, Pencil, Plus, Ticket, Undo2 } from 'lucide-react'
+import { ArrowLeft, BookOpen, CalendarDays, Check, LayoutGrid, MapPin, Pencil, Plus, Ticket, Undo2 } from 'lucide-react'
 import {
   supabase,
   type BudgetLine,
@@ -18,10 +18,13 @@ import { dueState, formatTime, relativeDue, shortDate, twd, ymd } from '../lib/d
 import { removeReceipts } from '../lib/receipts'
 import { useUI } from '../lib/ui'
 import { useAuth } from '../auth/AuthProvider'
-import Avatar from '../components/Avatar'
 import ProjectDrawer from '../components/ProjectDrawer'
 import TxnDrawer from '../components/TxnDrawer'
 import RegistrationTab from './project/RegistrationTab'
+import PostsTab from './project/PostsTab'
+import { AvatarStack } from '../components/MemberPicker'
+import EmojiPicker from '../components/EmojiPicker'
+import { projectLeads, todoOwners } from '../lib/todo'
 import EventDialog, { draftFromEvent, newDraft, type EventDraft } from '../components/EventDialog'
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
@@ -35,7 +38,8 @@ export default function ProjectDetail() {
   const fin = useFinance()
   const isAdmin = profile?.role === 'admin'
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') === 'reg' ? 'reg' : 'overview'
+  const tabParam = params.get('tab')
+  const tab = tabParam === 'reg' || tabParam === 'posts' ? tabParam : 'overview'
 
   const [project, setProject] = useState<Project | null>(null)
   const [missing, setMissing] = useState(false)
@@ -47,6 +51,7 @@ export default function ProjectDetail() {
   const [eventDraft, setEventDraft] = useState<EventDraft | null>(null)
   const [newTodo, setNewTodo] = useState('')
   const [showDone, setShowDone] = useState(false)
+  const todoInput = useRef<HTMLInputElement>(null)
 
   const load = useCallback(async () => {
     const [p, l, t, e] = await Promise.all([
@@ -101,7 +106,9 @@ export default function ProjectDetail() {
   if (!project) return <div className="skeleton" style={{ height: 240 }} />
 
   const st = statusOf(project.status)
-  const lead = members.find((m) => m.id === project.lead_id)
+  const leads = projectLeads(project)
+    .map((uid) => members.find((m) => m.id === uid))
+    .filter((m) => m !== undefined)
   const used = project.budget ? expense / project.budget : 0
   const openTodos = todos.filter((t) => t.status !== 'done')
   const shownTodos = showDone ? todos : openTodos
@@ -186,9 +193,9 @@ export default function ProjectDetail() {
                 <MapPin size={14} /> {project.location}
               </span>
             )}
-            {lead && (
+            {leads.length > 0 && (
               <span>
-                <Avatar profile={lead} size={18} /> {lead.display_name} 負責
+                <AvatarStack people={leads} size={18} max={4} /> {leads.map((m) => m.display_name).join('、')} 負責
               </span>
             )}
           </div>
@@ -217,7 +224,17 @@ export default function ProjectDetail() {
           <Ticket size={15} /> 報名與報到
           {project.reg_enabled && <span className="tab-badge live">開放中</span>}
         </button>
+        <button
+          role="tab"
+          aria-selected={tab === 'posts'}
+          className={tab === 'posts' ? 'on' : ''}
+          onClick={() => setParams({ tab: 'posts' }, { replace: true })}
+        >
+          <BookOpen size={15} /> 活動日誌
+        </button>
       </div>
+
+      {tab === 'posts' && <PostsTab project={project} members={members} meId={profile?.id} isAdmin={isAdmin} />}
 
       {tab === 'reg' && (
         <RegistrationTab project={project} accounts={fin.accounts} isAdmin={isAdmin} onProjectSaved={load} />
@@ -350,15 +367,17 @@ export default function ProjectDetail() {
                 <form className="quick-add" onSubmit={addTodo}>
                   <Plus size={15} className="muted" />
                   <input
+                    ref={todoInput}
                     placeholder="新增這個活動的待辦，按 Enter"
                     value={newTodo}
                     onChange={(e) => setNewTodo(e.target.value)}
                   />
+                  <EmojiPicker target={todoInput} value={newTodo} onInsert={setNewTodo} />
                 </form>
                 <ul className="task-list">
                   {shownTodos.map((t) => {
                     const ds = t.status === 'done' ? null : dueState(t.due_date)
-                    const who = members.find((m) => m.id === t.assignee_id)
+                    const who = todoOwners(t).map((uid) => members.find((m) => m.id === uid))
                     return (
                       <li key={t.id} className={t.status === 'done' ? 'done' : ''}>
                         <button
@@ -371,7 +390,7 @@ export default function ProjectDetail() {
                         <span className="task-title">{t.title}</span>
                         {t.status === 'doing' && <span className="chip">進行中</span>}
                         {t.due_date && <span className={`chip due ${ds ?? ''}`}>{relativeDue(t.due_date)}</span>}
-                        {who && <Avatar profile={who} size={20} />}
+                        {who.length > 0 && <AvatarStack people={who} size={20} />}
                       </li>
                     )
                   })}

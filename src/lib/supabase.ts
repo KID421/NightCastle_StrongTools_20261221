@@ -32,6 +32,8 @@ export interface Todo {
   description: string | null
   status: TodoStatus
   assignee_id: string | null
+  /** 所有負責人，第一位＝assignee_id（0013） */
+  assignee_ids?: string[]
   due_date: string | null
   position: number
   priority: number
@@ -118,6 +120,8 @@ export interface Project {
   color: string
   budget: number
   lead_id: string | null
+  /** 所有負責人，第一位＝lead_id（0013） */
+  lead_ids?: string[]
   created_by: string | null
   created_at: string
   reg_enabled: boolean
@@ -125,6 +129,18 @@ export interface Project {
   reg_intro: string | null
   reg_deadline: string | null
   reg_account_id: string | null
+}
+
+export interface ProjectPost {
+  id: string
+  project_id: string
+  title: string
+  body: string
+  photos: string[]
+  happened_on: string
+  author_id: string | null
+  created_at: string
+  updated_at: string
 }
 
 export interface BudgetLine {

@@ -3,11 +3,13 @@ import { AlignLeft, Calendar as CalIcon, Flag, FolderKanban, Plus, Search, Trash
 import { supabase, type Todo, type TodoStatus } from '../lib/supabase'
 import { nameOf, useMembers } from '../lib/members'
 import { dueState, relativeDue } from '../lib/date'
-import { priorities, statuses } from '../lib/todo'
+import { priorities, statuses, todoOwners } from '../lib/todo'
 import { useRealtime } from '../lib/realtime'
 import { useUI } from '../lib/ui'
 import { useAuth } from '../auth/AuthProvider'
 import Avatar from '../components/Avatar'
+import MemberPicker, { AvatarStack } from '../components/MemberPicker'
+import EmojiPicker from '../components/EmojiPicker'
 import Drawer from '../components/Drawer'
 import { useProjects } from '../lib/projects'
 import type { Project } from '../lib/supabase'
@@ -63,9 +65,10 @@ export default function Todos() {
     const q = query.trim().toLowerCase()
     return todos.filter((t) => {
       if (q && !`${t.title} ${t.description ?? ''}`.toLowerCase().includes(q)) return false
-      if (who === 'me' && t.assignee_id !== profile?.id) return false
-      if (who === 'none' && t.assignee_id) return false
-      if (!['all', 'me', 'none'].includes(who) && t.assignee_id !== who) return false
+      const owners = todoOwners(t)
+      if (who === 'me' && !owners.includes(profile?.id ?? '')) return false
+      if (who === 'none' && owners.length) return false
+      if (!['all', 'me', 'none'].includes(who) && !owners.includes(who)) return false
       if (t.priority < minPriority) return false
       return true
     })
@@ -77,10 +80,10 @@ export default function Todos() {
     if (!title) return setAdding(null)
     const colPositions = todos.filter((t) => t.status === status).map((t) => t.position)
     const position = colPositions.length ? Math.min(...colPositions) - 1 : 0
-    const assignee_id = who !== 'all' && who !== 'none' ? (who === 'me' ? profile?.id : who) : null
+    const assignee_id = (who !== 'all' && who !== 'none' ? (who === 'me' ? profile?.id : who) : null) ?? null
     const { data, error } = await supabase
       .from('todos')
-      .insert({ title, status, position, assignee_id })
+      .insert({ title, status, position, assignee_id, assignee_ids: assignee_id ? [assignee_id] : [] })
       .select()
       .single()
     if (error) return toast(error.message, 'error')
@@ -140,7 +143,7 @@ export default function Todos() {
   const open = todos.find((t) => t.id === openId) ?? null
   const counts = {
     all: todos.length,
-    me: todos.filter((t) => t.assignee_id === profile?.id && t.status !== 'done').length,
+    me: todos.filter((t) => todoOwners(t).includes(profile?.id ?? '') && t.status !== 'done').length,
   }
 
   return (
@@ -233,7 +236,7 @@ export default function Todos() {
               </div>
 
               {adding === col.status && (
-                <form className="quick-add" onSubmit={(e) => add(e, col.status)}>
+                <form className="quick-add with-emoji" onSubmit={(e) => add(e, col.status)}>
                   <input
                     ref={addInput}
                     placeholder="輸入標題後按 Enter，Esc 取消"
@@ -247,6 +250,7 @@ export default function Todos() {
                     }}
                     onBlur={() => !newTitle.trim() && setAdding(null)}
                   />
+                  <EmojiPicker target={addInput} value={newTitle} onInsert={setNewTitle} />
                 </form>
               )}
 
@@ -255,7 +259,7 @@ export default function Todos() {
                   Array.from({ length: 2 }, (_, i) => <div key={i} className="card skeleton" style={{ height: 76 }} />)}
                 {items.map((t) => {
                   const idx = others.indexOf(t)
-                  const assignee = members.find((m) => m.id === t.assignee_id)
+                  const owners = todoOwners(t).map((id) => members.find((m) => m.id === id))
                   const ds = t.status === 'done' ? null : dueState(t.due_date)
                   const pr = priorities[t.priority] ?? priorities[0]
                   return (
@@ -300,7 +304,7 @@ export default function Todos() {
                           )}
                           {t.description && <AlignLeft size={13} className="muted" aria-label="有說明" />}
                           <span style={{ flex: 1 }} />
-                          <Avatar profile={assignee} size={22} />
+                          <AvatarStack people={owners} size={22} />
                         </div>
                       </div>
                     </div>
@@ -351,6 +355,8 @@ function TodoDrawer({
 }) {
   const [title, setTitle] = useState(todo.title)
   const [desc, setDesc] = useState(todo.description ?? '')
+  const titleRef = useRef<HTMLTextAreaElement>(null)
+  const descRef = useRef<HTMLTextAreaElement>(null)
 
   return (
     <Drawer
@@ -366,14 +372,26 @@ function TodoDrawer({
         </button>
       }
     >
-      <textarea
-        className="title-input"
-        rows={1}
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        onBlur={() => title.trim() && title !== todo.title && onPatch({ title: title.trim() })}
-        onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), (e.target as HTMLElement).blur())}
-      />
+      <div className="with-emoji">
+        <textarea
+          ref={titleRef}
+          className="title-input"
+          rows={1}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          onBlur={() => title.trim() && title !== todo.title && onPatch({ title: title.trim() })}
+          onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), (e.target as HTMLElement).blur())}
+        />
+        <EmojiPicker
+          size={18}
+          target={titleRef}
+          value={title}
+          onInsert={(v) => {
+            setTitle(v)
+            if (v.trim()) onPatch({ title: v.trim() })
+          }}
+        />
+      </div>
 
       <div className="props">
         <span className="prop-label">狀態</span>
@@ -403,14 +421,11 @@ function TodoDrawer({
         </div>
 
         <span className="prop-label">負責人</span>
-        <select value={todo.assignee_id ?? ''} onChange={(e) => onPatch({ assignee_id: e.target.value || null })}>
-          <option value="">未指派</option>
-          {members.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.display_name}
-            </option>
-          ))}
-        </select>
+        <MemberPicker
+          members={members}
+          value={todoOwners(todo)}
+          onChange={(ids) => onPatch({ assignee_ids: ids, assignee_id: ids[0] ?? null })}
+        />
 
         <span className="prop-label">活動專案</span>
         <select value={todo.project_id ?? ''} onChange={(e) => onPatch({ project_id: e.target.value || null })}>
@@ -440,14 +455,25 @@ function TodoDrawer({
       </div>
 
       <span className="prop-label">說明</span>
-      <textarea
-        className="desc-input"
-        rows={8}
-        placeholder="補充細節、連結、檢查清單…"
-        value={desc}
-        onChange={(e) => setDesc(e.target.value)}
-        onBlur={() => desc !== (todo.description ?? '') && onPatch({ description: desc.trim() || null })}
-      />
+      <div className="with-emoji overlay">
+        <textarea
+          ref={descRef}
+          className="desc-input"
+          rows={8}
+          placeholder="補充細節、連結、檢查清單…"
+          value={desc}
+          onChange={(e) => setDesc(e.target.value)}
+          onBlur={() => desc !== (todo.description ?? '') && onPatch({ description: desc.trim() || null })}
+        />
+        <EmojiPicker
+          target={descRef}
+          value={desc}
+          onInsert={(v) => {
+            setDesc(v)
+            onPatch({ description: v.trim() || null })
+          }}
+        />
+      </div>
     </Drawer>
   )
 }

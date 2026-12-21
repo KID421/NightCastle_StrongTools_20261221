@@ -753,3 +753,79 @@ table.members { table-layout: fixed; }
 }
 .coarse-only { display: none; }
 @media (pointer: coarse) { .coarse-only { display: inline; } .fine-only { display: none; } }
+
+/* ===== 浮動面板、負責人複選、Emoji ===== */
+.popover { background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 12px; box-shadow: var(--shadow-pop); display: flex; flex-direction: column; overflow: hidden; animation: fade 0.12s; }
+.avatar-stack { display: inline-flex; align-items: center; }
+.avatar-stack > * + * { margin-left: -6px; }
+.avatar-stack > * { box-shadow: 0 0 0 2px var(--panel); }
+.avatar.more { background: var(--hover); color: var(--muted); font-weight: 600; }
+.member-picker { min-width: 0; }
+.picker-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; background: var(--panel-2); border: 1px solid var(--line-2); color: var(--text); font-weight: 400; padding: 0.4rem 0.6rem; min-height: 36px; text-align: left; }
+.picker-btn:hover { background: var(--hover); }
+.picked-names { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.picker-search { margin: 0.5rem 0.5rem 0; }
+.picker-list { overflow-y: auto; padding: 0.35rem; display: flex; flex-direction: column; gap: 1px; }
+.picker-item { display: flex; align-items: center; justify-content: flex-start; gap: 0.55rem; background: transparent; color: var(--text); font-weight: 400; padding: 0.4rem 0.5rem; border-radius: 8px; text-align: left; }
+.picker-item:hover { background: var(--hover); }
+.picker-item.on { background: var(--accent-soft); }
+.picker-item .chip { margin-left: auto; }
+.picker-check { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--line-2); display: grid; place-items: center; flex: none; }
+.picker-check.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.picker-empty { padding: 0.5rem; }
+.picker-foot { display: flex; align-items: center; justify-content: space-between; padding: 0.35rem 0.5rem; border-top: 1px solid var(--line); }
+.emoji-btn { color: var(--muted); }
+.emoji-btn:hover { color: var(--accent); }
+.emoji-tabs { display: flex; gap: 2px; padding: 0.35rem; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.emoji-tabs button { background: transparent; padding: 0.25rem 0.4rem; font-size: 1.05rem; border-radius: 7px; opacity: 0.6; }
+.emoji-tabs button:hover { background: var(--hover); opacity: 1; }
+.emoji-tabs button.on { background: var(--accent-soft); opacity: 1; }
+.emoji-title { padding: 0.4rem 0.6rem 0; }
+.emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); padding: 0.3rem 0.4rem 0.5rem; overflow-y: auto; }
+.emoji-cell { background: transparent; font-size: 1.35rem; line-height: 1; padding: 0.3rem 0; border-radius: 8px; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
+.emoji-cell:hover { background: var(--hover); transform: scale(1.15); }
+.with-emoji { position: relative; display: flex; align-items: flex-start; gap: 0.25rem; }
+.with-emoji > input, .with-emoji > textarea { flex: 1; min-width: 0; }
+.with-emoji.overlay > .emoji-btn { position: absolute; right: 6px; bottom: 6px; }
+.with-emoji.overlay > textarea { padding-right: 2.4rem; }
+
+/* ===== 活動日誌 ===== */
+.posts .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.posts .section-head h2 { margin: 0 0 0.15rem; }
+.post-list { display: flex; flex-direction: column; gap: 1.25rem; max-width: 760px; }
+.post-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 1.1rem 1.25rem 1.25rem; box-shadow: var(--shadow); position: relative; }
+.post-card::before { content: ''; position: absolute; left: 0; top: 18px; bottom: 18px; width: 3px; border-radius: 0 3px 3px 0; background: var(--pc, var(--accent)); opacity: 0.8; }
+.post-date { font-size: 0.78rem; color: var(--pc, var(--accent)); font-weight: 600; letter-spacing: 0.03em; }
+.post-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; }
+.post-head h3 { margin: 0.15rem 0 0.25rem; font-size: 1.2rem; line-height: 1.4; }
+.post-author { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.75rem; }
+.post-body { white-space: pre-wrap; word-break: break-word; line-height: 1.75; color: var(--text); font-size: 0.98rem; }
+.post-photos { display: grid; gap: 4px; border-radius: 12px; overflow: hidden; margin-bottom: 0.9rem; grid-template-columns: repeat(6, 1fr); grid-auto-rows: 120px; }
+.post-photo { position: relative; padding: 0; border: 0; border-radius: 0; background: var(--panel-2); overflow: hidden; cursor: zoom-in; grid-column: span 2; }
+.post-photo:hover { background: var(--panel-2); }
+.post-photo img, .post-photo .skeleton { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.25s var(--ease); }
+.post-photo:hover img { transform: scale(1.03); }
+.post-photos.n1 { grid-auto-rows: 340px; }
+.post-photos.n1 .post-photo { grid-column: span 6; }
+.post-photos.n2 { grid-auto-rows: 240px; }
+.post-photos.n2 .post-photo { grid-column: span 3; }
+.post-photos.n3 { grid-auto-rows: 150px; }
+.post-photos.n3 .post-photo:first-child { grid-column: span 4; grid-row: span 2; }
+.post-photos.n4 .post-photo:first-child { grid-column: span 6; grid-row: span 2; }
+.post-photos.n5 .post-photo:nth-child(-n + 2) { grid-column: span 3; grid-row: span 2; }
+.post-more { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(5, 6, 12, 0.55); color: #fff; font-size: 1.5rem; font-weight: 700; }
+.post-editor { min-height: 220px; line-height: 1.7; }
+.gallery-nav { position: fixed; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; padding: 0; background: rgba(255, 255, 255, 0.1); color: #fff; }
+.gallery-nav:hover { background: rgba(255, 255, 255, 0.2); }
+.gallery-nav.prev { left: 1rem; }
+.gallery-nav.next { right: 1rem; }
+.gallery .lightbox-bar span { display: inline-flex; align-items: center; gap: 0.3rem; }
+@media (max-width: 640px) {
+  .post-card { padding: 0.9rem 0.95rem 1rem; }
+  .post-photos { grid-auto-rows: 90px; }
+  .post-photos.n1 { grid-auto-rows: 240px; }
+  .post-photos.n2 { grid-auto-rows: 160px; }
+  .post-photos.n3 { grid-auto-rows: 110px; }
+  .gallery-nav { display: none; }
+}

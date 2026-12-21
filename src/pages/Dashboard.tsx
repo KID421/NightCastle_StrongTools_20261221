@@ -40,7 +40,7 @@ export default function Dashboard() {
       supabase
         .from('todos')
         .select('*')
-        .eq('assignee_id', profile.id)
+        .contains('assignee_ids', [profile.id])
         .neq('status', 'done')
         .order('due_date', { ascending: true, nullsFirst: false })
         .order('priority', { ascending: false }),

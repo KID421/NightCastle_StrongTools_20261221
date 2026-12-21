@@ -9,7 +9,8 @@ import { colorHex } from '../lib/colors'
 import { twd } from '../lib/date'
 import { useUI } from '../lib/ui'
 import { useAuth } from '../auth/AuthProvider'
-import Avatar from '../components/Avatar'
+import { AvatarStack } from '../components/MemberPicker'
+import { projectLeads } from '../lib/todo'
 import ProjectDrawer from '../components/ProjectDrawer'
 
 type Filter = 'current' | 'done' | 'all'
@@ -125,7 +126,7 @@ export default function Projects() {
           const s = stats.get(p.id) ?? { income: 0, expense: 0, todos: 0, done: 0, events: 0 }
           const st = statusOf(p.status)
           const used = p.budget ? s.expense / p.budget : 0
-          const lead = members.find((m) => m.id === p.lead_id)
+          const leads = projectLeads(p).map((id) => members.find((m) => m.id === id))
           return (
             <Link
               key={p.id}
@@ -137,7 +138,7 @@ export default function Projects() {
                 <span className="project-pill" style={{ ['--sc' as string]: st.color }}>
                   {st.label}
                 </span>
-                {lead && <Avatar profile={lead} size={22} />}
+                {leads.length > 0 && <AvatarStack people={leads} size={22} />}
               </div>
               <h3>{p.name}</h3>
               <div className="project-meta muted">
@@ -181,7 +182,12 @@ export default function Projects() {
 
       {creating && (
         <ProjectDrawer
-          project={{ status: 'planning', color: 'violet', lead_id: profile?.id ?? null }}
+          project={{
+            status: 'planning',
+            color: 'violet',
+            lead_id: profile?.id ?? null,
+            lead_ids: profile ? [profile.id] : [],
+          }}
           lines={[]}
           members={members}
           isAdmin={profile?.role === 'admin'}

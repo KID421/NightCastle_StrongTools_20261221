@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 
 const BUCKET = 'receipts'
+export const PHOTO_BUCKET = 'project-photos'
 const MAX_SIDE = 1600
 
 /** 上傳前在瀏覽器縮圖壓縮成 JPEG，節省免費方案的儲存空間 */
@@ -29,30 +30,30 @@ async function compress(file: File): Promise<Blob> {
   }
 }
 
-export async function uploadReceipt(txnId: string, file: File) {
+export async function uploadReceipt(txnId: string, file: File, bucket = BUCKET) {
   const blob = await compress(file)
   const ext = blob.type === 'image/jpeg' ? 'jpg' : (file.name.split('.').pop() ?? 'img').toLowerCase()
   const path = `${txnId}/${crypto.randomUUID()}.${ext}`
-  const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: blob.type || file.type })
+  const { error } = await supabase.storage.from(bucket).upload(path, blob, { contentType: blob.type || file.type })
   if (error) throw error
   return path
 }
 
-export async function removeReceipts(paths: string[]) {
+export async function removeReceipts(paths: string[], bucket = BUCKET) {
   if (!paths.length) return
-  const { error } = await supabase.storage.from(BUCKET).remove(paths)
+  const { error } = await supabase.storage.from(bucket).remove(paths)
   if (error) throw error
 }
 
 /** 私人檔案用限時網址顯示 */
-export function useSignedUrls(paths: string[]) {
+export function useSignedUrls(paths: string[], bucket = BUCKET) {
   const [urls, setUrls] = useState<Record<string, string>>({})
   const key = paths.join('|')
   useEffect(() => {
     if (!paths.length) return
     let alive = true
     supabase.storage
-      .from(BUCKET)
+      .from(bucket)
       .createSignedUrls(paths, 3600)
       .then(({ data }) => {
         if (!alive || !data) return
@@ -63,6 +64,6 @@ export function useSignedUrls(paths: string[]) {
     return () => {
       alive = false
     }
-  }, [key])
+  }, [key, bucket])
   return urls
 }
