@@ -397,3 +397,64 @@ table.members { table-layout: fixed; }
   .agenda-day { grid-template-columns: 1fr; }
   .agenda-time { width: 90px; }
 }
+
+/* ---------- 記帳分頁、資產、代墊 ---------- */
+.tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--line); margin-bottom: 1.25rem; }
+.tabs button { background: transparent; color: var(--muted); border-radius: 0; padding: 0.6rem 0.9rem; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs button:hover { color: var(--text); background: transparent; }
+.tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
+.tabs button.on svg { color: var(--accent); }
+.tab-badge { background: rgba(242, 169, 59, 0.18); color: var(--warn); font-size: 0.72rem; border-radius: 999px; padding: 0 7px; font-weight: 600; }
+.asset-hero { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+.asset-hero > div { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 1.1rem 1.25rem; display: flex; flex-direction: column; gap: 0.15rem; box-shadow: var(--shadow); }
+.asset-hero > div:first-child { background: linear-gradient(135deg, rgba(139, 123, 255, 0.18), var(--panel) 70%); border-color: rgba(139, 123, 255, 0.35); }
+.asset-hero small { color: var(--muted); display: inline-flex; align-items: center; gap: 0.3rem; }
+.asset-hero strong { font-size: 1.7rem; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.asset-hero span { font-size: 0.8rem; }
+.warn-text { color: var(--warn); }
+.small-text { font-size: 0.82rem; margin: 0; }
+.section-head { display: flex; align-items: center; justify-content: space-between; margin: 1.25rem 0 0.6rem; }
+.section-head h3 { margin: 0; }
+.account-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.75rem; }
+.account-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.55rem; cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+.account-card:hover { border-color: var(--line-2); background: var(--panel-2); }
+.account-card.on { border-color: var(--accent); background: var(--accent-soft); }
+.account-card.archived { opacity: 0.55; }
+.account-card > strong { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.account-top { display: flex; align-items: center; gap: 0.6rem; }
+.account-name { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.account-name span { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-icon { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: rgba(51, 140, 237, 0.15); color: #6fb0f5; flex: none; }
+.account-icon.cash { background: rgba(62, 196, 126, 0.15); color: var(--pos); }
+.account-icon.ewallet { background: rgba(231, 102, 36, 0.15); color: #f0905c; }
+.account-icon.other { background: var(--line); color: var(--muted); }
+.share-track { height: 4px; background: var(--panel-2); border-radius: 2px; overflow: hidden; }
+.share-track div { height: 100%; background: var(--accent); border-radius: 2px; }
+.transfer-flow, .repay-flow { display: flex; align-items: center; gap: 0.6rem; }
+.transfer-flow select, .repay-flow select { flex: 1; min-width: 0; }
+.repay-to { flex: 1; display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.65rem; border: 1px solid var(--line-2); border-radius: 8px; background: var(--bg); }
+.advance-note { font-size: 0.82rem; margin: 0; padding: 0.55rem 0.75rem; border-radius: 8px; background: rgba(242, 169, 59, 0.08); border: 1px solid rgba(242, 169, 59, 0.25); color: #e9c48a; display: flex; gap: 0.4rem; align-items: center; }
+.advance-note.done { background: rgba(62, 196, 126, 0.08); border-color: rgba(62, 196, 126, 0.25); color: #8ee0b5; }
+.tag.owed { color: var(--warn); border-color: rgba(242, 169, 59, 0.35); }
+.tag.repaid { color: var(--pos); border-color: rgba(62, 196, 126, 0.3); }
+.advance-layout { display: grid; grid-template-columns: 300px 1fr; gap: 1rem; align-items: start; }
+.advance-people { display: flex; flex-direction: column; gap: 0.5rem; }
+.person-card { display: flex; align-items: center; gap: 0.7rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 0.75rem 0.9rem; color: var(--text); font-weight: 400; text-align: left; justify-content: flex-start; }
+.person-card:hover { background: var(--panel-2); border-color: var(--line-2); }
+.person-card.on { border-color: var(--accent); background: var(--accent-soft); }
+.person-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.person-text span { font-weight: 500; }
+.person-card strong { font-variant-numeric: tabular-nums; }
+.advance-detail { display: flex; flex-direction: column; gap: 0.75rem; }
+.advance-items { list-style: none; margin: 0; padding: 0; }
+.advance-items li { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0; border-bottom: 1px solid var(--line); }
+.advance-items li:last-child { border-bottom: 0; }
+.advance-item-body { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.6rem; background: transparent; color: var(--text); font-weight: 400; padding: 0.15rem 0.3rem; justify-content: flex-start; }
+.advance-item-body:hover { background: var(--hover); }
+.repay-box { display: flex; flex-direction: column; gap: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
+.repay-btn { padding: 0.7rem; font-size: 1rem; }
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
+@media (max-width: 860px) {
+  .advance-layout { grid-template-columns: 1fr; }
+  .tabs { overflow-x: auto; }
+}

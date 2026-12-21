@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertCircle, ArrowRight, CalendarDays, Check, CheckSquare, Flag, Wallet } from 'lucide-react'
+import { AlertCircle, ArrowRight, CalendarDays, Check, CheckSquare, Flag, Landmark, Wallet } from 'lucide-react'
 import { useAuth } from '../auth/AuthProvider'
 import { supabase, type CalendarEvent, type Todo, type Transaction } from '../lib/supabase'
 import { addDays, dueState, formatTime, relativeDue, twd, ymd } from '../lib/date'
@@ -8,6 +8,7 @@ import { colorHex } from '../lib/colors'
 import { priorities } from '../lib/todo'
 import { useRealtime } from '../lib/realtime'
 import { useUI } from '../lib/ui'
+import { accountBalances, outstandingByMember, useFinance } from '../lib/finance'
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
 
@@ -27,6 +28,7 @@ export default function Dashboard() {
   const [upcoming, setUpcoming] = useState<CalendarEvent[]>([])
   const [monthTxns, setMonthTxns] = useState<Transaction[]>([])
   const [loaded, setLoaded] = useState(false)
+  const fin = useFinance()
 
   const load = useCallback(async () => {
     if (!profile) return
@@ -88,6 +90,8 @@ export default function Dashboard() {
   const inc = monthTxns.filter((r) => r.kind === 'income').reduce((s, r) => s + r.amount, 0)
   const exp = monthTxns.filter((r) => r.kind === 'expense').reduce((s, r) => s + r.amount, 0)
   const now = new Date()
+  const totalAssets = [...accountBalances(fin).values()].reduce((a, b) => a + b, 0)
+  const myOwed = profile ? (outstandingByMember(fin.txns).get(profile.id) ?? []).reduce((a, t) => a + t.amount, 0) : 0
 
   return (
     <section className="page">
@@ -123,6 +127,13 @@ export default function Dashboard() {
           </span>
           <small>未來 7 天活動</small>
           <strong>{loaded ? thisWeek : '–'}</strong>
+        </Link>
+        <Link to="/ledger?tab=accounts" className="kpi">
+          <span className="kpi-icon">
+            <Landmark size={18} />
+          </span>
+          <small>夜城總資產{myOwed > 0 && ` · 欠你 ${twd(myOwed)}`}</small>
+          <strong>{fin.loaded ? twd(totalAssets) : '–'}</strong>
         </Link>
         <Link to="/ledger" className="kpi">
           <span className="kpi-icon">
