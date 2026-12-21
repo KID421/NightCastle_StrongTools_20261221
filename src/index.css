@@ -599,3 +599,26 @@ table.members { table-layout: fixed; }
   .stat strong { font-size: 1.15rem; }
   .project-hero { padding: 1rem; }
 }
+
+/* ---------- 通知設定 ---------- */
+.settings-page { max-width: 760px; }
+.settings-block { display: flex; flex-direction: column; gap: 0.7rem; margin-bottom: 1rem; }
+.settings-block h3 { margin: 0; }
+.settings-row { display: flex; align-items: center; gap: 0.8rem; padding: 0.35rem 0; }
+.settings-row.clickable { cursor: pointer; border-bottom: 1px solid var(--line); padding: 0.6rem 0; }
+.settings-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.settings-icon { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); flex: none; }
+.switch { position: relative; width: 40px; height: 22px; flex: none; }
+.switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--line-2); transition: background 0.15s; }
+.switch span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 0.15s var(--ease); }
+.switch input:checked + span { background: var(--accent); }
+.switch input:checked + span::after { transform: translateX(18px); }
+.switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.grow { flex: 1; min-width: 0; }
+.howto { font-size: 0.88rem; color: var(--muted); }
+.howto summary { cursor: pointer; color: var(--accent); }
+.howto ol { margin: 0.5rem 0; padding-left: 1.3rem; display: flex; flex-direction: column; gap: 0.2rem; }
+.result-list { list-style: none; margin: 0; padding: 0; }
+.result-list li { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0; border-bottom: 1px solid var(--line); font-size: 0.88rem; }
+.result-list li:last-child { border-bottom: 0; }

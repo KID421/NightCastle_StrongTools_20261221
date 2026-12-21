@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
+  Bell,
   CalendarDays,
   CheckSquare,
   FolderKanban,
@@ -29,7 +30,15 @@ export default function Layout() {
 
   useEffect(() => setOpen(false), [location.pathname])
 
-  const nav = [...links, ...(profile?.role === 'admin' ? [{ to: '/members', label: '成員管理', icon: Users }] : [])]
+  const nav = [
+    ...links,
+    ...(profile?.role === 'admin'
+      ? [
+          { to: '/members', label: '成員管理', icon: Users },
+          { to: '/settings', label: '通知設定', icon: Bell },
+        ]
+      : []),
+  ]
 
   return (
     <div className="shell">

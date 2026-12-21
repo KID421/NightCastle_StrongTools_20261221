@@ -11,6 +11,7 @@ import Calendar from './pages/Calendar'
 import Ledger from './pages/Ledger'
 import Projects from './pages/Projects'
 import ProjectDetail from './pages/ProjectDetail'
+import Settings from './pages/Settings'
 
 export default function App() {
   const { session, profile, loading, profileError, refreshProfile, signOut } = useAuth()
@@ -52,6 +53,7 @@ export default function App() {
         <Route path="calendar" element={<Calendar />} />
         <Route path="ledger" element={<Ledger />} />
         <Route path="members" element={profile.role === 'admin' ? <Members /> : <Navigate to="/" replace />} />
+        <Route path="settings" element={profile.role === 'admin' ? <Settings /> : <Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
