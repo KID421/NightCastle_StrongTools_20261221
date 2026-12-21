@@ -1,10 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Clock, MapPin, AlignLeft, Trash2, FolderKanban } from 'lucide-react'
 import { useProjects } from '../lib/projects'
 import { useUI } from '../lib/ui'
 import { supabase, type CalendarEvent } from '../lib/supabase'
 import { eventColors } from '../lib/colors'
 import { ymd } from '../lib/date'
+import EmojiPicker from './EmojiPicker'
 
 export interface EventDraft {
   id?: string
@@ -68,6 +69,8 @@ export default function EventDialog({ draft, onClose, onSaved }: Props) {
   const [saving, setSaving] = useState(false)
   const { toast, confirm } = useUI()
   const { projects } = useProjects()
+  const titleRef = useRef<HTMLInputElement>(null)
+  const descRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -121,13 +124,17 @@ export default function EventDialog({ draft, onClose, onSaved }: Props) {
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
       <form className="modal" onMouseDown={(e) => e.stopPropagation()} onSubmit={save}>
-        <input
-          className="modal-title"
-          autoFocus
-          placeholder="新增標題"
-          value={d.title}
-          onChange={(e) => set('title', e.target.value)}
-        />
+        <div className="with-emoji">
+          <input
+            ref={titleRef}
+            className="modal-title"
+            autoFocus
+            placeholder="新增標題"
+            value={d.title}
+            onChange={(e) => set('title', e.target.value)}
+          />
+          <EmojiPicker size={18} target={titleRef} value={d.title} onInsert={(v) => set('title', v)} />
+        </div>
 
         <div className="range">
           <div className="range-row">
@@ -175,12 +182,16 @@ export default function EventDialog({ draft, onClose, onSaved }: Props) {
         </div>
         <div className="range-row top">
           <AlignLeft size={16} className="muted" />
-          <textarea
-            placeholder="新增說明"
-            rows={3}
-            value={d.description}
-            onChange={(e) => set('description', e.target.value)}
-          />
+          <div className="with-emoji overlay" style={{ flex: 1 }}>
+            <textarea
+              ref={descRef}
+              placeholder="新增說明"
+              rows={3}
+              value={d.description}
+              onChange={(e) => set('description', e.target.value)}
+            />
+            <EmojiPicker target={descRef} value={d.description} onInsert={(v) => set('description', v)} />
+          </div>
         </div>
 
         <div className="swatches" role="radiogroup" aria-label="顏色">

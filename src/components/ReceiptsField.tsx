@@ -10,6 +10,9 @@ export default function ReceiptsField({
   onUploaded,
   readOnly,
   onError,
+  bucket,
+  label = '收據／照片',
+  hint = '手機可直接拍照；電腦可點擊、拖曳或貼上（Ctrl+V）圖片。會自動壓縮。',
 }: {
   txnId: string
   paths: string[]
@@ -17,13 +20,16 @@ export default function ReceiptsField({
   onUploaded: (path: string) => void
   readOnly: boolean
   onError: (msg: string) => void
+  bucket?: string
+  label?: string
+  hint?: string
 }) {
   const input = useRef<HTMLInputElement>(null)
   const camera = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(0)
   const [over, setOver] = useState(false)
   const [view, setView] = useState<string | null>(null)
-  const urls = useSignedUrls(paths)
+  const urls = useSignedUrls(paths, bucket)
   const latest = useRef(paths)
   latest.current = paths
 
@@ -33,7 +39,7 @@ export default function ReceiptsField({
     setBusy((n) => n + imgs.length)
     for (const f of imgs) {
       try {
-        const path = await uploadReceipt(txnId, f)
+        const path = await uploadReceipt(txnId, f, bucket)
         onUploaded(path)
         latest.current = [...latest.current, path]
         onChange(latest.current)
@@ -67,7 +73,10 @@ export default function ReceiptsField({
 
   return (
     <div className="receipts">
-      <span className="prop-label">收據／照片{paths.length > 0 && `（${paths.length}）`}</span>
+      <span className="prop-label">
+        {label}
+        {paths.length > 0 && `（${paths.length}）`}
+      </span>
       <div
         className={`receipt-grid ${over ? 'over' : ''}`}
         onDragOver={(e) => {
@@ -119,7 +128,7 @@ export default function ReceiptsField({
         )}
         {readOnly && paths.length === 0 && <span className="muted small-text">沒有附件</span>}
       </div>
-      {!readOnly && <small className="muted">手機可直接拍照；電腦可點擊、拖曳或貼上（Ctrl+V）圖片。會自動壓縮。</small>}
+      {!readOnly && hint && <small className="muted">{hint}</small>}
       {/* 手機上直接開後鏡頭拍照 */}
       <input
         ref={camera}

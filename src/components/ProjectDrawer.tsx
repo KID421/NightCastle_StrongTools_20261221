@@ -1,10 +1,13 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Plus, Trash2, X } from 'lucide-react'
 import { supabase, type BudgetLine, type Profile, type Project, type ProjectStatus } from '../lib/supabase'
 import { projectStatuses } from '../lib/projects'
 import { eventColors } from '../lib/colors'
 import { twd } from '../lib/date'
 import Drawer from './Drawer'
+import MemberPicker from './MemberPicker'
+import EmojiPicker from './EmojiPicker'
+import { projectLeads } from '../lib/todo'
 
 interface LineDraft {
   id?: string
@@ -35,7 +38,9 @@ export default function ProjectDrawer({
   const [endsOn, setEndsOn] = useState(project.ends_on ?? '')
   const [location, setLocation] = useState(project.location ?? '')
   const [color, setColor] = useState(project.color ?? 'violet')
-  const [leadId, setLeadId] = useState(project.lead_id ?? '')
+  const [leadIds, setLeadIds] = useState<string[]>(projectLeads(project))
+  const nameRef = useRef<HTMLInputElement>(null)
+  const descRef = useRef<HTMLTextAreaElement>(null)
   const [budget, setBudget] = useState(project.budget ? String(project.budget) : '')
   const [desc, setDesc] = useState(project.description ?? '')
   const [rows, setRows] = useState<LineDraft[]>(
@@ -64,7 +69,8 @@ export default function ProjectDrawer({
       ends_on: endsOn || startsOn || null,
       location: location.trim() || null,
       color,
-      lead_id: leadId || null,
+      lead_id: leadIds[0] ?? null,
+      lead_ids: leadIds,
       budget: hasLines ? lineTotal : Math.round(Number(budget) || 0),
       description: desc.trim() || null,
     }
@@ -129,13 +135,17 @@ export default function ProjectDrawer({
       }
     >
       <form id="project-form" className="txn-form" onSubmit={save}>
-        <input
-          className="title-input"
-          autoFocus={!project.id}
-          placeholder="活動名稱，例：宜蘭 Game Jam 2027"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
+        <div className="with-emoji">
+          <input
+            ref={nameRef}
+            className="title-input"
+            autoFocus={!project.id}
+            placeholder="活動名稱，例：宜蘭 Game Jam 2027"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <EmojiPicker size={18} target={nameRef} value={name} onInsert={setName} />
+        </div>
 
         <div className="props">
           <span className="prop-label">狀態</span>
@@ -167,14 +177,7 @@ export default function ProjectDrawer({
           <span className="prop-label">地點</span>
           <input placeholder="例：宜蘭包棟民宿" value={location} onChange={(e) => setLocation(e.target.value)} />
           <span className="prop-label">負責人</span>
-          <select value={leadId} onChange={(e) => setLeadId(e.target.value)}>
-            <option value="">未指定</option>
-            {members.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.display_name}
-              </option>
-            ))}
-          </select>
+          <MemberPicker members={members} value={leadIds} onChange={setLeadIds} placeholder="未指定" />
           <span className="prop-label">顏色</span>
           <div className="swatches small" role="radiogroup" aria-label="顏色">
             {eventColors.map((c) => (
@@ -250,12 +253,16 @@ export default function ProjectDrawer({
         </div>
 
         <span className="prop-label">說明</span>
-        <textarea
-          rows={4}
-          placeholder="活動目標、人數、注意事項…"
-          value={desc}
-          onChange={(e) => setDesc(e.target.value)}
-        />
+        <div className="with-emoji overlay">
+          <textarea
+            ref={descRef}
+            rows={4}
+            placeholder="活動目標、人數、注意事項…"
+            value={desc}
+            onChange={(e) => setDesc(e.target.value)}
+          />
+          <EmojiPicker target={descRef} value={desc} onInsert={setDesc} />
+        </div>
         {error && <p className="error">{error}</p>}
       </form>
     </Drawer>
