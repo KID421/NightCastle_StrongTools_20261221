@@ -55,6 +55,7 @@ export default function ReceiptsField({
   useEffect(() => {
     if (readOnly) return
     const onPaste = (e: ClipboardEvent) => {
+      if (e.defaultPrevented) return // 已經被文章編輯器處理
       const files = [...(e.clipboardData?.files ?? [])]
       if (files.some((f) => f.type.startsWith('image/'))) {
         e.preventDefault()

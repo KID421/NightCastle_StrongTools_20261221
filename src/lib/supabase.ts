@@ -137,6 +137,7 @@ export interface ProjectPost {
   title: string
   body: string
   photos: string[]
+  cover: string | null
   happened_on: string
   author_id: string | null
   created_at: string

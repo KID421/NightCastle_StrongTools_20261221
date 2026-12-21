@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase, type Profile } from '../lib/supabase'
+import { syncGuildMember } from '../lib/discord'
 
 interface AuthState {
   session: Session | null
@@ -13,6 +14,9 @@ interface AuthState {
 }
 
 const AuthContext = createContext<AuthState | null>(null)
+
+// 這次開頁面是不是剛從 Discord 登入回來
+const freshLogin = typeof window !== 'undefined' && window.location.search.includes('code=')
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
@@ -58,10 +62,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         window.history.replaceState(null, '', window.location.pathname + window.location.hash)
       }
     })
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, newSession) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, newSession) => {
       setSession(newSession)
       // 不在回呼內直接 await Supabase 查詢，避免鎖死
-      setTimeout(() => loadProfile(newSession?.user.id), 0)
+      setTimeout(async () => {
+        await loadProfile(newSession?.user.id)
+        // 剛登入時帶有 Discord 授權，順便同步「夜城」伺服器暱稱
+        if (event === 'SIGNED_IN' && newSession?.provider_token) {
+          if (await syncGuildMember(newSession, freshLogin)) await loadProfile(newSession.user.id)
+        }
+      }, 0)
     })
     return () => sub.subscription.unsubscribe()
   }, [loadProfile])
@@ -69,7 +79,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = async () => {
     await supabase.auth.signInWithOAuth({
       provider: 'discord',
-      options: { redirectTo: window.location.origin + window.location.pathname },
+      options: {
+        redirectTo: window.location.origin + window.location.pathname,
+        // guilds.members.read：讀取自己在夜城伺服器的暱稱與頭像
+        scopes: 'identify email guilds.members.read',
+      },
     })
   }
 
