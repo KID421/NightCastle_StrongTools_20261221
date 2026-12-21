@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { AlignLeft, Calendar as CalIcon, Flag, Plus, Search, Trash2 } from 'lucide-react'
+import { AlignLeft, Calendar as CalIcon, Flag, FolderKanban, Plus, Search, Trash2 } from 'lucide-react'
 import { supabase, type Todo, type TodoStatus } from '../lib/supabase'
 import { nameOf, useMembers } from '../lib/members'
 import { dueState, relativeDue } from '../lib/date'
@@ -9,11 +9,14 @@ import { useUI } from '../lib/ui'
 import { useAuth } from '../auth/AuthProvider'
 import Avatar from '../components/Avatar'
 import Drawer from '../components/Drawer'
+import { useProjects } from '../lib/projects'
+import type { Project } from '../lib/supabase'
 
 export default function Todos() {
   const { profile } = useAuth()
   const { toast, confirm } = useUI()
   const members = useMembers()
+  const { projects } = useProjects()
   const [todos, setTodos] = useState<Todo[]>([])
   const [loaded, setLoaded] = useState(false)
   const [query, setQuery] = useState('')
@@ -290,6 +293,11 @@ export default function Todos() {
                               <CalIcon size={12} /> {relativeDue(t.due_date)}
                             </span>
                           )}
+                          {t.project_id && (
+                            <span className="chip">
+                              <FolderKanban size={12} /> {projects.find((p) => p.id === t.project_id)?.name ?? '活動'}
+                            </span>
+                          )}
                           {t.description && <AlignLeft size={13} className="muted" aria-label="有說明" />}
                           <span style={{ flex: 1 }} />
                           <Avatar profile={assignee} size={22} />
@@ -314,6 +322,7 @@ export default function Todos() {
           todo={open}
           creator={nameOf(members, open.created_by)}
           members={members}
+          projects={projects}
           onClose={() => setOpenId(null)}
           onPatch={(c) => patch(open.id, c)}
           onDelete={() => remove(open)}
@@ -327,6 +336,7 @@ function TodoDrawer({
   todo,
   creator,
   members,
+  projects,
   onClose,
   onPatch,
   onDelete,
@@ -334,6 +344,7 @@ function TodoDrawer({
   todo: Todo
   creator: string
   members: ReturnType<typeof useMembers>
+  projects: Project[]
   onClose: () => void
   onPatch: (c: Partial<Todo>) => void
   onDelete: () => void
@@ -399,6 +410,18 @@ function TodoDrawer({
               {m.display_name}
             </option>
           ))}
+        </select>
+
+        <span className="prop-label">活動專案</span>
+        <select value={todo.project_id ?? ''} onChange={(e) => onPatch({ project_id: e.target.value || null })}>
+          <option value="">不屬於任何活動</option>
+          {projects
+            .filter((p) => p.status !== 'archived' || p.id === todo.project_id)
+            .map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
         </select>
 
         <span className="prop-label">截止日</span>

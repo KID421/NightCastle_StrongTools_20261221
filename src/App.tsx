@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from './auth/AuthProvider'
 import { isConfigured } from './lib/supabase'
 import Layout from './components/Layout'
@@ -9,9 +9,15 @@ import Members from './pages/Members'
 import Todos from './pages/Todos'
 import Calendar from './pages/Calendar'
 import Ledger from './pages/Ledger'
+import Projects from './pages/Projects'
+import ProjectDetail from './pages/ProjectDetail'
+import Settings from './pages/Settings'
+import PublicEvent from './pages/public/PublicEvent'
+import PublicTicket from './pages/public/PublicTicket'
 
 export default function App() {
   const { session, profile, loading, profileError, refreshProfile, signOut } = useAuth()
+  const location = useLocation()
 
   if (!isConfigured) {
     return (
@@ -19,6 +25,15 @@ export default function App() {
         <h1>尚未設定 Supabase</h1>
         <p>請設定 VITE_SUPABASE_URL 與 VITE_SUPABASE_ANON_KEY，詳見 README。</p>
       </div>
+    )
+  }
+  // 公開頁面：活動報名與票券，不需要登入
+  if (/^\/(e|r)\//.test(location.pathname)) {
+    return (
+      <Routes>
+        <Route path="/e/:slug" element={<PublicEvent />} />
+        <Route path="/r/:token" element={<PublicTicket />} />
+      </Routes>
     )
   }
   if (loading) return <div className="center-card">載入中…</div>
@@ -44,10 +59,13 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />
+        <Route path="projects" element={<Projects />} />
+        <Route path="projects/:id" element={<ProjectDetail />} />
         <Route path="todos" element={<Todos />} />
         <Route path="calendar" element={<Calendar />} />
         <Route path="ledger" element={<Ledger />} />
         <Route path="members" element={profile.role === 'admin' ? <Members /> : <Navigate to="/" replace />} />
+        <Route path="settings" element={profile.role === 'admin' ? <Settings /> : <Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

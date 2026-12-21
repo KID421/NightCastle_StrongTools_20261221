@@ -1,11 +1,23 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { CalendarDays, CheckSquare, LayoutDashboard, LogOut, Menu, Users, Wallet, Moon } from 'lucide-react'
+import {
+  Bell,
+  CalendarDays,
+  CheckSquare,
+  FolderKanban,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Users,
+  Wallet,
+  Moon,
+} from 'lucide-react'
 import { useAuth } from '../auth/AuthProvider'
 import Avatar from './Avatar'
 
 const links = [
   { to: '/', label: '總覽', icon: LayoutDashboard, end: true },
+  { to: '/projects', label: '活動專案', icon: FolderKanban },
   { to: '/todos', label: '待辦', icon: CheckSquare },
   { to: '/calendar', label: '行事曆', icon: CalendarDays },
   { to: '/ledger', label: '記帳', icon: Wallet },
@@ -18,7 +30,15 @@ export default function Layout() {
 
   useEffect(() => setOpen(false), [location.pathname])
 
-  const nav = [...links, ...(profile?.role === 'admin' ? [{ to: '/members', label: '成員管理', icon: Users }] : [])]
+  const nav = [
+    ...links,
+    ...(profile?.role === 'admin'
+      ? [
+          { to: '/members', label: '成員管理', icon: Users },
+          { to: '/settings', label: '通知設定', icon: Bell },
+        ]
+      : []),
+  ]
 
   return (
     <div className="shell">
