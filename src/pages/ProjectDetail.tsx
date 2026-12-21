@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, BookOpen, CalendarDays, Check, LayoutGrid, MapPin, Pencil, Plus, Ticket, Undo2 } from 'lucide-react'
 import {
@@ -21,11 +21,13 @@ import { useAuth } from '../auth/AuthProvider'
 import ProjectDrawer from '../components/ProjectDrawer'
 import TxnDrawer from '../components/TxnDrawer'
 import RegistrationTab from './project/RegistrationTab'
-import PostsTab from './project/PostsTab'
 import { AvatarStack } from '../components/MemberPicker'
 import EmojiPicker from '../components/EmojiPicker'
 import { projectLeads, todoOwners } from '../lib/todo'
 import EventDialog, { draftFromEvent, newDraft, type EventDraft } from '../components/EventDialog'
+
+// 編輯器比較大，進到日誌分頁才載入
+const PostsTab = lazy(() => import('./project/PostsTab'))
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
 
@@ -234,7 +236,11 @@ export default function ProjectDetail() {
         </button>
       </div>
 
-      {tab === 'posts' && <PostsTab project={project} members={members} meId={profile?.id} isAdmin={isAdmin} />}
+      {tab === 'posts' && (
+        <Suspense fallback={<div className="skeleton" style={{ height: 260 }} />}>
+          <PostsTab project={project} members={members} meId={profile?.id} isAdmin={isAdmin} />
+        </Suspense>
+      )}
 
       {tab === 'reg' && (
         <RegistrationTab project={project} accounts={fin.accounts} isAdmin={isAdmin} onProjectSaved={load} />

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import GuildSettings from './settings/GuildSettings'
 import { Bell, CheckCircle2, Eye, EyeOff, Send, Sun, XCircle } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useUI } from '../lib/ui'
@@ -235,6 +236,8 @@ export default function Settings() {
           Supabase 只保留最近幾小時的送出紀錄。HTTP 404 代表 Webhook 已被刪除，請重新建立。
         </p>
       </div>
+
+      <GuildSettings />
     </section>
   )
 }
