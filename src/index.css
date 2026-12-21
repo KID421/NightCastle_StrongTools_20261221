@@ -42,7 +42,6 @@ select { font: inherit; background: var(--bg); color: var(--text); border: 1px s
 .content { flex: 1; padding: 2rem; }
 table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
 th, td { text-align: left; padding: .6rem; border-bottom: 1px solid var(--line); }
-.who { display: flex; align-items: center; gap: .5rem; }
 @media (max-width: 720px) {
   .shell { flex-direction: column; }
   .sidebar { width: auto; }
@@ -137,3 +136,22 @@ button.danger { color: #ff8a8a; border-color: #5a2a35; }
 .list-item { display: flex; align-items: center; gap: .5rem; background: transparent; color: var(--text); text-align: left; padding: .45rem .5rem; }
 .list-item:hover { background: var(--line); }
 .list-item .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+
+/* ---- 成員管理 ---- */
+.table-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+table.members { margin: 0; table-layout: fixed; }
+table.members th { background: rgba(0,0,0,.2); color: var(--muted); font-weight: 500; font-size: .85rem; }
+table.members th, table.members td { padding: .7rem 1rem; vertical-align: middle; }
+table.members tbody tr:last-child td { border-bottom: 0; }
+table.members tbody tr:hover { background: rgba(255,255,255,.03); }
+.who { display: flex; align-items: center; gap: .6rem; min-width: 0; }
+.who > span:not(.badge):not(.avatar-fallback) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who img, .avatar-fallback { width: 32px; height: 32px; border-radius: 50%; flex: none; }
+.avatar-fallback { display: inline-flex; align-items: center; justify-content: center; background: var(--line); font-weight: 600; }
+.badge { font-size: .72rem; padding: 1px 8px; border-radius: 999px; background: var(--line); color: var(--muted); flex: none; }
+.badge.pending { background: #5a4a1a; color: #f3cf6a; margin-left: .5rem; }
+.row-pending { background: rgba(243,207,106,.06); }
+.role-select { min-width: 110px; }
+.role-select.role-admin { border-color: var(--accent); }
+.role-select.role-pending { border-color: #8a6d1f; color: #f3cf6a; }
+.role-select:disabled { opacity: .7; cursor: not-allowed; }
