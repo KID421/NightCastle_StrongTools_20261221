@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   Bell,
   CalendarDays,
@@ -7,6 +7,7 @@ import {
   FolderKanban,
   LayoutDashboard,
   LogOut,
+  Megaphone,
   Share,
   Smartphone,
   Menu,
@@ -19,6 +20,7 @@ import { useInstall } from '../lib/pwa'
 
 const links = [
   { to: '/', label: '總覽', icon: LayoutDashboard, end: true },
+  { to: '/news', label: '最新消息', icon: Megaphone },
   { to: '/projects', label: '活動專案', icon: FolderKanban },
   { to: '/todos', label: '待辦', icon: CheckSquare },
   { to: '/calendar', label: '行事曆', icon: CalendarDays },
@@ -50,14 +52,16 @@ export default function Layout() {
         <button className="icon-btn" aria-label="選單" onClick={() => setOpen(true)}>
           <Menu size={20} />
         </button>
-        <span className="brand-text">夜城工具人</span>
+        <Link to="/" className="brand-text topbar-brand" aria-label="回到總覽">
+          夜城工具人
+        </Link>
       </header>
       {open && <div className="sidebar-backdrop" onClick={() => setOpen(false)} />}
       <aside className={`sidebar ${open ? 'open' : ''}`}>
-        <div className="brand">
+        <Link to="/" className="brand" aria-label="回到總覽">
           <img className="brand-mark" src="./icons/logo-64.png" alt="" />
           <span className="brand-text">夜城工具人</span>
-        </div>
+        </Link>
         <nav>
           <div className="nav-label">工作區</div>
           {nav.map(({ to, label, icon: Icon, ...rest }) => (

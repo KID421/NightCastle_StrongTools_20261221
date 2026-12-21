@@ -26,6 +26,8 @@ const eventOptions: { key: string; label: string; hint: string }[] = [
   { key: 'advance_created', label: '成員登記代墊', hint: '提醒管理員有代墊等著還款' },
   { key: 'reimbursed', label: '夜城還款給成員', hint: '會 @ 收到還款的人' },
   { key: 'registration', label: '活動新報名', hint: '有人完成報名或付款時' },
+  { key: 'news', label: '發布最新消息', hint: '有人發布最新消息時，會 @ 文中標記的人' },
+  { key: 'post_mention', label: '日誌中被標記', hint: '在活動日誌裡被 @ 時通知本人' },
   { key: 'daily_digest', label: '每日提醒', hint: '逾期、今天、明天到期的待辦，以及今明兩天的行程' },
 ]
 

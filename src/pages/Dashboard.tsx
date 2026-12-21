@@ -9,6 +9,7 @@ import { priorities } from '../lib/todo'
 import { useRealtime } from '../lib/realtime'
 import { useUI } from '../lib/ui'
 import { accountBalances, outstandingByMember, useFinance } from '../lib/finance'
+import NewsStrip from '../components/posts/NewsStrip'
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
 
@@ -105,6 +106,8 @@ export default function Dashboard() {
           </p>
         </div>
       </div>
+
+      <NewsStrip />
 
       <div className="kpis">
         <Link to="/todos" className="kpi">

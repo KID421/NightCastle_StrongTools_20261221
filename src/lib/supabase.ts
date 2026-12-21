@@ -133,7 +133,11 @@ export interface Project {
 
 export interface ProjectPost {
   id: string
-  project_id: string
+  /** 空值＝最新消息 */
+  project_id: string | null
+  pinned?: boolean
+  tags?: string[]
+  mentions?: string[]
   title: string
   body: string
   photos: string[]

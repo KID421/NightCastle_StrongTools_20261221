@@ -6,10 +6,12 @@ export default function RichContent({
   body,
   bucket,
   onImageClick,
+  onTagClick,
 }: {
   body: string
   bucket: string
   onImageClick?: (src: string) => void
+  onTagClick?: (tag: string) => void
 }) {
   const [html, setHtml] = useState(() => sanitize(toHtml(body)))
 
@@ -26,6 +28,8 @@ export default function RichContent({
   const onClick = (e: MouseEvent<HTMLDivElement>) => {
     const t = e.target as HTMLElement
     if (t.tagName === 'IMG' && onImageClick) onImageClick((t as HTMLImageElement).src)
+    const tag = t.closest<HTMLElement>('span[data-type="hashtag"]')
+    if (tag && onTagClick) onTagClick(tag.dataset.id ?? tag.dataset.label ?? '')
   }
 
   return <div className="rich-content" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
