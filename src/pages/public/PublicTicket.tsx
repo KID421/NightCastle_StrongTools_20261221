@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import QRCode from 'qrcode'
-import { CalendarDays, CheckCircle2, Clock, MapPin, Moon, UserCheck } from 'lucide-react'
+import { CalendarDays, CheckCircle2, Clock, MapPin, UserCheck } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { colorHex } from '../../lib/colors'
 import { projectDates } from '../../lib/projects'
@@ -99,9 +99,7 @@ export default function PublicTicket() {
   return (
     <div className="public-shell" style={{ ['--pc' as string]: colorHex(t.color) }}>
       <header className="public-brand">
-        <span className="brand-mark">
-          <Moon size={14} />
-        </span>
+        <img className="brand-mark" src="./icons/logo-64.png" alt="" />
         夜城活動票券
       </header>
 
