@@ -1,6 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Download, HandCoins, Landmark, Plus, ReceiptText, Search } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  HandCoins,
+  Landmark,
+  Paperclip,
+  Plus,
+  ReceiptText,
+  Search,
+} from 'lucide-react'
 import { supabase, type Transaction } from '../lib/supabase'
 import { nameOf, useMembers } from '../lib/members'
 import { twd, ymd } from '../lib/date'
@@ -8,6 +18,7 @@ import { useFinance } from '../lib/finance'
 import { useUI } from '../lib/ui'
 import { useAuth } from '../auth/AuthProvider'
 import TxnDrawer from '../components/TxnDrawer'
+import { removeReceipts } from '../lib/receipts'
 import AccountsTab from './ledger/AccountsTab'
 import AdvancesTab from './ledger/AdvancesTab'
 
@@ -139,6 +150,7 @@ export default function Ledger() {
     if (!ok || !r.id) return
     const { error } = await supabase.from('transactions').delete().eq('id', r.id)
     if (error) return toast(error.message, 'error')
+    removeReceipts(r.attachments ?? []).catch(() => {})
     setEditing(null)
     toast('已刪除紀錄')
     void load()
@@ -362,6 +374,11 @@ export default function Ledger() {
                     <td className="muted">{r.occurred_on.slice(5).replace('-', '/')}</td>
                     <td>
                       <span className={`tag ${r.kind}`}>{r.category}</span>
+                      {r.attachments?.length > 0 && (
+                        <span className="attach-count" title={`${r.attachments.length} 張圖片`}>
+                          <Paperclip size={12} /> {r.attachments.length}
+                        </span>
+                      )}
                     </td>
                     <td>{r.project ?? <span className="muted">—</span>}</td>
                     <td className="muted ellipsis">
