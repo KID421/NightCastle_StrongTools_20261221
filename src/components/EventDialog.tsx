@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Clock, MapPin, AlignLeft, Trash2 } from 'lucide-react'
+import { Clock, MapPin, AlignLeft, Trash2, FolderKanban } from 'lucide-react'
+import { useProjects } from '../lib/projects'
 import { useUI } from '../lib/ui'
 import { supabase, type CalendarEvent } from '../lib/supabase'
 import { eventColors } from '../lib/colors'
@@ -16,6 +17,7 @@ export interface EventDraft {
   startTime: string
   endDate: string
   endTime: string
+  projectId: string
 }
 
 const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
@@ -34,6 +36,7 @@ export function draftFromEvent(ev: CalendarEvent): EventDraft {
     startTime: hm(s),
     endDate: ymd(e),
     endTime: ev.ends_at ? hm(e) : hm(new Date(s.getTime() + 3600_000)),
+    projectId: ev.project_id ?? '',
   }
 }
 
@@ -49,6 +52,7 @@ export function newDraft(startDate: string, endDate = startDate, startTime?: str
     startTime: startTime ?? '19:00',
     endDate,
     endTime: endTime ?? '21:00',
+    projectId: '',
   }
 }
 
@@ -63,6 +67,7 @@ export default function EventDialog({ draft, onClose, onSaved }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const { toast, confirm } = useUI()
+  const { projects } = useProjects()
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -87,6 +92,7 @@ export default function EventDialog({ draft, onClose, onSaved }: Props) {
       all_day: d.allDay,
       starts_at: start.toISOString(),
       ends_at: end.toISOString(),
+      project_id: d.projectId || null,
     }
     const { error } = d.id
       ? await supabase.from('calendar_events').update(row).eq('id', d.id)
@@ -153,6 +159,19 @@ export default function EventDialog({ draft, onClose, onSaved }: Props) {
         <div className="range-row">
           <MapPin size={16} className="muted" />
           <input placeholder="新增地點" value={d.location} onChange={(e) => set('location', e.target.value)} />
+        </div>
+        <div className="range-row">
+          <FolderKanban size={16} className="muted" />
+          <select value={d.projectId} onChange={(e) => set('projectId', e.target.value)}>
+            <option value="">不屬於任何活動專案</option>
+            {projects
+              .filter((p) => p.status !== 'archived' || p.id === d.projectId)
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+          </select>
         </div>
         <div className="range-row top">
           <AlignLeft size={16} className="muted" />

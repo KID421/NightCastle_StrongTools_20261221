@@ -1,0 +1,263 @@
+import { useState, type FormEvent } from 'react'
+import { Plus, Trash2, X } from 'lucide-react'
+import { supabase, type BudgetLine, type Profile, type Project, type ProjectStatus } from '../lib/supabase'
+import { projectStatuses } from '../lib/projects'
+import { eventColors } from '../lib/colors'
+import { twd } from '../lib/date'
+import Drawer from './Drawer'
+
+interface LineDraft {
+  id?: string
+  category: string
+  amount: string
+}
+
+export default function ProjectDrawer({
+  project,
+  lines,
+  members,
+  isAdmin,
+  onClose,
+  onSaved,
+  onDelete,
+}: {
+  project: Partial<Project>
+  lines: BudgetLine[]
+  members: Profile[]
+  isAdmin: boolean
+  onClose: () => void
+  onSaved: (id: string, msg: string) => void
+  onDelete?: () => void
+}) {
+  const [name, setName] = useState(project.name ?? '')
+  const [status, setStatus] = useState<ProjectStatus>(project.status ?? 'planning')
+  const [startsOn, setStartsOn] = useState(project.starts_on ?? '')
+  const [endsOn, setEndsOn] = useState(project.ends_on ?? '')
+  const [location, setLocation] = useState(project.location ?? '')
+  const [color, setColor] = useState(project.color ?? 'violet')
+  const [leadId, setLeadId] = useState(project.lead_id ?? '')
+  const [budget, setBudget] = useState(project.budget ? String(project.budget) : '')
+  const [desc, setDesc] = useState(project.description ?? '')
+  const [rows, setRows] = useState<LineDraft[]>(
+    lines.map((l) => ({ id: l.id, category: l.category, amount: String(l.amount) })),
+  )
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  const lineTotal = rows.reduce((s, r) => s + (Number(r.amount) || 0), 0)
+  const hasLines = rows.some((r) => r.category.trim())
+
+  const setRow = (i: number, patch: Partial<LineDraft>) =>
+    setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)))
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!name.trim()) return setError('請輸入活動名稱')
+    if (startsOn && endsOn && endsOn < startsOn) return setError('結束日不能早於開始日')
+    const cats = rows.map((r) => r.category.trim()).filter(Boolean)
+    if (new Set(cats).size !== cats.length) return setError('預算分類有重複')
+    setSaving(true)
+    const row = {
+      name: name.trim(),
+      status,
+      starts_on: startsOn || null,
+      ends_on: endsOn || startsOn || null,
+      location: location.trim() || null,
+      color,
+      lead_id: leadId || null,
+      budget: hasLines ? lineTotal : Math.round(Number(budget) || 0),
+      description: desc.trim() || null,
+    }
+    const res = project.id
+      ? await supabase.from('projects').update(row).eq('id', project.id).select('id').single()
+      : await supabase.from('projects').insert(row).select('id').single()
+    if (res.error) {
+      setSaving(false)
+      return setError(res.error.code === '23505' ? '已經有同名的活動專案' : res.error.message)
+    }
+    const id = (res.data as { id: string }).id
+
+    // 同步分類預算：刪掉移除的，其餘以 (專案, 分類) upsert
+    const keep = rows.filter((r) => r.category.trim())
+    // 分類改名視為刪舊建新
+    const removed = lines.filter((l) => !keep.some((r) => r.id === l.id && r.category.trim() === l.category))
+    if (removed.length) {
+      const del = await supabase
+        .from('project_budget_lines')
+        .delete()
+        .in(
+          'id',
+          removed.map((l) => l.id),
+        )
+      if (del.error) return (setSaving(false), setError(del.error.message))
+    }
+    if (keep.length) {
+      const up = await supabase.from('project_budget_lines').upsert(
+        keep.map((r, i) => ({
+          project_id: id,
+          category: r.category.trim(),
+          amount: Math.round(Number(r.amount) || 0),
+          sort: i,
+        })),
+        { onConflict: 'project_id,category' },
+      )
+      if (up.error) return (setSaving(false), setError(up.error.message))
+    }
+    setSaving(false)
+    onSaved(id, project.id ? '已更新活動專案' : '已建立活動專案')
+  }
+
+  return (
+    <Drawer
+      title={project.id ? '編輯活動專案' : '新增活動專案'}
+      onClose={onClose}
+      footer={
+        <>
+          {project.id && isAdmin && onDelete && (
+            <button className="ghost danger" type="button" onClick={onDelete}>
+              <Trash2 size={15} /> 刪除
+            </button>
+          )}
+          <span style={{ flex: 1 }} />
+          <button className="ghost" type="button" onClick={onClose}>
+            取消
+          </button>
+          <button type="submit" form="project-form" disabled={saving}>
+            {saving ? '儲存中…' : '儲存'}
+          </button>
+        </>
+      }
+    >
+      <form id="project-form" className="txn-form" onSubmit={save}>
+        <input
+          className="title-input"
+          autoFocus={!project.id}
+          placeholder="活動名稱，例：宜蘭 Game Jam 2027"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+
+        <div className="props">
+          <span className="prop-label">狀態</span>
+          <div className="seg">
+            {projectStatuses.map((s) => (
+              <button
+                type="button"
+                key={s.value}
+                className={status === s.value ? 'on' : ''}
+                onClick={() => setStatus(s.value)}
+              >
+                <span className="status-dot" style={{ background: s.color }} /> {s.label}
+              </button>
+            ))}
+          </div>
+          <span className="prop-label">日期</span>
+          <div className="row-left wrap">
+            <input
+              type="date"
+              value={startsOn}
+              onChange={(e) => {
+                setStartsOn(e.target.value)
+                if (!endsOn || endsOn < e.target.value) setEndsOn(e.target.value)
+              }}
+            />
+            <span className="muted">至</span>
+            <input type="date" min={startsOn} value={endsOn} onChange={(e) => setEndsOn(e.target.value)} />
+          </div>
+          <span className="prop-label">地點</span>
+          <input placeholder="例：宜蘭包棟民宿" value={location} onChange={(e) => setLocation(e.target.value)} />
+          <span className="prop-label">負責人</span>
+          <select value={leadId} onChange={(e) => setLeadId(e.target.value)}>
+            <option value="">未指定</option>
+            {members.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.display_name}
+              </option>
+            ))}
+          </select>
+          <span className="prop-label">顏色</span>
+          <div className="swatches small" role="radiogroup" aria-label="顏色">
+            {eventColors.map((c) => (
+              <button
+                type="button"
+                key={c.key}
+                title={c.label}
+                aria-label={c.label}
+                aria-checked={color === c.key}
+                role="radio"
+                className={`swatch ${color === c.key ? 'on' : ''}`}
+                style={{ background: c.hex }}
+                onClick={() => setColor(c.key)}
+              />
+            ))}
+          </div>
+        </div>
+
+        <div className="section-head tight">
+          <h3>預算</h3>
+          <span className="muted small-text">
+            {hasLines ? `分類合計 ${twd(lineTotal)}` : '可只填總預算，或依分類編列'}
+          </span>
+        </div>
+        {!hasLines && (
+          <label className="amount-input">
+            <span>NT$</span>
+            <input
+              inputMode="numeric"
+              placeholder="總預算"
+              value={budget}
+              onChange={(e) => setBudget(e.target.value.replace(/[^\d]/g, ''))}
+            />
+          </label>
+        )}
+        <div className="budget-lines">
+          {rows.map((r, i) => (
+            <div key={r.id ?? `n${i}`} className="budget-line">
+              <input
+                placeholder="分類，例：住宿"
+                list="budget-cats"
+                value={r.category}
+                onChange={(e) => setRow(i, { category: e.target.value })}
+              />
+              <input
+                inputMode="numeric"
+                placeholder="金額"
+                value={r.amount}
+                onChange={(e) => setRow(i, { amount: e.target.value.replace(/[^\d]/g, '') })}
+              />
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="移除這個分類"
+                onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}
+              >
+                <X size={14} />
+              </button>
+            </div>
+          ))}
+          <datalist id="budget-cats">
+            {['場地', '餐飲', '交通', '住宿', '器材', '獎品', '行銷', '雜支'].map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
+          <button
+            type="button"
+            className="ghost small"
+            onClick={() => setRows((rs) => [...rs, { category: '', amount: '' }])}
+          >
+            <Plus size={14} /> 新增預算分類
+          </button>
+        </div>
+
+        <span className="prop-label">說明</span>
+        <textarea
+          rows={4}
+          placeholder="活動目標、人數、注意事項…"
+          value={desc}
+          onChange={(e) => setDesc(e.target.value)}
+        />
+        {error && <p className="error">{error}</p>}
+      </form>
+    </Drawer>
+  )
+}

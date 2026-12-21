@@ -32,6 +32,7 @@ export interface Todo {
   due_date: string | null
   position: number
   priority: number
+  project_id: string | null
   created_by: string
   created_at: string
 }
@@ -45,6 +46,7 @@ export interface CalendarEvent {
   ends_at: string | null
   all_day: boolean
   color: string
+  project_id: string | null
   created_by: string
 }
 
@@ -55,6 +57,7 @@ export interface Transaction {
   amount: number
   category: string
   project: string | null
+  project_id: string | null
   note: string | null
   payment_method: string | null
   account_id: string | null
@@ -97,4 +100,29 @@ export interface AccountTransfer {
   note: string | null
   created_by: string
   created_at: string
+}
+
+export type ProjectStatus = 'planning' | 'active' | 'done' | 'archived'
+
+export interface Project {
+  id: string
+  name: string
+  status: ProjectStatus
+  starts_on: string | null
+  ends_on: string | null
+  location: string | null
+  description: string | null
+  color: string
+  budget: number
+  lead_id: string | null
+  created_by: string | null
+  created_at: string
+}
+
+export interface BudgetLine {
+  id: string
+  project_id: string
+  category: string
+  amount: number
+  sort: number
 }

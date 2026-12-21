@@ -9,6 +9,8 @@ import Members from './pages/Members'
 import Todos from './pages/Todos'
 import Calendar from './pages/Calendar'
 import Ledger from './pages/Ledger'
+import Projects from './pages/Projects'
+import ProjectDetail from './pages/ProjectDetail'
 
 export default function App() {
   const { session, profile, loading, profileError, refreshProfile, signOut } = useAuth()
@@ -44,6 +46,8 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />
+        <Route path="projects" element={<Projects />} />
+        <Route path="projects/:id" element={<ProjectDetail />} />
         <Route path="todos" element={<Todos />} />
         <Route path="calendar" element={<Calendar />} />
         <Route path="ledger" element={<Ledger />} />

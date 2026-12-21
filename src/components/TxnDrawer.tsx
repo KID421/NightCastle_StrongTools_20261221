@@ -5,6 +5,7 @@ import { ymd } from '../lib/date'
 import Drawer from './Drawer'
 import ReceiptsField from './ReceiptsField'
 import { removeReceipts } from '../lib/receipts'
+import { resolveProjectId, useProjects } from '../lib/projects'
 
 const defaultCategories = {
   expense: ['場地', '餐飲', '交通', '住宿', '器材', '獎品', '行銷', '雜支'],
@@ -59,6 +60,10 @@ export default function TxnDrawer({
   const [paidBy, setPaidBy] = useState(txn.paid_by ?? meId ?? '')
   const repaid = Boolean(txn.reimbursement_id)
   const isAdvance = kind === 'expense' && source === 'advance'
+  const { projects: projectRows } = useProjects()
+  const projectNames = [
+    ...new Set([...projectRows.filter((p) => p.status !== 'archived').map((p) => p.name), ...projects]),
+  ]
 
   const cats = [
     ...new Set([...defaultCategories[kind], ...categories.filter((r) => r.kind === kind).map((r) => r.category)]),
@@ -71,12 +76,19 @@ export default function TxnDrawer({
     if (!category.trim()) return setError('請選擇或輸入類別')
     if (isAdvance && !paidBy) return setError('請選擇代墊的成員')
     if (!isAdvance && !accountId && accounts.length) return setError('請選擇帳戶')
+    let projectId: string | null
+    try {
+      projectId = await resolveProjectId(project, projectRows)
+    } catch (err) {
+      return setError(`無法建立活動專案：${(err as Error).message}`)
+    }
     const row = {
       kind,
       amount: n,
       occurred_on: date,
       category: category.trim(),
       project: project.trim() || null,
+      project_id: projectId,
       payment_method: pay || null,
       note: note.trim() || null,
       account_id: isAdvance ? null : accountId || null,
@@ -246,7 +258,7 @@ export default function TxnDrawer({
               onChange={(e) => setProject(e.target.value)}
             />
             <datalist id="ledger-projects">
-              {projects.map((p) => (
+              {projectNames.map((p) => (
                 <option key={p} value={p} />
               ))}
             </datalist>
