@@ -37,7 +37,7 @@ export default function Members() {
       </div>
       {error && <p className="error">{error}</p>}
       <div className="table-panel">
-        <table className="members">
+        <table className="members rtable">
           <colgroup>
             <col />
             <col style={{ width: '180px' }} />

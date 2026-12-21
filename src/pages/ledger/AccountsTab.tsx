@@ -199,11 +199,11 @@ export default function AccountsTab({ fin, members }: { fin: FinanceData; member
         )}
       </div>
       <div className="table-panel">
-        <table>
+        <table className="moves rtable">
           <tbody>
             {movements.length === 0 && (
               <tr>
-                <td>
+                <td colSpan={5}>
                   <div className="empty-state small">還沒有資金異動</div>
                 </td>
               </tr>

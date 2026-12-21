@@ -461,7 +461,7 @@ table.members { table-layout: fixed; }
 
 /* ---------- 收據圖片 ---------- */
 .receipts { display: flex; flex-direction: column; gap: 0.45rem; }
-.receipt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 0.5rem; padding: 2px; border-radius: 10px; transition: background 0.15s, outline-color 0.15s; outline: 2px dashed transparent; }
+.receipt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0.5rem; padding: 2px; border-radius: 10px; transition: background 0.15s, outline-color 0.15s; outline: 2px dashed transparent; }
 .receipt-grid.over { background: var(--accent-soft); outline-color: var(--accent); }
 .receipt-thumb { position: relative; aspect-ratio: 1; border-radius: 9px; overflow: hidden; border: 1px solid var(--line-2); background: var(--panel-2); }
 .receipt-thumb.uploading { display: grid; place-items: center; color: var(--muted); }
@@ -480,3 +480,61 @@ table.members { table-layout: fixed; }
 .lightbox-bar { display: flex; gap: 0.75rem; align-items: center; cursor: default; }
 .attach-count { display: inline-flex; align-items: center; gap: 2px; margin-left: 0.4rem; font-size: 0.75rem; color: var(--muted); }
 @media (hover: none) { .thumb-remove { opacity: 1; } }
+
+/* ---------- 手機版表格改成卡片列 ---------- */
+@media (max-width: 640px) {
+  .rtable, .rtable tbody { display: block; }
+  .rtable thead, .rtable colgroup { display: none; }
+  .rtable tr { display: grid; align-items: center; column-gap: 0.6rem; row-gap: 0.2rem; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--line); }
+  .rtable tbody tr:last-child { border-bottom: 0; }
+  .rtable td { display: block; padding: 0; border: 0; width: auto !important; min-width: 0; }
+  .rtable td[colspan] { grid-column: 1 / -1 !important; grid-row: auto !important; }
+  .rtable .ellipsis { max-width: none; }
+  .rtable td:empty { display: none; }
+
+  /* 收支明細：類別｜專案｜金額 ／ 日期｜備註｜帳戶 */
+  .ledger tr { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .ledger td:nth-child(1) { grid-area: 2 / 1; font-size: 0.8rem; }
+  .ledger td:nth-child(2) { grid-area: 1 / 1; white-space: nowrap; }
+  .ledger td:nth-child(3) { grid-area: 1 / 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .ledger td:nth-child(4) { grid-area: 2 / 2; font-size: 0.8rem; }
+  .ledger td:nth-child(5) { grid-area: 2 / 3; font-size: 0.8rem; text-align: right; }
+  .ledger td:nth-child(6) { grid-area: 1 / 3; font-size: 1rem; }
+
+  /* 資金異動：日期｜說明｜金額｜刪除 */
+  .moves tr { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  .moves td:nth-child(1) { grid-area: 1 / 1 / 3 / 2; font-size: 0.8rem; }
+  .moves td:nth-child(2) { grid-area: 1 / 2; }
+  .moves td:nth-child(3) { grid-area: 2 / 2; font-size: 0.8rem; }
+  .moves td:nth-child(4) { grid-area: 1 / 3 / 3 / 4; }
+  .moves td:nth-child(5) { grid-area: 1 / 4 / 3 / 5; }
+
+  /* 還款紀錄：成員｜金額｜撤銷 ／ 日期·帳戶·內容 */
+  .repays tr { grid-template-columns: auto auto minmax(0, 1fr) auto auto; }
+  .repays td:nth-child(1) { grid-area: 2 / 1; font-size: 0.8rem; }
+  .repays td:nth-child(2) { grid-area: 1 / 1 / 2 / 4; }
+  .repays td:nth-child(3) { grid-area: 2 / 2; font-size: 0.8rem; }
+  .repays td:nth-child(4) { grid-area: 2 / 3; font-size: 0.8rem; }
+  .repays td:nth-child(5) { grid-area: 1 / 4 / 3 / 5; }
+  .repays td:nth-child(6) { grid-area: 1 / 5 / 3 / 6; }
+
+  /* 成員：頭像名字｜角色 ／ 加入時間 */
+  .members tr { grid-template-columns: minmax(0, 1fr) auto; }
+  .members td:nth-child(1) { grid-area: 1 / 1; }
+  .members td:nth-child(2) { grid-area: 1 / 2 / 3 / 3; }
+  .members td:nth-child(3) { grid-area: 2 / 1; font-size: 0.78rem; padding-left: calc(32px + 0.6rem); }
+  .members .role-select { min-width: 0; }
+}
+
+/* ---------- 手機版行事曆、收據 ---------- */
+@media (max-width: 640px) {
+  .week { height: 92px; }
+  .week-events { top: 28px; }
+  .day-num { width: 22px; height: 22px; line-height: 22px; }
+  .bar { margin: 0 1px; padding: 0 3px; font-size: 0.68rem; }
+  .bar-time { display: none; }
+  .bar .dot { width: 6px; height: 6px; }
+  .more { font-size: 0.66rem; padding: 0 2px; left: 1px; right: 1px; }
+  .lightbox { padding: 0.75rem; }
+  .lightbox img { max-height: calc(100vh - 5rem); }
+}
