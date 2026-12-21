@@ -31,6 +31,7 @@ export interface Todo {
   assignee_id: string | null
   due_date: string | null
   position: number
+  priority: number
   created_by: string
   created_at: string
 }
@@ -55,6 +56,7 @@ export interface Transaction {
   category: string
   project: string | null
   note: string | null
+  payment_method: string | null
   created_by: string
   created_at: string
 }

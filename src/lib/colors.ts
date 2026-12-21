@@ -13,5 +13,4 @@ export const eventColors: { key: string; label: string; hex: string }[] = [
   { key: 'gray', label: '石墨灰', hex: '#6b6f80' },
 ]
 
-export const colorHex = (key: string | null | undefined) =>
-  eventColors.find((c) => c.key === key)?.hex ?? '#8b7bff'
+export const colorHex = (key: string | null | undefined) => eventColors.find((c) => c.key === key)?.hex ?? '#8b7bff'

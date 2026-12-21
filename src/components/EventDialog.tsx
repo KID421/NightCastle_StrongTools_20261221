@@ -1,4 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Clock, MapPin, AlignLeft, Trash2 } from 'lucide-react'
+import { useUI } from '../lib/ui'
 import { supabase, type CalendarEvent } from '../lib/supabase'
 import { eventColors } from '../lib/colors'
 import { ymd } from '../lib/date'
@@ -35,8 +37,8 @@ export function draftFromEvent(ev: CalendarEvent): EventDraft {
   }
 }
 
-export function newDraft(startDate: string, endDate = startDate): EventDraft {
-  const multi = startDate !== endDate
+export function newDraft(startDate: string, endDate = startDate, startTime?: string, endTime?: string): EventDraft {
+  const multi = startDate !== endDate && !startTime
   return {
     title: '',
     description: '',
@@ -44,9 +46,9 @@ export function newDraft(startDate: string, endDate = startDate): EventDraft {
     color: 'violet',
     allDay: multi,
     startDate,
-    startTime: '19:00',
+    startTime: startTime ?? '19:00',
     endDate,
-    endTime: '21:00',
+    endTime: endTime ?? '21:00',
   }
 }
 
@@ -60,6 +62,13 @@ export default function EventDialog({ draft, onClose, onSaved }: Props) {
   const [d, setD] = useState(draft)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const { toast, confirm } = useUI()
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
   const set = <K extends keyof EventDraft>(k: K, v: EventDraft[K]) => setD((p) => ({ ...p, [k]: v }))
 
   const save = async (e: FormEvent) => {
@@ -84,13 +93,22 @@ export default function EventDialog({ draft, onClose, onSaved }: Props) {
       : await supabase.from('calendar_events').insert(row)
     setSaving(false)
     if (error) return setError(error.message)
+    toast(d.id ? '已更新活動' : '已新增活動')
     onSaved()
   }
 
   const remove = async () => {
-    if (!d.id || !confirm('確定刪除這個活動？')) return
+    if (!d.id) return
+    const ok = await confirm({
+      title: '刪除這個活動？',
+      body: `「${d.title}」刪除後無法復原。`,
+      danger: true,
+      okLabel: '刪除',
+    })
+    if (!ok) return
     const { error } = await supabase.from('calendar_events').delete().eq('id', d.id)
     if (error) return setError(error.message)
+    toast('已刪除活動')
     onSaved()
   }
 
@@ -105,12 +123,14 @@ export default function EventDialog({ draft, onClose, onSaved }: Props) {
           onChange={(e) => set('title', e.target.value)}
         />
 
-        <label className="check">
-          <input type="checkbox" checked={d.allDay} onChange={(e) => set('allDay', e.target.checked)} />
-          全天
-        </label>
-
         <div className="range">
+          <div className="range-row">
+            <Clock size={16} className="muted" />
+            <label className="check">
+              <input type="checkbox" checked={d.allDay} onChange={(e) => set('allDay', e.target.checked)} />
+              全天
+            </label>
+          </div>
           <div className="range-row">
             <span className="muted">開始</span>
             <input
@@ -121,31 +141,28 @@ export default function EventDialog({ draft, onClose, onSaved }: Props) {
                 setD((p) => ({ ...p, startDate: v, endDate: p.endDate < v ? v : p.endDate }))
               }}
             />
-            {!d.allDay && (
-              <input type="time" value={d.startTime} onChange={(e) => set('startTime', e.target.value)} />
-            )}
+            {!d.allDay && <input type="time" value={d.startTime} onChange={(e) => set('startTime', e.target.value)} />}
           </div>
           <div className="range-row">
             <span className="muted">結束</span>
-            <input
-              type="date"
-              min={d.startDate}
-              value={d.endDate}
-              onChange={(e) => set('endDate', e.target.value)}
-            />
-            {!d.allDay && (
-              <input type="time" value={d.endTime} onChange={(e) => set('endTime', e.target.value)} />
-            )}
+            <input type="date" min={d.startDate} value={d.endDate} onChange={(e) => set('endDate', e.target.value)} />
+            {!d.allDay && <input type="time" value={d.endTime} onChange={(e) => set('endTime', e.target.value)} />}
           </div>
         </div>
 
-        <input placeholder="地點" value={d.location} onChange={(e) => set('location', e.target.value)} />
-        <textarea
-          placeholder="說明"
-          rows={3}
-          value={d.description}
-          onChange={(e) => set('description', e.target.value)}
-        />
+        <div className="range-row">
+          <MapPin size={16} className="muted" />
+          <input placeholder="新增地點" value={d.location} onChange={(e) => set('location', e.target.value)} />
+        </div>
+        <div className="range-row top">
+          <AlignLeft size={16} className="muted" />
+          <textarea
+            placeholder="新增說明"
+            rows={3}
+            value={d.description}
+            onChange={(e) => set('description', e.target.value)}
+          />
+        </div>
 
         <div className="swatches" role="radiogroup" aria-label="顏色">
           {eventColors.map((c) => (
@@ -168,7 +185,7 @@ export default function EventDialog({ draft, onClose, onSaved }: Props) {
         <div className="modal-actions">
           {d.id && (
             <button type="button" className="ghost danger" onClick={remove}>
-              刪除
+              <Trash2 size={15} /> 刪除
             </button>
           )}
           <span style={{ flex: 1 }} />
