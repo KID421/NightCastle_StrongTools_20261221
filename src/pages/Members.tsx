@@ -10,10 +10,7 @@ export default function Members() {
   const [error, setError] = useState<string | null>(null)
 
   const load = async () => {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .order('created_at', { ascending: true })
+    const { data, error } = await supabase.from('profiles').select('*').order('created_at', { ascending: true })
     if (error) setError(error.message)
     else setRows(data as Profile[])
   }

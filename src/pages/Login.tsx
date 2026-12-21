@@ -6,7 +6,9 @@ export default function Login() {
     <div className="center-card">
       <h1>夜城工具人平台</h1>
       <p>夜城夥伴專用的內部工具</p>
-      <button className="discord" onClick={signIn}>使用 Discord 登入</button>
+      <button className="discord" onClick={signIn}>
+        使用 Discord 登入
+      </button>
     </div>
   )
 }

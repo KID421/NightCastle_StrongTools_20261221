@@ -30,7 +30,9 @@ export default function App() {
         <p className="error">{profileError}</p>
         <div className="row">
           <button onClick={refreshProfile}>重試</button>
-          <button className="ghost" onClick={signOut}>登出</button>
+          <button className="ghost" onClick={signOut}>
+            登出
+          </button>
         </div>
       </div>
     )
@@ -45,10 +47,7 @@ export default function App() {
         <Route path="todos" element={<Todos />} />
         <Route path="calendar" element={<Calendar />} />
         <Route path="ledger" element={<Ledger />} />
-        <Route
-          path="members"
-          element={profile.role === 'admin' ? <Members /> : <Navigate to="/" replace />}
-        />
+        <Route path="members" element={profile.role === 'admin' ? <Members /> : <Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

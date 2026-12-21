@@ -1,72 +1,124 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { AlignLeft, Calendar as CalIcon, Flag, Plus, Search, Trash2 } from 'lucide-react'
 import { supabase, type Todo, type TodoStatus } from '../lib/supabase'
 import { nameOf, useMembers } from '../lib/members'
-import { ymd } from '../lib/date'
+import { dueState, relativeDue } from '../lib/date'
+import { priorities, statuses } from '../lib/todo'
+import { useRealtime } from '../lib/realtime'
+import { useUI } from '../lib/ui'
 import { useAuth } from '../auth/AuthProvider'
-
-const columns: { status: TodoStatus; label: string }[] = [
-  { status: 'todo', label: '待處理' },
-  { status: 'doing', label: '進行中' },
-  { status: 'done', label: '已完成' },
-]
+import Avatar from '../components/Avatar'
+import Drawer from '../components/Drawer'
 
 export default function Todos() {
   const { profile } = useAuth()
+  const { toast, confirm } = useUI()
   const members = useMembers()
   const [todos, setTodos] = useState<Todo[]>([])
-  const [error, setError] = useState<string | null>(null)
-  const [onlyMine, setOnlyMine] = useState(false)
-  const [title, setTitle] = useState('')
-  const [assignee, setAssignee] = useState('')
-  const [due, setDue] = useState('')
+  const [loaded, setLoaded] = useState(false)
+  const [query, setQuery] = useState('')
+  const [who, setWho] = useState<string>('all') // all | me | <id> | none
+  const [minPriority, setMinPriority] = useState(0)
+  const [adding, setAdding] = useState<TodoStatus | null>(null)
+  const [newTitle, setNewTitle] = useState('')
+  const [openId, setOpenId] = useState<string | null>(null)
   const [dragId, setDragId] = useState<string | null>(null)
   const [dropAt, setDropAt] = useState<{ status: TodoStatus; index: number } | null>(null)
+  const addInput = useRef<HTMLInputElement>(null)
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('todos').select('*').order('position', { ascending: true })
-    if (error) setError(error.message)
+    if (error) toast(error.message, 'error')
     else setTodos(data as Todo[])
-  }, [])
+    setLoaded(true)
+  }, [toast])
 
   useEffect(() => {
     void load()
   }, [load])
+  useRealtime('todos', load)
 
-  const add = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!title.trim()) return
-    const { error } = await supabase.from('todos').insert({
-      title: title.trim(),
-      assignee_id: assignee || null,
-      due_date: due || null,
-      position: Math.min(0, ...todos.filter((t) => t.status === 'todo').map((t) => t.position)) - 1,
+  // 鍵盤快捷鍵：N 新增
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement).tagName
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || openId) return
+      if (e.key === 'n' || e.key === 'N') {
+        e.preventDefault()
+        setAdding('todo')
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [openId])
+
+  useEffect(() => {
+    if (adding) addInput.current?.focus()
+  }, [adding])
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return todos.filter((t) => {
+      if (q && !`${t.title} ${t.description ?? ''}`.toLowerCase().includes(q)) return false
+      if (who === 'me' && t.assignee_id !== profile?.id) return false
+      if (who === 'none' && t.assignee_id) return false
+      if (!['all', 'me', 'none'].includes(who) && t.assignee_id !== who) return false
+      if (t.priority < minPriority) return false
+      return true
     })
-    if (error) return setError(error.message)
-    setTitle('')
-    setDue('')
-    void load()
+  }, [todos, query, who, minPriority, profile])
+
+  const add = async (e: FormEvent, status: TodoStatus) => {
+    e.preventDefault()
+    const title = newTitle.trim()
+    if (!title) return setAdding(null)
+    const colPositions = todos.filter((t) => t.status === status).map((t) => t.position)
+    const position = colPositions.length ? Math.min(...colPositions) - 1 : 0
+    const assignee_id = who !== 'all' && who !== 'none' ? (who === 'me' ? profile?.id : who) : null
+    const { data, error } = await supabase
+      .from('todos')
+      .insert({ title, status, position, assignee_id })
+      .select()
+      .single()
+    if (error) return toast(error.message, 'error')
+    setTodos((prev) => [data as Todo, ...prev].sort((a, b) => a.position - b.position))
+    setNewTitle('')
   }
 
-  const update = async (id: string, patch: Partial<Todo>) => {
-    const { error } = await supabase.from('todos').update(patch).eq('id', id)
-    if (error) setError(error.message)
-    else void load()
+  const patch = async (id: string, change: Partial<Todo>) => {
+    const before = todos
+    setTodos((prev) => prev.map((t) => (t.id === id ? { ...t, ...change } : t)).sort((a, b) => a.position - b.position))
+    const { error } = await supabase.from('todos').update(change).eq('id', id)
+    if (error) {
+      setTodos(before)
+      toast(error.message, 'error')
+    }
   }
 
-  const remove = async (id: string) => {
-    if (!confirm('確定刪除這項待辦？')) return
-    const { error } = await supabase.from('todos').delete().eq('id', id)
-    if (error) setError(error.message)
-    else void load()
+  const remove = async (t: Todo) => {
+    const ok = await confirm({
+      title: '刪除這項待辦？',
+      body: `「${t.title}」刪除後無法復原。`,
+      danger: true,
+      okLabel: '刪除',
+    })
+    if (!ok) return
+    setOpenId(null)
+    setTodos((prev) => prev.filter((x) => x.id !== t.id))
+    const { error } = await supabase.from('todos').delete().eq('id', t.id)
+    if (error) {
+      toast(error.message, 'error')
+      void load()
+    } else toast('已刪除待辦')
   }
 
-  // 拖放：算出放到目標欄第 index 個位置時的 position（取前後兩張卡片的中間值）
   const drop = async (status: TodoStatus, index: number) => {
     const id = dragId
     setDragId(null)
     setDropAt(null)
     if (!id) return
-    const col = todos.filter((t) => t.status === status && t.id !== id)
+    const moving = todos.find((t) => t.id === id)
+    const col = visible.filter((t) => t.status === status && t.id !== id)
     const before = col[index - 1]?.position
     const after = col[index]?.position
     const position =
@@ -77,48 +129,68 @@ export default function Todos() {
           : after === undefined
             ? before + 1
             : (before + after) / 2
-    // 先在畫面上更新，再寫入資料庫
-    setTodos((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, status, position } : t)).sort((a, b) => a.position - b.position),
-    )
-    const { error } = await supabase.from('todos').update({ status, position }).eq('id', id)
-    if (error) {
-      setError(error.message)
-      void load()
-    }
+    if (moving?.status === status && moving.position === position) return
+    await patch(id, { status, position })
+    if (moving && moving.status !== status && status === 'done') toast(`完成「${moving.title}」🎉`)
   }
 
-  const today = ymd(new Date())
-  const visible = onlyMine ? todos.filter((t) => t.assignee_id === profile?.id) : todos
+  const open = todos.find((t) => t.id === openId) ?? null
+  const counts = {
+    all: todos.length,
+    me: todos.filter((t) => t.assignee_id === profile?.id && t.status !== 'done').length,
+  }
 
   return (
-    <section>
+    <section className="page">
       <div className="page-head">
-        <h1>待辦</h1>
-        <label className="check">
-          <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} />
-          只看指派給我的
-        </label>
+        <div>
+          <h1>待辦</h1>
+          <p className="muted sub">拖曳卡片換狀態或排序，點卡片看詳細。按 N 快速新增。</p>
+        </div>
+        <button onClick={() => setAdding('todo')}>
+          <Plus size={16} /> 新增待辦
+        </button>
       </div>
-      {error && <p className="error">{error}</p>}
 
-      <form className="inline-form" onSubmit={add}>
-        <input placeholder="新增待辦…" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <select value={assignee} onChange={(e) => setAssignee(e.target.value)}>
-          <option value="">未指派</option>
+      <div className="toolbar">
+        <label className="search">
+          <Search size={15} />
+          <input placeholder="搜尋待辦…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        <div className="seg">
+          <button className={who === 'all' ? 'on' : ''} onClick={() => setWho('all')}>
+            全部 <span className="count">{counts.all}</span>
+          </button>
+          <button className={who === 'me' ? 'on' : ''} onClick={() => setWho('me')}>
+            我的 <span className="count">{counts.me}</span>
+          </button>
+          <button className={who === 'none' ? 'on' : ''} onClick={() => setWho('none')}>
+            未指派
+          </button>
+        </div>
+        <div className="avatar-filter">
           {members.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.display_name}
-            </option>
+            <button
+              key={m.id}
+              className={`avatar-btn ${who === m.id ? 'on' : ''}`}
+              title={m.display_name ?? ''}
+              onClick={() => setWho(who === m.id ? 'all' : m.id)}
+            >
+              <Avatar profile={m} size={26} />
+            </button>
           ))}
+        </div>
+        <select value={minPriority} onChange={(e) => setMinPriority(Number(e.target.value))}>
+          <option value={0}>所有優先度</option>
+          <option value={2}>中以上</option>
+          <option value={3}>只看高</option>
         </select>
-        <input type="date" value={due} onChange={(e) => setDue(e.target.value)} />
-        <button type="submit">新增</button>
-      </form>
+      </div>
 
       <div className="board">
-        {columns.map((col) => {
+        {statuses.map((col) => {
           const items = visible.filter((t) => t.status === col.status)
+          const others = items.filter((x) => x.id !== dragId)
           return (
             <div
               key={col.status}
@@ -126,7 +198,6 @@ export default function Todos() {
               onDragOver={(e) => {
                 if (!dragId) return
                 e.preventDefault()
-                // 依滑鼠位置決定插入點
                 const cards = [...e.currentTarget.querySelectorAll<HTMLElement>('[data-card]')].filter(
                   (el) => el.dataset.card !== dragId,
                 )
@@ -138,88 +209,222 @@ export default function Todos() {
                     break
                   }
                 }
-                if (dropAt?.status !== col.status || dropAt.index !== index)
-                  setDropAt({ status: col.status, index })
+                if (dropAt?.status !== col.status || dropAt.index !== index) setDropAt({ status: col.status, index })
               }}
               onDragLeave={(e) => {
                 if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropAt(null)
               }}
               onDrop={(e) => {
                 e.preventDefault()
-                void drop(col.status, dropAt?.status === col.status ? dropAt.index : items.length)
+                void drop(col.status, dropAt?.status === col.status ? dropAt.index : others.length)
               }}
             >
-              <h3>
-                {col.label} <span className="muted">{items.length}</span>
-              </h3>
-              {items.map((t, _i, arr) => {
-                const others = arr.filter((x) => x.id !== dragId)
-                const idx = others.indexOf(t)
-                return (
-                  <div key={t.id} className="card-slot">
-                    {dropAt?.status === col.status && idx !== -1 && dropAt.index === idx && (
-                      <div className="drop-line" />
-                    )}
-                    <div
-                      data-card={t.id}
-                      draggable
-                      onDragStart={(e) => {
-                        e.dataTransfer.effectAllowed = 'move'
-                        e.dataTransfer.setData('text/plain', t.id)
-                        setDragId(t.id)
-                      }}
-                      onDragEnd={() => {
-                        setDragId(null)
-                        setDropAt(null)
-                      }}
-                      className={`card draggable ${t.status === 'done' ? 'done' : ''} ${dragId === t.id ? 'dragging' : ''}`}
-                    >
-                      <div className="card-title">{t.title}</div>
-                      <div className="card-meta">
-                        <select
-                          value={t.assignee_id ?? ''}
-                          onChange={(e) => update(t.id, { assignee_id: e.target.value || null })}
-                        >
-                          <option value="">未指派</option>
-                          {members.map((m) => (
-                            <option key={m.id} value={m.id}>
-                              {m.display_name}
-                            </option>
-                          ))}
-                        </select>
-                        {t.due_date && (
-                          <span className={t.status !== 'done' && t.due_date < today ? 'error' : 'muted'}>
-                            {t.due_date.slice(5).replace('-', '/')} 截止
-                          </span>
-                        )}
+              <div className="column-head">
+                <span className="status-dot" style={{ background: col.color }} />
+                <span className="column-title">{col.label}</span>
+                <span className="count">{items.length}</span>
+                <span style={{ flex: 1 }} />
+                <button className="icon-btn" aria-label={`在${col.label}新增`} onClick={() => setAdding(col.status)}>
+                  <Plus size={16} />
+                </button>
+              </div>
+
+              {adding === col.status && (
+                <form className="quick-add" onSubmit={(e) => add(e, col.status)}>
+                  <input
+                    ref={addInput}
+                    placeholder="輸入標題後按 Enter，Esc 取消"
+                    value={newTitle}
+                    onChange={(e) => setNewTitle(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') {
+                        setAdding(null)
+                        setNewTitle('')
+                      }
+                    }}
+                    onBlur={() => !newTitle.trim() && setAdding(null)}
+                  />
+                </form>
+              )}
+
+              <div className="column-body">
+                {!loaded &&
+                  Array.from({ length: 2 }, (_, i) => <div key={i} className="card skeleton" style={{ height: 76 }} />)}
+                {items.map((t) => {
+                  const idx = others.indexOf(t)
+                  const assignee = members.find((m) => m.id === t.assignee_id)
+                  const ds = t.status === 'done' ? null : dueState(t.due_date)
+                  const pr = priorities[t.priority] ?? priorities[0]
+                  return (
+                    <div key={t.id}>
+                      {dropAt?.status === col.status && idx !== -1 && dropAt.index === idx && (
+                        <div className="drop-line" />
+                      )}
+                      <div
+                        data-card={t.id}
+                        draggable
+                        tabIndex={0}
+                        onClick={() => setOpenId(t.id)}
+                        onKeyDown={(e) => e.key === 'Enter' && setOpenId(t.id)}
+                        onDragStart={(e) => {
+                          e.dataTransfer.effectAllowed = 'move'
+                          e.dataTransfer.setData('text/plain', t.id)
+                          setDragId(t.id)
+                        }}
+                        onDragEnd={() => {
+                          setDragId(null)
+                          setDropAt(null)
+                        }}
+                        className={`card todo-card ${t.status === 'done' ? 'done' : ''} ${dragId === t.id ? 'dragging' : ''}`}
+                        style={{ ['--pr' as string]: pr.color }}
+                      >
+                        <div className="card-title">{t.title}</div>
+                        <div className="card-foot">
+                          {t.priority > 0 && (
+                            <span className="chip" title={`優先度：${pr.label}`}>
+                              <Flag size={12} color={pr.color} fill={pr.color} /> {pr.label}
+                            </span>
+                          )}
+                          {t.due_date && (
+                            <span className={`chip due ${ds ?? ''}`}>
+                              <CalIcon size={12} /> {relativeDue(t.due_date)}
+                            </span>
+                          )}
+                          {t.description && <AlignLeft size={13} className="muted" aria-label="有說明" />}
+                          <span style={{ flex: 1 }} />
+                          <Avatar profile={assignee} size={22} />
+                        </div>
                       </div>
-                      <div className="card-actions">
-                        <select
-                          value={t.status}
-                          onChange={(e) => update(t.id, { status: e.target.value as TodoStatus })}
-                        >
-                          {columns.map((c) => (
-                            <option key={c.status} value={c.status}>
-                              {c.label}
-                            </option>
-                          ))}
-                        </select>
-                        <button className="ghost small" onClick={() => remove(t.id)}>
-                          刪除
-                        </button>
-                      </div>
-                      <small className="muted">由 {nameOf(members, t.created_by)} 建立</small>
                     </div>
-                  </div>
-                )
-              })}
-              {dropAt?.status === col.status &&
-                dropAt.index === items.filter((x) => x.id !== dragId).length && <div className="drop-line" />}
-              {items.length === 0 && <p className="muted empty-col">把卡片拖到這裡</p>}
+                  )
+                })}
+                {dropAt?.status === col.status && dropAt.index === others.length && <div className="drop-line" />}
+                {loaded && items.length === 0 && adding !== col.status && (
+                  <div className="empty-col">{dragId ? '放到這裡' : '沒有項目'}</div>
+                )}
+              </div>
             </div>
           )
         })}
       </div>
+
+      {open && (
+        <TodoDrawer
+          key={open.id}
+          todo={open}
+          creator={nameOf(members, open.created_by)}
+          members={members}
+          onClose={() => setOpenId(null)}
+          onPatch={(c) => patch(open.id, c)}
+          onDelete={() => remove(open)}
+        />
+      )}
     </section>
+  )
+}
+
+function TodoDrawer({
+  todo,
+  creator,
+  members,
+  onClose,
+  onPatch,
+  onDelete,
+}: {
+  todo: Todo
+  creator: string
+  members: ReturnType<typeof useMembers>
+  onClose: () => void
+  onPatch: (c: Partial<Todo>) => void
+  onDelete: () => void
+}) {
+  const [title, setTitle] = useState(todo.title)
+  const [desc, setDesc] = useState(todo.description ?? '')
+
+  return (
+    <Drawer
+      title={
+        <span className="muted">
+          由 {creator} 建立 · {new Date(todo.created_at).toLocaleDateString('zh-TW')}
+        </span>
+      }
+      onClose={onClose}
+      footer={
+        <button className="ghost danger" onClick={onDelete}>
+          <Trash2 size={15} /> 刪除
+        </button>
+      }
+    >
+      <textarea
+        className="title-input"
+        rows={1}
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        onBlur={() => title.trim() && title !== todo.title && onPatch({ title: title.trim() })}
+        onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), (e.target as HTMLElement).blur())}
+      />
+
+      <div className="props">
+        <span className="prop-label">狀態</span>
+        <div className="seg">
+          {statuses.map((s) => (
+            <button
+              key={s.status}
+              className={todo.status === s.status ? 'on' : ''}
+              onClick={() => onPatch({ status: s.status })}
+            >
+              <span className="status-dot" style={{ background: s.color }} /> {s.label}
+            </button>
+          ))}
+        </div>
+
+        <span className="prop-label">優先度</span>
+        <div className="seg">
+          {priorities.map((p) => (
+            <button
+              key={p.value}
+              className={todo.priority === p.value ? 'on' : ''}
+              onClick={() => onPatch({ priority: p.value })}
+            >
+              <Flag size={12} color={p.color} fill={p.value ? p.color : 'none'} /> {p.label}
+            </button>
+          ))}
+        </div>
+
+        <span className="prop-label">負責人</span>
+        <select value={todo.assignee_id ?? ''} onChange={(e) => onPatch({ assignee_id: e.target.value || null })}>
+          <option value="">未指派</option>
+          {members.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.display_name}
+            </option>
+          ))}
+        </select>
+
+        <span className="prop-label">截止日</span>
+        <div className="row-left">
+          <input
+            type="date"
+            value={todo.due_date ?? ''}
+            onChange={(e) => onPatch({ due_date: e.target.value || null })}
+          />
+          {todo.due_date && (
+            <button className="ghost small" onClick={() => onPatch({ due_date: null })}>
+              清除
+            </button>
+          )}
+        </div>
+      </div>
+
+      <span className="prop-label">說明</span>
+      <textarea
+        className="desc-input"
+        rows={8}
+        placeholder="補充細節、連結、檢查清單…"
+        value={desc}
+        onChange={(e) => setDesc(e.target.value)}
+        onBlur={() => desc !== (todo.description ?? '') && onPatch({ description: desc.trim() || null })}
+      />
+    </Drawer>
   )
 }
