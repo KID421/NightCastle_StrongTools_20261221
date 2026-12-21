@@ -3,6 +3,8 @@ import { Trash2, Landmark, HandCoins, CheckCircle2 } from 'lucide-react'
 import { supabase, type Account, type Profile, type Transaction } from '../lib/supabase'
 import { ymd } from '../lib/date'
 import Drawer from './Drawer'
+import ReceiptsField from './ReceiptsField'
+import { removeReceipts } from '../lib/receipts'
 
 const defaultCategories = {
   expense: ['場地', '餐飲', '交通', '住宿', '器材', '獎品', '行銷', '雜支'],
@@ -45,6 +47,11 @@ export default function TxnDrawer({
   const [pay, setPay] = useState(txn.payment_method ?? '')
   const [note, setNote] = useState(txn.note ?? '')
   const [error, setError] = useState<string | null>(null)
+  // 新紀錄先產生 id，讓圖片可以在儲存前就上傳
+  const [txnId] = useState(() => txn.id ?? crypto.randomUUID())
+  const original = txn.attachments ?? []
+  const [files, setFiles] = useState<string[]>(original)
+  const [uploaded, setUploaded] = useState<string[]>([])
   const activeAccounts = accounts.filter((a) => !a.archived || a.id === txn.account_id)
   // 付款來源：夜城帳戶或成員代墊
   const [source, setSource] = useState<'account' | 'advance'>(txn.paid_by ? 'advance' : 'account')
@@ -74,18 +81,28 @@ export default function TxnDrawer({
       note: note.trim() || null,
       account_id: isAdvance ? null : accountId || null,
       paid_by: isAdvance ? paidBy : null,
+      attachments: files,
     }
     const { error } = txn.id
       ? await supabase.from('transactions').update(row).eq('id', txn.id)
-      : await supabase.from('transactions').insert(row)
+      : await supabase.from('transactions').insert({ ...row, id: txnId })
     if (error) return setError(error.message)
+    // 清掉被移除的圖片（失敗不影響紀錄本身）
+    const dropped = [...original, ...uploaded].filter((p) => !files.includes(p))
+    removeReceipts(dropped).catch(() => {})
     onSaved(txn.id ? '已更新紀錄' : '已記一筆')
+  }
+
+  const cancel = () => {
+    // 取消時把這次新上傳、還沒存的圖片刪掉
+    removeReceipts(uploaded).catch(() => {})
+    onClose()
   }
 
   return (
     <Drawer
       title={txn.id ? '編輯紀錄' : '記一筆'}
-      onClose={onClose}
+      onClose={cancel}
       footer={
         <>
           {txn.id && !readOnly && !repaid && (
@@ -94,7 +111,7 @@ export default function TxnDrawer({
             </button>
           )}
           <span style={{ flex: 1 }} />
-          <button className="ghost" type="button" onClick={onClose}>
+          <button className="ghost" type="button" onClick={cancel}>
             取消
           </button>
           {!readOnly && (
@@ -250,6 +267,14 @@ export default function TxnDrawer({
             onChange={(e) => setNote(e.target.value)}
           />
         </fieldset>
+        <ReceiptsField
+          txnId={txnId}
+          paths={files}
+          onChange={setFiles}
+          onUploaded={(p) => setUploaded((u) => [...u, p])}
+          readOnly={readOnly}
+          onError={setError}
+        />
         {readOnly && <p className="muted">這筆由 {creator} 登記，只有本人或管理員可以修改。</p>}
         {error && <p className="error">{error}</p>}
       </form>

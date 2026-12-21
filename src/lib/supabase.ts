@@ -60,6 +60,7 @@ export interface Transaction {
   account_id: string | null
   paid_by: string | null
   reimbursement_id: string | null
+  attachments: string[]
   created_by: string
   created_at: string
 }
