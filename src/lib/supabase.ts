@@ -169,3 +169,15 @@ export interface Registration {
   checked_in_by: string | null
   created_at: string
 }
+
+export interface AuditEntry {
+  id: number
+  table_name: 'transactions' | 'accounts' | 'reimbursements' | 'account_transfers'
+  record_id: string | null
+  action: 'insert' | 'update' | 'delete'
+  actor: string | null
+  at: string
+  changed: string[]
+  old_data: Record<string, unknown> | null
+  new_data: Record<string, unknown> | null
+}

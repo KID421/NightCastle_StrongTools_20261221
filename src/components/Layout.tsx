@@ -7,6 +7,8 @@ import {
   FolderKanban,
   LayoutDashboard,
   LogOut,
+  Share,
+  Smartphone,
   Menu,
   Users,
   Wallet,
@@ -14,6 +16,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../auth/AuthProvider'
 import Avatar from './Avatar'
+import { useInstall } from '../lib/pwa'
 
 const links = [
   { to: '/', label: '總覽', icon: LayoutDashboard, end: true },
@@ -26,6 +29,8 @@ const links = [
 export default function Layout() {
   const { profile, signOut } = useAuth()
   const [open, setOpen] = useState(false)
+  const [iosHelp, setIosHelp] = useState(false)
+  const pwa = useInstall()
   const location = useLocation()
 
   useEffect(() => setOpen(false), [location.pathname])
@@ -65,6 +70,11 @@ export default function Layout() {
             </NavLink>
           ))}
         </nav>
+        {(pwa.canPrompt || pwa.iosHint) && (
+          <button className="install-btn" onClick={() => (pwa.canPrompt ? void pwa.install() : setIosHelp(true))}>
+            <Smartphone size={16} /> 安裝到手機主畫面
+          </button>
+        )}
         <div className="me">
           <Avatar profile={profile} size={32} />
           <div className="me-text">
@@ -79,6 +89,26 @@ export default function Layout() {
       <main className="content">
         <Outlet />
       </main>
+      {iosHelp && (
+        <div className="modal-backdrop" onClick={() => setIosHelp(false)}>
+          <div className="modal ios-help" onClick={(e) => e.stopPropagation()}>
+            <h3>加到 iPhone 主畫面</h3>
+            <ol>
+              <li>
+                用 <strong>Safari</strong> 打開這個網站（LINE、Discord 內建瀏覽器不行）。
+              </li>
+              <li>
+                點下方的「分享」按鈕 <Share size={15} />。
+              </li>
+              <li>往下滑，選「加入主畫面」，再按「新增」。</li>
+            </ol>
+            <p className="muted small-text">之後從主畫面的「夜城工具人」圖示打開，就會像 App 一樣全螢幕使用。</p>
+            <div className="modal-actions">
+              <button onClick={() => setIosHelp(false)}>知道了</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

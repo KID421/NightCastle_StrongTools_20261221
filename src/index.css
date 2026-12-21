@@ -719,3 +719,37 @@ table.members { table-layout: fixed; }
   .public-fields { grid-template-columns: 1fr; }
   .public-form { padding: 1.1rem; }
 }
+
+/* ---------- 記帳操作紀錄 ---------- */
+.tag.neg { color: var(--neg); border-color: rgba(240, 116, 107, 0.35); background: rgba(240, 116, 107, 0.08); }
+.audit-day { margin-bottom: 1.1rem; }
+.audit-day-head { font-size: 0.8rem; color: var(--muted); font-weight: 600; margin: 0 0 0.4rem 0.2rem; }
+.audit-list { list-style: none; margin: 0; padding: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow); }
+.audit-list > li { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--line); }
+.audit-list > li:last-child { border-bottom: 0; }
+.audit-list > li.clickable { cursor: pointer; }
+.audit-list > li.clickable:hover { background: var(--hover); }
+.audit-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.audit-line { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; }
+.audit-what { color: var(--text); }
+.audit-list time { font-size: 0.8rem; font-variant-numeric: tabular-nums; flex: none; padding-top: 0.2rem; }
+.audit-changes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.84rem; }
+.audit-changes li { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.audit-old { text-decoration: line-through; color: var(--faint); }
+.load-more { display: flex; margin: 0.5rem auto; }
+.record-history { border-top: 1px solid var(--line); padding-top: 0.75rem; font-size: 0.88rem; }
+.record-history summary { cursor: pointer; color: var(--muted); display: inline-flex; align-items: center; gap: 0.3rem; }
+.record-history .audit-changes { margin-top: 0.5rem; }
+.history-item { display: grid !important; grid-template-columns: 92px 1fr; gap: 0.5rem; align-items: start !important; }
+.receipt-add.camera-only { display: none; }
+@media (pointer: coarse) { .receipt-add.camera-only { display: flex; } }
+.install-btn { margin: 0 0.5rem 0.5rem; background: var(--accent-soft); color: var(--text); border: 1px solid rgba(139, 123, 255, 0.35); font-size: 0.86rem; justify-content: flex-start; }
+.install-btn:hover { background: rgba(139, 123, 255, 0.22); }
+.ios-help ol { padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.5rem; line-height: 1.6; }
+.ios-help li svg { vertical-align: -2px; }
+@media (display-mode: standalone) {
+  .topbar { padding-top: env(safe-area-inset-top); height: calc(52px + env(safe-area-inset-top)); }
+  .content { padding-bottom: calc(2rem + env(safe-area-inset-bottom)); }
+}
+.coarse-only { display: none; }
+@media (pointer: coarse) { .coarse-only { display: inline; } .fine-only { display: none; } }
