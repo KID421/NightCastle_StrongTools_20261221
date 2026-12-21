@@ -30,6 +30,7 @@ export interface Todo {
   status: TodoStatus
   assignee_id: string | null
   due_date: string | null
+  position: number
   created_by: string
   created_at: string
 }
@@ -42,6 +43,7 @@ export interface CalendarEvent {
   starts_at: string
   ends_at: string | null
   all_day: boolean
+  color: string
   created_by: string
 }
 
