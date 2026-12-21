@@ -6,7 +6,9 @@ import Login from './pages/Login'
 import Pending from './pages/Pending'
 import Dashboard from './pages/Dashboard'
 import Members from './pages/Members'
-import ComingSoon from './pages/ComingSoon'
+import Todos from './pages/Todos'
+import Calendar from './pages/Calendar'
+import Ledger from './pages/Ledger'
 
 export default function App() {
   const { session, profile, loading } = useAuth()
@@ -28,9 +30,9 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />
-        <Route path="todos" element={<ComingSoon title="待辦" />} />
-        <Route path="calendar" element={<ComingSoon title="行事曆" />} />
-        <Route path="ledger" element={<ComingSoon title="記帳" />} />
+        <Route path="todos" element={<Todos />} />
+        <Route path="calendar" element={<Calendar />} />
+        <Route path="ledger" element={<Ledger />} />
         <Route
           path="members"
           element={profile.role === 'admin' ? <Members /> : <Navigate to="/" replace />}

@@ -10,7 +10,9 @@
 ## 第一次設定
 
 ### 1. Supabase 資料庫
-到 Supabase 專案的 **SQL Editor**，依序貼上 `supabase/migrations/` 裡的 SQL 檔並執行。
+到 Supabase 專案的 **SQL Editor**，依序貼上 `supabase/migrations/` 裡的 SQL 檔並執行：
+1. `0001_profiles_and_roles.sql`：使用者與角色
+2. `0002_todos_calendar_ledger.sql`：待辦、行事曆、記帳
 
 ### 2. Discord 登入
 1. 到 [Discord Developer Portal](https://discord.com/developers/applications) 建立 Application。
@@ -28,7 +30,15 @@
    - `VITE_SUPABASE_ANON_KEY`（anon / publishable key，不是 service_role）
 3. 推到 `main` 就會自動部署。
 
+## 功能
+- **總覽**：我的待辦、未來兩週行程
+- **待辦**：待處理／進行中／已完成三欄，可指派、設截止日（逾期標紅）
+- **行事曆**：月曆檢視，點日期新增行程
+- **記帳**：收支登記、依活動／專案篩選與加總、匯出 CSV（Excel 可直接開）
+
 ## 權限
+- 待審核的帳號看不到任何資料。
+- 記帳：夥伴只能刪改自己登記的紀錄，管理員可以刪改全部。
 - **第一個登入的人自動成為管理員**，所以請 KID 先登入。
 - 之後登入的人是「待審核」，由管理員在「成員管理」頁開通為「夥伴」或「管理員」。
 

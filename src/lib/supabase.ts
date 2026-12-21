@@ -20,3 +20,39 @@ export interface Profile {
   role: Role
   created_at: string
 }
+
+export type TodoStatus = 'todo' | 'doing' | 'done'
+
+export interface Todo {
+  id: string
+  title: string
+  description: string | null
+  status: TodoStatus
+  assignee_id: string | null
+  due_date: string | null
+  created_by: string
+  created_at: string
+}
+
+export interface CalendarEvent {
+  id: string
+  title: string
+  description: string | null
+  location: string | null
+  starts_at: string
+  ends_at: string | null
+  all_day: boolean
+  created_by: string
+}
+
+export interface Transaction {
+  id: string
+  occurred_on: string
+  kind: 'income' | 'expense'
+  amount: number
+  category: string
+  project: string | null
+  note: string | null
+  created_by: string
+  created_at: string
+}

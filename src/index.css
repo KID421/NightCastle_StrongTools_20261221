@@ -48,3 +48,49 @@ th, td { text-align: left; padding: .6rem; border-bottom: 1px solid var(--line);
   .sidebar { width: auto; }
   .sidebar nav { flex-direction: row; flex-wrap: wrap; }
 }
+
+/* ---- 第 2 步：工具頁 ---- */
+input { font: inherit; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: .45rem .6rem; }
+input[type='checkbox'] { width: auto; }
+button.small { padding: .3rem .6rem; font-size: .85rem; }
+a { color: var(--accent); }
+.page-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.page-head .row { align-items: center; }
+.check { display: inline-flex; align-items: center; gap: .4rem; color: var(--muted); }
+.inline-form { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.inline-form input:first-child, .inline-form input[placeholder^='新增'] { flex: 1 1 200px; }
+.stack-form { display: flex; flex-direction: column; gap: .5rem; margin-top: 1rem; }
+.board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+.column { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: .75rem; min-height: 200px; }
+.column h3 { margin: 0 0 .75rem; font-size: 1rem; }
+.card { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: .6rem; margin-bottom: .5rem; display: flex; flex-direction: column; gap: .4rem; }
+.card.done .card-title { text-decoration: line-through; color: var(--muted); }
+.card-title { font-weight: 600; }
+.card-meta, .card-actions { display: flex; gap: .5rem; align-items: center; justify-content: space-between; font-size: .85rem; }
+.cal-layout { display: grid; grid-template-columns: 1fr 280px; gap: 1rem; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-head { text-align: center; color: var(--muted); font-size: .85rem; padding: .25rem; }
+.cal-cell { background: var(--panel); border: 1px solid var(--line); color: var(--text); min-height: 86px; padding: .3rem; text-align: left; display: flex; flex-direction: column; gap: 2px; border-radius: 8px; overflow: hidden; }
+.cal-cell.other { opacity: .4; }
+.cal-cell.today .cal-num { background: var(--accent); border-radius: 50%; padding: 0 .35rem; }
+.cal-cell.selected { outline: 2px solid var(--accent); }
+.cal-num { font-size: .85rem; align-self: flex-start; }
+.cal-pill { font-size: .72rem; background: #3a2f80; border-radius: 4px; padding: 1px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-side { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 1rem; }
+.cal-side h3 { margin-top: 0; }
+.stats { display: flex; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: .75rem 1rem; min-width: 160px; display: flex; flex-direction: column; }
+.stat small { color: var(--muted); }
+.stat strong { font-size: 1.3rem; }
+.pos { color: #5fd39a; }
+.neg { color: #ff8a8a; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.dash { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin-top: 1rem; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 1rem; }
+.panel h3 { margin-top: 0; }
+.panel ul { padding-left: 1.1rem; }
+@media (max-width: 900px) {
+  .board, .cal-layout { grid-template-columns: 1fr; }
+  .cal-cell { min-height: 56px; }
+}
+.stack-form .row input { flex: 1; min-width: 0; }
