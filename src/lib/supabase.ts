@@ -3,6 +3,9 @@ import { createClient } from '@supabase/supabase-js'
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 
+export const supabaseUrl = url ?? ''
+export const supabaseAnonKey = anonKey ?? ''
+
 export const isConfigured = Boolean(url && anonKey)
 
 // 使用 PKCE 流程：登入回來時參數放在 ?code=，不會和 HashRouter 的 # 衝突
@@ -117,6 +120,11 @@ export interface Project {
   lead_id: string | null
   created_by: string | null
   created_at: string
+  reg_enabled: boolean
+  reg_slug: string | null
+  reg_intro: string | null
+  reg_deadline: string | null
+  reg_account_id: string | null
 }
 
 export interface BudgetLine {
@@ -125,4 +133,39 @@ export interface BudgetLine {
   category: string
   amount: number
   sort: number
+}
+
+export interface TicketType {
+  id: string
+  project_id: string
+  name: string
+  price: number
+  capacity: number | null
+  description: string | null
+  active: boolean
+  sort: number
+}
+
+export type RegStatus = 'pending' | 'paid' | 'free' | 'cancelled' | 'refunded'
+
+export interface Registration {
+  id: string
+  project_id: string
+  ticket_type_id: string | null
+  ticket_name: string
+  name: string
+  email: string
+  phone: string | null
+  discord: string | null
+  note: string | null
+  amount: number
+  status: RegStatus
+  trade_no: string | null
+  paid_at: string | null
+  payment: Record<string, string> | null
+  txn_id: string | null
+  ticket_token: string
+  checked_in_at: string | null
+  checked_in_by: string | null
+  created_at: string
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, CalendarDays, Check, MapPin, Pencil, Plus, Undo2 } from 'lucide-react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, CalendarDays, Check, LayoutGrid, MapPin, Pencil, Plus, Ticket, Undo2 } from 'lucide-react'
 import {
   supabase,
   type BudgetLine,
@@ -21,6 +21,7 @@ import { useAuth } from '../auth/AuthProvider'
 import Avatar from '../components/Avatar'
 import ProjectDrawer from '../components/ProjectDrawer'
 import TxnDrawer from '../components/TxnDrawer'
+import RegistrationTab from './project/RegistrationTab'
 import EventDialog, { draftFromEvent, newDraft, type EventDraft } from '../components/EventDialog'
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
@@ -33,6 +34,8 @@ export default function ProjectDetail() {
   const members = useMembers()
   const fin = useFinance()
   const isAdmin = profile?.role === 'admin'
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'reg' ? 'reg' : 'overview'
 
   const [project, setProject] = useState<Project | null>(null)
   const [missing, setMissing] = useState(false)
@@ -196,201 +199,231 @@ export default function ProjectDetail() {
         </button>
       </div>
 
-      <div className="stats">
-        <div className="stat">
-          <small>預算使用</small>
-          <strong className={used > 1 ? 'neg' : ''}>{project.budget ? `${Math.round(used * 100)}%` : '—'}</strong>
-          <div className="meter-track">
-            <div
-              className={`meter-fill ${used > 1 ? 'over' : used > 0.85 ? 'warn' : ''}`}
-              style={{ width: `${Math.min(used, 1) * 100}%` }}
-            />
-          </div>
-          <span className="muted">
-            {project.budget
-              ? `已花 ${twd(expense)}，${used > 1 ? `超支 ${twd(expense - project.budget)}` : `剩 ${twd(project.budget - expense)}`}`
-              : `已花 ${twd(expense)}，尚未設定預算`}
-          </span>
-        </div>
-        <div className="stat">
-          <small>收入</small>
-          <strong className="pos">{twd(income)}</strong>
-          <span className="muted">{txns.filter((t) => t.kind === 'income').length} 筆</span>
-        </div>
-        <div className="stat">
-          <small>淨額</small>
-          <strong className={income - expense >= 0 ? 'pos' : 'neg'}>{twd(income - expense)}</strong>
-          <span className={owed ? 'warn-text' : 'muted'}>{owed ? `待還代墊 ${twd(owed)}` : '沒有待還代墊'}</span>
-        </div>
-        <div className="stat">
-          <small>待辦進度</small>
-          <strong>
-            {doneCount}/{todos.length}
-          </strong>
-          <div className="meter-track">
-            <div
-              className="meter-fill done"
-              style={{ width: `${todos.length ? (doneCount / todos.length) * 100 : 0}%` }}
-            />
-          </div>
-          <span className="muted">{openTodos.length ? `還有 ${openTodos.length} 項` : '全部完成'}</span>
-        </div>
+      <div className="tabs" role="tablist">
+        <button
+          role="tab"
+          aria-selected={tab === 'overview'}
+          className={tab === 'overview' ? 'on' : ''}
+          onClick={() => setParams({}, { replace: true })}
+        >
+          <LayoutGrid size={15} /> 總覽
+        </button>
+        <button
+          role="tab"
+          aria-selected={tab === 'reg'}
+          className={tab === 'reg' ? 'on' : ''}
+          onClick={() => setParams({ tab: 'reg' }, { replace: true })}
+        >
+          <Ticket size={15} /> 報名與報到
+          {project.reg_enabled && <span className="tab-badge live">開放中</span>}
+        </button>
       </div>
 
-      <div className="project-cols">
-        <div className="project-col">
-          <div className="panel">
-            <div className="panel-head">
-              <h3>預算對照</h3>
-              <button className="ghost small" onClick={() => setEditingProject(true)}>
-                編列預算
-              </button>
+      {tab === 'reg' && (
+        <RegistrationTab project={project} accounts={fin.accounts} isAdmin={isAdmin} onProjectSaved={load} />
+      )}
+
+      {tab === 'overview' && (
+        <>
+          <div className="stats">
+            <div className="stat">
+              <small>預算使用</small>
+              <strong className={used > 1 ? 'neg' : ''}>{project.budget ? `${Math.round(used * 100)}%` : '—'}</strong>
+              <div className="meter-track">
+                <div
+                  className={`meter-fill ${used > 1 ? 'over' : used > 0.85 ? 'warn' : ''}`}
+                  style={{ width: `${Math.min(used, 1) * 100}%` }}
+                />
+              </div>
+              <span className="muted">
+                {project.budget
+                  ? `已花 ${twd(expense)}，${used > 1 ? `超支 ${twd(expense - project.budget)}` : `剩 ${twd(project.budget - expense)}`}`
+                  : `已花 ${twd(expense)}，尚未設定預算`}
+              </span>
             </div>
-            {budgetRows.length === 0 && (
-              <div className="empty-state small">還沒有預算或支出。按「編列預算」依分類設定。</div>
-            )}
-            <div className="budget-rows">
-              {budgetRows.map((r) => {
-                const ratio = r.budget ? r.spent / r.budget : r.spent ? 1 : 0
-                return (
-                  <div key={r.category} className="budget-row">
-                    <div className="budget-row-head">
-                      <span>{r.category}</span>
-                      <span className={r.budget && r.spent > r.budget ? 'neg' : 'muted'}>
-                        {r.spent.toLocaleString('zh-TW')}
-                        {r.budget ? ` / ${r.budget.toLocaleString('zh-TW')}` : '（未編列）'}
-                      </span>
-                    </div>
-                    <div className="meter-track">
-                      <div
-                        className={`meter-fill ${!r.budget ? 'unbudgeted' : ratio > 1 ? 'over' : ratio > 0.85 ? 'warn' : ''}`}
-                        style={{ width: `${Math.min(ratio, 1) * 100}%` }}
-                      />
-                    </div>
-                  </div>
-                )
-              })}
+            <div className="stat">
+              <small>收入</small>
+              <strong className="pos">{twd(income)}</strong>
+              <span className="muted">{txns.filter((t) => t.kind === 'income').length} 筆</span>
+            </div>
+            <div className="stat">
+              <small>淨額</small>
+              <strong className={income - expense >= 0 ? 'pos' : 'neg'}>{twd(income - expense)}</strong>
+              <span className={owed ? 'warn-text' : 'muted'}>{owed ? `待還代墊 ${twd(owed)}` : '沒有待還代墊'}</span>
+            </div>
+            <div className="stat">
+              <small>待辦進度</small>
+              <strong>
+                {doneCount}/{todos.length}
+              </strong>
+              <div className="meter-track">
+                <div
+                  className="meter-fill done"
+                  style={{ width: `${todos.length ? (doneCount / todos.length) * 100 : 0}%` }}
+                />
+              </div>
+              <span className="muted">{openTodos.length ? `還有 ${openTodos.length} 項` : '全部完成'}</span>
             </div>
           </div>
 
-          <div className="panel">
-            <div className="panel-head">
-              <h3>收支</h3>
-              <button
-                className="ghost small"
-                onClick={() => setEditingTxn({ kind: 'expense', occurred_on: ymd(new Date()), project: project.name })}
-              >
-                <Plus size={14} /> 記一筆
-              </button>
-            </div>
-            {fin.loaded && txns.length === 0 && <div className="empty-state small">這個活動還沒有收支紀錄</div>}
-            <ul className="txn-list">
-              {txns.map((r) => (
-                <li key={r.id} className="clickable" onClick={() => setEditingTxn(r)}>
-                  <span className="muted txn-date">{shortDate(r.occurred_on)}</span>
-                  <span className={`tag ${r.kind}`}>{r.category}</span>
-                  <span className="muted ellipsis">{r.note ?? ''}</span>
-                  <span style={{ flex: 1 }} />
-                  {r.paid_by && (
-                    <span className={`tag ${r.reimbursement_id ? 'repaid' : 'owed'}`}>
-                      {nameOf(members, r.paid_by)}代墊
-                    </span>
-                  )}
-                  <span className={r.kind === 'income' ? 'pos' : 'neg'}>
-                    {r.kind === 'income' ? '+' : '−'}
-                    {r.amount.toLocaleString('zh-TW')}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
+          <div className="project-cols">
+            <div className="project-col">
+              <div className="panel">
+                <div className="panel-head">
+                  <h3>預算對照</h3>
+                  <button className="ghost small" onClick={() => setEditingProject(true)}>
+                    編列預算
+                  </button>
+                </div>
+                {budgetRows.length === 0 && (
+                  <div className="empty-state small">還沒有預算或支出。按「編列預算」依分類設定。</div>
+                )}
+                <div className="budget-rows">
+                  {budgetRows.map((r) => {
+                    const ratio = r.budget ? r.spent / r.budget : r.spent ? 1 : 0
+                    return (
+                      <div key={r.category} className="budget-row">
+                        <div className="budget-row-head">
+                          <span>{r.category}</span>
+                          <span className={r.budget && r.spent > r.budget ? 'neg' : 'muted'}>
+                            {r.spent.toLocaleString('zh-TW')}
+                            {r.budget ? ` / ${r.budget.toLocaleString('zh-TW')}` : '（未編列）'}
+                          </span>
+                        </div>
+                        <div className="meter-track">
+                          <div
+                            className={`meter-fill ${!r.budget ? 'unbudgeted' : ratio > 1 ? 'over' : ratio > 0.85 ? 'warn' : ''}`}
+                            style={{ width: `${Math.min(ratio, 1) * 100}%` }}
+                          />
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
 
-        <div className="project-col">
-          <div className="panel">
-            <div className="panel-head">
-              <h3>待辦</h3>
-              {doneCount > 0 && (
-                <button className="ghost small" onClick={() => setShowDone((v) => !v)}>
-                  {showDone ? '隱藏已完成' : `顯示已完成（${doneCount}）`}
-                </button>
-              )}
-            </div>
-            <form className="quick-add" onSubmit={addTodo}>
-              <Plus size={15} className="muted" />
-              <input
-                placeholder="新增這個活動的待辦，按 Enter"
-                value={newTodo}
-                onChange={(e) => setNewTodo(e.target.value)}
-              />
-            </form>
-            <ul className="task-list">
-              {shownTodos.map((t) => {
-                const ds = t.status === 'done' ? null : dueState(t.due_date)
-                const who = members.find((m) => m.id === t.assignee_id)
-                return (
-                  <li key={t.id} className={t.status === 'done' ? 'done' : ''}>
-                    <button
-                      className={`check-btn ${t.status === 'done' ? 'on' : ''}`}
-                      aria-label={t.status === 'done' ? '改回未完成' : '標記完成'}
-                      onClick={() => toggleTodo(t)}
-                    >
-                      {t.status === 'done' ? <Undo2 size={11} /> : <Check size={12} />}
-                    </button>
-                    <span className="task-title">{t.title}</span>
-                    {t.status === 'doing' && <span className="chip">進行中</span>}
-                    {t.due_date && <span className={`chip due ${ds ?? ''}`}>{relativeDue(t.due_date)}</span>}
-                    {who && <Avatar profile={who} size={20} />}
-                  </li>
-                )
-              })}
-            </ul>
-            {todos.length > 0 && (
-              <Link to="/todos" className="link small-text">
-                到看板調整負責人與截止日
-              </Link>
-            )}
-          </div>
-
-          <div className="panel">
-            <div className="panel-head">
-              <h3>行程</h3>
-              <button className="ghost small" onClick={newEvent}>
-                <Plus size={14} /> 新增行程
-              </button>
-            </div>
-            {events.length === 0 && <div className="empty-state small">還沒有行程，例如場勘、會議、活動當天</div>}
-            <ul className="event-list">
-              {events.map((ev) => {
-                const d = new Date(ev.starts_at)
-                const past = (ev.ends_at ?? ev.starts_at) < new Date().toISOString()
-                return (
-                  <li
-                    key={ev.id}
-                    className={`clickable ${past ? 'past' : ''}`}
-                    onClick={() => setEventDraft({ ...draftFromEvent(ev), projectId: id })}
+              <div className="panel">
+                <div className="panel-head">
+                  <h3>收支</h3>
+                  <button
+                    className="ghost small"
+                    onClick={() =>
+                      setEditingTxn({ kind: 'expense', occurred_on: ymd(new Date()), project: project.name })
+                    }
                   >
-                    <div className="event-date">
-                      <strong>{d.getDate()}</strong>
-                      <small>
-                        {d.getMonth() + 1}月 週{weekdays[d.getDay()]}
-                      </small>
-                    </div>
-                    <span className="event-bar" style={{ background: colorHex(ev.color) }} />
-                    <div>
-                      <div>{ev.title}</div>
-                      <small className="muted">
-                        {ev.all_day ? '全天' : formatTime(ev.starts_at)}
-                        {ev.location && ` · ${ev.location}`}
-                      </small>
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
+                    <Plus size={14} /> 記一筆
+                  </button>
+                </div>
+                {fin.loaded && txns.length === 0 && <div className="empty-state small">這個活動還沒有收支紀錄</div>}
+                <ul className="txn-list">
+                  {txns.map((r) => (
+                    <li key={r.id} className="clickable" onClick={() => setEditingTxn(r)}>
+                      <span className="muted txn-date">{shortDate(r.occurred_on)}</span>
+                      <span className={`tag ${r.kind}`}>{r.category}</span>
+                      <span className="muted ellipsis">{r.note ?? ''}</span>
+                      <span style={{ flex: 1 }} />
+                      {r.paid_by && (
+                        <span className={`tag ${r.reimbursement_id ? 'repaid' : 'owed'}`}>
+                          {nameOf(members, r.paid_by)}代墊
+                        </span>
+                      )}
+                      <span className={r.kind === 'income' ? 'pos' : 'neg'}>
+                        {r.kind === 'income' ? '+' : '−'}
+                        {r.amount.toLocaleString('zh-TW')}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div className="project-col">
+              <div className="panel">
+                <div className="panel-head">
+                  <h3>待辦</h3>
+                  {doneCount > 0 && (
+                    <button className="ghost small" onClick={() => setShowDone((v) => !v)}>
+                      {showDone ? '隱藏已完成' : `顯示已完成（${doneCount}）`}
+                    </button>
+                  )}
+                </div>
+                <form className="quick-add" onSubmit={addTodo}>
+                  <Plus size={15} className="muted" />
+                  <input
+                    placeholder="新增這個活動的待辦，按 Enter"
+                    value={newTodo}
+                    onChange={(e) => setNewTodo(e.target.value)}
+                  />
+                </form>
+                <ul className="task-list">
+                  {shownTodos.map((t) => {
+                    const ds = t.status === 'done' ? null : dueState(t.due_date)
+                    const who = members.find((m) => m.id === t.assignee_id)
+                    return (
+                      <li key={t.id} className={t.status === 'done' ? 'done' : ''}>
+                        <button
+                          className={`check-btn ${t.status === 'done' ? 'on' : ''}`}
+                          aria-label={t.status === 'done' ? '改回未完成' : '標記完成'}
+                          onClick={() => toggleTodo(t)}
+                        >
+                          {t.status === 'done' ? <Undo2 size={11} /> : <Check size={12} />}
+                        </button>
+                        <span className="task-title">{t.title}</span>
+                        {t.status === 'doing' && <span className="chip">進行中</span>}
+                        {t.due_date && <span className={`chip due ${ds ?? ''}`}>{relativeDue(t.due_date)}</span>}
+                        {who && <Avatar profile={who} size={20} />}
+                      </li>
+                    )
+                  })}
+                </ul>
+                {todos.length > 0 && (
+                  <Link to="/todos" className="link small-text">
+                    到看板調整負責人與截止日
+                  </Link>
+                )}
+              </div>
+
+              <div className="panel">
+                <div className="panel-head">
+                  <h3>行程</h3>
+                  <button className="ghost small" onClick={newEvent}>
+                    <Plus size={14} /> 新增行程
+                  </button>
+                </div>
+                {events.length === 0 && <div className="empty-state small">還沒有行程，例如場勘、會議、活動當天</div>}
+                <ul className="event-list">
+                  {events.map((ev) => {
+                    const d = new Date(ev.starts_at)
+                    const past = (ev.ends_at ?? ev.starts_at) < new Date().toISOString()
+                    return (
+                      <li
+                        key={ev.id}
+                        className={`clickable ${past ? 'past' : ''}`}
+                        onClick={() => setEventDraft({ ...draftFromEvent(ev), projectId: id })}
+                      >
+                        <div className="event-date">
+                          <strong>{d.getDate()}</strong>
+                          <small>
+                            {d.getMonth() + 1}月 週{weekdays[d.getDay()]}
+                          </small>
+                        </div>
+                        <span className="event-bar" style={{ background: colorHex(ev.color) }} />
+                        <div>
+                          <div>{ev.title}</div>
+                          <small className="muted">
+                            {ev.all_day ? '全天' : formatTime(ev.starts_at)}
+                            {ev.location && ` · ${ev.location}`}
+                          </small>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+        </>
+      )}
 
       {editingProject && (
         <ProjectDrawer
