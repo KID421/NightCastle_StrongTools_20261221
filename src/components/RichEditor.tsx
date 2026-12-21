@@ -2,11 +2,11 @@ import { useRef, useState, type ReactNode } from 'react'
 import { useEditor, EditorContent, type Editor } from '@tiptap/react'
 import { NodeSelection, TextSelection } from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
-import Image from '@tiptap/extension-image'
 import Youtube from '@tiptap/extension-youtube'
 import TextAlign from '@tiptap/extension-text-align'
 import Highlight from '@tiptap/extension-highlight'
 import { Placeholder } from '@tiptap/extensions'
+import { Markdown } from '@tiptap/markdown'
 import {
   AlignCenter,
   AlignLeft,
@@ -30,25 +30,22 @@ import {
   Undo2,
   Unlink,
   Clapperboard as YoutubeIcon,
+  FileCode2,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { uploadReceipt } from '../lib/receipts'
 import { usePopover } from '../lib/popover'
 import EmojiPicker from './EmojiPicker'
-
-/** 自己上傳的圖片：除了 src 再記一個 data-path，存檔時只留路徑（限時網址會過期） */
-const StoredImage = Image.extend({
-  addAttributes() {
-    return {
-      ...this.parent?.(),
-      path: {
-        default: null,
-        parseHTML: (el) => el.getAttribute('data-path'),
-        renderHTML: (attrs) => (attrs.path ? { 'data-path': attrs.path } : {}),
-      },
-    }
-  },
-})
+import type { Profile } from '../lib/supabase'
+import type { SuggestionItem } from './editor/SuggestionList'
+import {
+  StoredImage,
+  hashtag,
+  hydrateEditorImages,
+  isValidTag,
+  looksLikeMarkdown,
+  memberMention,
+} from './editor/extensions'
 
 /** 插入圖片或影片後，把游標移到它後面，避免接著打字或插 emoji 時把它取代掉 */
 const caretAfterNode = ({ tr }: { tr: import('@tiptap/pm/state').Transaction }) => {
@@ -75,6 +72,8 @@ export default function RichEditor({
   onUploaded,
   onError,
   placeholder = '開始寫…',
+  members = [],
+  tags = [],
 }: {
   initialHtml: string
   onChange: (html: string) => void
@@ -83,8 +82,38 @@ export default function RichEditor({
   onUploaded: (path: string) => void
   onError: (msg: string) => void
   placeholder?: string
+  /** @ 可以標記的夥伴 */
+  members?: Profile[]
+  /** # 輸入時建議的既有標籤 */
+  tags?: string[]
 }) {
   const [uploading, setUploading] = useState(0)
+  const [mdMode, setMdMode] = useState(false)
+  const [mdText, setMdText] = useState('')
+  // 選單資料放在 ref，夥伴或標籤更新時不用重建編輯器
+  const membersRef = useRef(members)
+  membersRef.current = members
+  const tagsRef = useRef(tags)
+  tagsRef.current = tags
+
+  const memberItems = (q: string): SuggestionItem[] => {
+    const k = q.trim().toLowerCase()
+    return membersRef.current
+      .filter((m) => (m.display_name ?? '').toLowerCase().includes(k))
+      .slice(0, 8)
+      .map((m) => ({ id: m.id, label: m.display_name ?? '夥伴', avatar: m.avatar_url }))
+  }
+
+  const tagItems = (q: string): SuggestionItem[] => {
+    const k = q.trim().replace(/^#+/, '')
+    // 「#」後面還沒打字（或接著打 #、空白要做標題）就不跳選單
+    if (!k || !isValidTag(k)) return []
+    const found = tagsRef.current.filter((t) => t.toLowerCase().includes(k.toLowerCase())).slice(0, 6)
+    const items: SuggestionItem[] = found.map((t) => ({ id: t, label: t }))
+    if (!found.some((t) => t === k)) items.unshift({ id: k, label: k, title: k, hint: '新標籤' })
+    return items
+  }
+
   const fileInput = useRef<HTMLInputElement>(null)
   const editorRef = useRef<Editor | null>(null)
 
@@ -115,7 +144,7 @@ export default function RichEditor({
     shouldRerenderOnTransaction: true,
     extensions: [
       StarterKit.configure({
-        heading: { levels: [2, 3] },
+        heading: { levels: [1, 2, 3] },
         link: { openOnClick: false, autolink: true, defaultProtocol: 'https' },
       }),
       StoredImage.configure({ allowBase64: false }),
@@ -123,6 +152,9 @@ export default function RichEditor({
       TextAlign.configure({ types: ['heading', 'paragraph'], alignments: ['left', 'center'] }),
       Highlight,
       Placeholder.configure({ placeholder }),
+      memberMention(memberItems),
+      hashtag(tagItems),
+      Markdown.configure({ markedOptions: { gfm: true, breaks: true } }),
     ],
     content: initialHtml,
     onUpdate: ({ editor }) => onChange(editor.isEmpty ? '' : editor.getHTML()),
@@ -130,10 +162,22 @@ export default function RichEditor({
       attributes: { class: 'rich-content rich-editable' },
       handlePaste: (_view, event) => {
         const files = [...(event.clipboardData?.files ?? [])]
-        if (!files.some((f) => f.type.startsWith('image/'))) return false
-        event.preventDefault()
-        void uploadImages(files)
-        return true
+        if (files.some((f) => f.type.startsWith('image/'))) {
+          event.preventDefault()
+          void uploadImages(files)
+          return true
+        }
+        // 從記事本、GitHub、HackMD 貼上的 Markdown 直接轉成格式
+        const text = event.clipboardData?.getData('text/plain') ?? ''
+        const html = event.clipboardData?.getData('text/html') ?? ''
+        const ed = editorRef.current
+        if (!html && ed && looksLikeMarkdown(text)) {
+          event.preventDefault()
+          ed.chain().focus().insertContent(text, { contentType: 'markdown' }).run()
+          void hydrateEditorImages(ed, bucket)
+          return true
+        }
+        return false
       },
       handleDrop: (view, event) => {
         const files = [...(event.dataTransfer?.files ?? [])]
@@ -220,6 +264,21 @@ export default function RichEditor({
         <VideoButton editor={editor} />
         <EmojiPicker label="插入表情符號" onPick={(e) => editor.chain().focus().insertContent(e).run()} />
         <span className="rt-grow" />
+        <Btn
+          label={mdMode ? '回到一般編輯' : '用 Markdown 編輯'}
+          on={mdMode}
+          onClick={() => {
+            if (!mdMode) {
+              setMdText(editor.getMarkdown())
+              setMdMode(true)
+            } else {
+              setMdMode(false)
+              void hydrateEditorImages(editor, bucket)
+            }
+          }}
+        >
+          <FileCode2 size={16} />
+        </Btn>
         <Btn label="復原 (Ctrl+Z)" disabled={!editor.can().undo()} onClick={() => c().undo().run()}>
           <Undo2 size={16} />
         </Btn>
@@ -227,7 +286,23 @@ export default function RichEditor({
           <Redo2 size={16} />
         </Btn>
       </div>
-      <EditorContent editor={editor} />
+      <div hidden={mdMode}>
+        <EditorContent editor={editor} />
+      </div>
+      {mdMode && (
+        <textarea
+          className="rt-markdown"
+          spellCheck={false}
+          value={mdText}
+          placeholder={
+            '# 大標題\n\n**粗體**、*斜體*、[連結](https://…)\n\n- 清單\n\n@[名字](member:…) 會變成標記，#標籤 後面不要空白'
+          }
+          onChange={(e) => {
+            setMdText(e.target.value)
+            editor.commands.setContent(e.target.value, { contentType: 'markdown', emitUpdate: true })
+          }}
+        />
+      )}
       {uploading > 0 && (
         <div className="rt-status muted small-text">
           <Loader2 size={13} className="spin" /> 正在上傳 {uploading} 張圖片…

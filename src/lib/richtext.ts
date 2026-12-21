@@ -96,3 +96,15 @@ export function readingMinutes(body: string) {
   const t = isHtml(body) ? htmlToText(body) : body
   return Math.max(1, Math.round(t.replace(/\s/g, '').length / 400))
 }
+
+/** 從內文抓出 #標籤 與 @標記的夥伴（存到資料表方便篩選與通知） */
+export function extractRefs(html: string) {
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const tags = [...doc.querySelectorAll<HTMLElement>('span[data-type="hashtag"]')]
+    .map((el) => el.dataset.id ?? el.dataset.label ?? '')
+    .filter(Boolean)
+  const mentions = [...doc.querySelectorAll<HTMLElement>('span[data-type="mention"]')]
+    .map((el) => el.dataset.id ?? '')
+    .filter((id) => /^[0-9a-f-]{36}$/.test(id))
+  return { tags: [...new Set(tags)], mentions: [...new Set(mentions)] }
+}

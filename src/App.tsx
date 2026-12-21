@@ -12,6 +12,10 @@ import Ledger from './pages/Ledger'
 import Projects from './pages/Projects'
 import ProjectDetail from './pages/ProjectDetail'
 import Settings from './pages/Settings'
+import { lazy, Suspense } from 'react'
+
+// 最新消息含編輯器，點進去才載入
+const News = lazy(() => import('./pages/News'))
 import PublicEvent from './pages/public/PublicEvent'
 import PublicTicket from './pages/public/PublicTicket'
 
@@ -59,6 +63,14 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />
+        <Route
+          path="news"
+          element={
+            <Suspense fallback={<div className="skeleton" style={{ height: 260 }} />}>
+              <News />
+            </Suspense>
+          }
+        />
         <Route path="projects" element={<Projects />} />
         <Route path="projects/:id" element={<ProjectDetail />} />
         <Route path="todos" element={<Todos />} />
