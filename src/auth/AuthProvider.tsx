@@ -6,6 +6,7 @@ interface AuthState {
   session: Session | null
   profile: Profile | null
   loading: boolean
+  profileError: string | null
   signIn: () => Promise<void>
   signOut: () => Promise<void>
   refreshProfile: () => Promise<void>
@@ -17,14 +18,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
+  const [profileError, setProfileError] = useState<string | null>(null)
 
   const loadProfile = useCallback(async (userId: string | undefined) => {
     if (!userId) {
       setProfile(null)
       return
     }
-    const { data } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
-    setProfile((data as Profile | null) ?? null)
+    setProfileError(null)
+    const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
+    if (error) {
+      setProfile(null)
+      setProfileError(`讀取帳號資料失敗：${error.message}（請確認已在 Supabase 執行 supabase/migrations 的 SQL）`)
+      return
+    }
+    if (data) {
+      setProfile(data as Profile)
+      return
+    }
+    // 找不到 profile：可能是在建立資料表之前就登入過，嘗試補建
+    const { data: created, error: rpcError } = await supabase.rpc('ensure_profile')
+    if (rpcError || !created) {
+      setProfile(null)
+      setProfileError(
+        `資料庫中沒有你的帳號資料${rpcError ? `（${rpcError.message}）` : ''}。請在 Supabase 執行 supabase/migrations/0003_ensure_profile.sql 後重試。`,
+      )
+      return
+    }
+    setProfile(created as Profile)
   }, [])
 
   useEffect(() => {
@@ -60,7 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshProfile = () => loadProfile(session?.user.id)
 
   return (
-    <AuthContext.Provider value={{ session, profile, loading, signIn, signOut, refreshProfile }}>
+    <AuthContext.Provider value={{ session, profile, loading, profileError, signIn, signOut, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   )
