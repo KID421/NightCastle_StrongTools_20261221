@@ -57,6 +57,16 @@ export default function Ledger() {
     setParams({}, { replace: true })
   }, [params, setParams])
 
+  // 從搜尋進來：?txn=紀錄ID 打開那筆
+  const txnParam = params.get('txn')
+  useEffect(() => {
+    if (!txnParam || !loaded) return
+    const t = rows.find((r) => r.id === txnParam)
+    if (t) setEditing(t)
+    else toast('找不到這筆紀錄', 'error')
+    setParams({}, { replace: true })
+  }, [txnParam, loaded, rows, setParams, toast])
+
   const projects = useMemo(
     () => [...new Set(rows.map((r) => r.project).filter((p): p is string => Boolean(p)))].sort(),
     [rows],

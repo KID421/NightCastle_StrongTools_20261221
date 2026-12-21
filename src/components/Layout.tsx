@@ -11,9 +11,14 @@ import {
   Share,
   Smartphone,
   Menu,
+  Package,
+  Search,
+  Globe,
   Users,
   Wallet,
 } from 'lucide-react'
+import NotificationBell, { useNotifications } from './NotificationBell'
+import CommandPalette from './CommandPalette'
 import { useAuth } from '../auth/AuthProvider'
 import Avatar from './Avatar'
 import { useInstall } from '../lib/pwa'
@@ -25,6 +30,7 @@ const links = [
   { to: '/todos', label: '待辦', icon: CheckSquare },
   { to: '/calendar', label: '行事曆', icon: CalendarDays },
   { to: '/ledger', label: '記帳', icon: Wallet },
+  { to: '/equipment', label: '器材借用', icon: Package },
 ]
 
 export default function Layout() {
@@ -35,6 +41,26 @@ export default function Layout() {
   const location = useLocation()
 
   useEffect(() => setOpen(false), [location.pathname])
+  const notifs = useNotifications(profile?.id)
+
+  // 全站搜尋：Ctrl+K / ⌘K，或其他地方（例如點標籤）呼叫 openSearch()
+  const [search, setSearch] = useState<{ open: boolean; q: string }>({ open: false, q: '' })
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setSearch((s) => ({ open: !s.open, q: '' }))
+      }
+    }
+    const onOpen = (e: Event) => setSearch({ open: true, q: (e as CustomEvent<string>).detail ?? '' })
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('nc:search', onOpen)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('nc:search', onOpen)
+    }
+  }, [])
+  const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
 
   const nav = [
     ...links,
@@ -55,13 +81,27 @@ export default function Layout() {
         <Link to="/" className="brand-text topbar-brand" aria-label="回到總覽">
           夜城工具人
         </Link>
+        <span style={{ flex: 1 }} />
+        <button className="icon-btn" aria-label="搜尋" onClick={() => setSearch({ open: true, q: '' })}>
+          <Search size={18} />
+        </button>
+        <NotificationBell state={notifs} />
       </header>
       {open && <div className="sidebar-backdrop" onClick={() => setOpen(false)} />}
       <aside className={`sidebar ${open ? 'open' : ''}`}>
-        <Link to="/" className="brand" aria-label="回到總覽">
-          <img className="brand-mark" src="./icons/logo-64.png" alt="" />
-          <span className="brand-text">夜城工具人</span>
-        </Link>
+        <div className="brand-row">
+          <Link to="/" className="brand" aria-label="回到總覽">
+            <img className="brand-mark" src="./icons/logo-64.png" alt="" />
+            <span className="brand-text">夜城工具人</span>
+          </Link>
+          <span className="sidebar-bell">
+            <NotificationBell state={notifs} />
+          </span>
+        </div>
+        <button className="search-btn" onClick={() => setSearch({ open: true, q: '' })}>
+          <Search size={15} /> 搜尋
+          <kbd>{isMac ? '⌘' : 'Ctrl'} K</kbd>
+        </button>
         <nav>
           <div className="nav-label">工作區</div>
           {nav.map(({ to, label, icon: Icon, ...rest }) => (
@@ -70,6 +110,11 @@ export default function Layout() {
               {label}
             </NavLink>
           ))}
+          <div className="nav-label">對外</div>
+          <Link to="/site">
+            <Globe size={17} />
+            公開官網
+          </Link>
         </nav>
         {(pwa.canPrompt || pwa.iosHint) && (
           <button className="install-btn" onClick={() => (pwa.canPrompt ? void pwa.install() : setIosHelp(true))}>
@@ -90,6 +135,7 @@ export default function Layout() {
       <main className="content">
         <Outlet />
       </main>
+      <CommandPalette open={search.open} initial={search.q} onClose={() => setSearch({ open: false, q: '' })} />
       {iosHelp && (
         <div className="modal-backdrop" onClick={() => setIosHelp(false)}>
           <div className="modal ios-help" onClick={(e) => e.stopPropagation()}>

@@ -129,6 +129,35 @@ export interface Project {
   reg_intro: string | null
   reg_deadline: string | null
   reg_account_id: string | null
+  /** 報名強化（0017） */
+  reg_waitlist?: boolean
+  reg_questions?: RegQuestion[]
+  reg_refund_policy?: string | null
+  /** @ 與 #（0016） */
+  tags?: string[]
+  mentions?: string[]
+  /** Game Jam（0018） */
+  jam_enabled?: boolean
+  jam_theme?: string | null
+  jam_starts_at?: string | null
+  jam_ends_at?: string | null
+  jam_criteria?: string[]
+  jam_voting_open?: boolean
+  jam_theme_revealed?: boolean
+  jam_judging_open?: boolean
+  jam_results_public?: boolean
+  /** 公開官網（0019） */
+  is_public?: boolean
+  public_summary?: string | null
+  cover?: string | null
+}
+
+export interface RegQuestion {
+  id: string
+  label: string
+  type: 'text' | 'textarea' | 'select'
+  options?: string[]
+  required?: boolean
 }
 
 export interface ProjectPost {
@@ -142,6 +171,8 @@ export interface ProjectPost {
   body: string
   photos: string[]
   cover: string | null
+  /** 公開到官網（0019） */
+  is_public?: boolean
   happened_on: string
   author_id: string | null
   created_at: string
@@ -165,9 +196,11 @@ export interface TicketType {
   description: string | null
   active: boolean
   sort: number
+  sale_starts_at?: string | null
+  sale_ends_at?: string | null
 }
 
-export type RegStatus = 'pending' | 'paid' | 'free' | 'cancelled' | 'refunded'
+export type RegStatus = 'pending' | 'paid' | 'free' | 'cancelled' | 'refunded' | 'waitlist'
 
 export interface Registration {
   id: string
@@ -188,6 +221,108 @@ export interface Registration {
   ticket_token: string
   checked_in_at: string | null
   checked_in_by: string | null
+  created_at: string
+  /** 0017 */
+  answers?: Record<string, string>
+  discount_code?: string | null
+  discount_amount?: number
+  hold_until?: string | null
+  refund_amount?: number | null
+  refunded_at?: string | null
+  refund_note?: string | null
+}
+
+export interface DiscountCode {
+  id: string
+  project_id: string
+  code: string
+  kind: 'amount' | 'percent'
+  value: number
+  max_uses: number | null
+  ticket_ids: string[]
+  expires_at: string | null
+  active: boolean
+  note: string | null
+  created_at: string
+}
+
+export interface AppNotification {
+  id: number
+  user_id: string
+  kind: string
+  title: string
+  body: string | null
+  path: string | null
+  actor_id: string | null
+  read_at: string | null
+  created_at: string
+}
+
+export interface JamTheme {
+  id: string
+  project_id: string
+  title: string
+  created_by: string | null
+  created_at: string
+}
+
+export interface JamTeam {
+  id: string
+  project_id: string
+  name: string
+  member_ids: string[]
+  guests: string | null
+  game_title: string | null
+  description: string | null
+  play_url: string | null
+  repo_url: string | null
+  video_url: string | null
+  cover: string | null
+  submitted_at: string | null
+  created_by: string | null
+  created_at: string
+}
+
+export interface JamScore {
+  team_id: string
+  judge_id: string
+  scores: Record<string, number>
+  comment: string | null
+  updated_at: string
+}
+
+export type EquipmentStatus = 'available' | 'maintenance' | 'retired'
+
+export interface Equipment {
+  id: string
+  name: string
+  category: string
+  code: string | null
+  location: string | null
+  keeper_id: string | null
+  notes: string | null
+  photo: string | null
+  status: EquipmentStatus
+  created_by: string | null
+  created_at: string
+}
+
+export type LoanStatus = 'reserved' | 'out' | 'returned' | 'cancelled'
+
+export interface EquipmentLoan {
+  id: string
+  equipment_id: string
+  borrower_id: string
+  project_id: string | null
+  purpose: string | null
+  starts_on: string
+  due_on: string
+  status: LoanStatus
+  out_at: string | null
+  returned_at: string | null
+  return_note: string | null
+  handled_by: string | null
+  created_by: string | null
   created_at: string
 }
 

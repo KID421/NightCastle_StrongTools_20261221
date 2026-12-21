@@ -16,6 +16,7 @@ import {
   PinOff,
   Trash2,
   X,
+  Globe,
 } from 'lucide-react'
 import { supabase, type Profile, type ProjectPost } from '../../lib/supabase'
 import { PHOTO_BUCKET, removeReceipts, uploadReceipt, useSignedUrls } from '../../lib/receipts'
@@ -317,6 +318,11 @@ function PostList({
                       <Pin size={12} /> 置頂
                     </span>
                   )}
+                  {p.is_public && (
+                    <span className="pin-badge public" title="官網看得到">
+                      <Globe size={12} /> 公開
+                    </span>
+                  )}
                   {p.title}
                 </h3>
                 {(p.tags?.length ?? 0) > 0 && (
@@ -516,6 +522,7 @@ function PostEditor({
   const folder = `${scope.projectId ?? 'news'}/${postId}`
   const isNews = scope.projectId === null
   const [pinned, setPinned] = useState(post?.pinned ?? false)
+  const [isPublic, setIsPublic] = useState(post?.is_public ?? false)
   const [title, setTitle] = useState(post?.title ?? '')
   const [date, setDate] = useState(post?.happened_on ?? ymd(new Date()))
   const [body, setBody] = useState(() => (post ? toHtml(post.body) : ''))
@@ -595,6 +602,7 @@ function PostEditor({
       tags: refs.tags,
       mentions: refs.mentions,
       ...(isNews && isAdmin ? { pinned } : {}),
+      is_public: isPublic,
     }
     const { error } = post
       ? await supabase.from('project_posts').update(row).eq('id', post.id)
@@ -706,6 +714,17 @@ function PostEditor({
         </div>
 
         <div className="post-meta-row">
+          <label className="check" title="勾選後，沒登入的訪客也能在官網看到這篇">
+            <input
+              type="checkbox"
+              checked={isPublic}
+              onChange={(e) => {
+                setIsPublic(e.target.checked)
+                setDirty(true)
+              }}
+            />
+            公開到官網
+          </label>
           {isNews && isAdmin && (
             <label className="check">
               <input

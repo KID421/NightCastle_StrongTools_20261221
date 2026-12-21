@@ -7,6 +7,8 @@ import { twd } from '../lib/date'
 import Drawer from './Drawer'
 import MemberPicker from './MemberPicker'
 import EmojiPicker from './EmojiPicker'
+import MentionTextarea from './MentionTextarea'
+import CoverPicker from './CoverPicker'
 import { projectLeads } from '../lib/todo'
 
 interface LineDraft {
@@ -40,7 +42,12 @@ export default function ProjectDrawer({
   const [color, setColor] = useState(project.color ?? 'violet')
   const [leadIds, setLeadIds] = useState<string[]>(projectLeads(project))
   const nameRef = useRef<HTMLInputElement>(null)
-  const descRef = useRef<HTMLTextAreaElement>(null)
+  // 新專案先產生 ID，封面可以在儲存前就上傳
+  const [id] = useState(() => project.id ?? crypto.randomUUID())
+  const [isPublic, setIsPublic] = useState(project.is_public ?? false)
+  const [summary, setSummary] = useState(project.public_summary ?? '')
+  const [cover, setCover] = useState<string | null>(project.cover ?? null)
+  const [jam, setJam] = useState(project.jam_enabled ?? false)
   const [budget, setBudget] = useState(project.budget ? String(project.budget) : '')
   const [desc, setDesc] = useState(project.description ?? '')
   const [rows, setRows] = useState<LineDraft[]>(
@@ -73,15 +80,22 @@ export default function ProjectDrawer({
       lead_ids: leadIds,
       budget: hasLines ? lineTotal : Math.round(Number(budget) || 0),
       description: desc.trim() || null,
+      is_public: isPublic,
+      public_summary: summary.trim() || null,
+      cover,
+      jam_enabled: jam,
     }
     const res = project.id
       ? await supabase.from('projects').update(row).eq('id', project.id).select('id').single()
-      : await supabase.from('projects').insert(row).select('id').single()
+      : await supabase
+          .from('projects')
+          .insert({ ...row, id })
+          .select('id')
+          .single()
     if (res.error) {
       setSaving(false)
       return setError(res.error.code === '23505' ? '已經有同名的活動專案' : res.error.message)
     }
-    const id = (res.data as { id: string }).id
 
     // 同步分類預算：刪掉移除的，其餘以 (專案, 分類) upsert
     const keep = rows.filter((r) => r.category.trim())
@@ -253,15 +267,50 @@ export default function ProjectDrawer({
         </div>
 
         <span className="prop-label">說明</span>
-        <div className="with-emoji overlay">
-          <textarea
-            ref={descRef}
-            rows={4}
-            placeholder="活動目標、人數、注意事項…"
-            value={desc}
-            onChange={(e) => setDesc(e.target.value)}
-          />
-          <EmojiPicker target={descRef} value={desc} onInsert={setDesc} />
+        <MentionTextarea
+          value={desc}
+          members={members}
+          rows={4}
+          placeholder="活動目標、人數、注意事項…（@ 標記夥伴、# 加標籤）"
+          onChange={setDesc}
+        />
+
+        <div className="section-head tight">
+          <h3>官網與工具</h3>
+        </div>
+        <div className="settings-row">
+          <div className="settings-text">
+            <strong>公開到官網</strong>
+            <small className="muted">訪客可以在官網看到這個活動的介紹、報名連結與公開的活動回顧</small>
+          </div>
+          <label className="switch">
+            <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
+            <span />
+          </label>
+        </div>
+        {isPublic && (
+          <>
+            <span className="prop-label">官網簡介</span>
+            <textarea
+              rows={3}
+              maxLength={300}
+              placeholder="一兩句話介紹這個活動（會顯示在官網卡片上）"
+              value={summary}
+              onChange={(e) => setSummary(e.target.value)}
+            />
+            <span className="prop-label">封面</span>
+            <CoverPicker value={cover} folder={`${id}/cover`} onChange={setCover} />
+          </>
+        )}
+        <div className="settings-row">
+          <div className="settings-text">
+            <strong>Game Jam 工具</strong>
+            <small className="muted">開啟後多一個分頁：主題投票、組隊、作品提交、評審計分、倒數大螢幕</small>
+          </div>
+          <label className="switch">
+            <input type="checkbox" checked={jam} onChange={(e) => setJam(e.target.checked)} />
+            <span />
+          </label>
         </div>
         {error && <p className="error">{error}</p>}
       </form>

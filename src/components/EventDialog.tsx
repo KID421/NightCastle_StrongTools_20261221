@@ -6,6 +6,8 @@ import { supabase, type CalendarEvent } from '../lib/supabase'
 import { eventColors } from '../lib/colors'
 import { ymd } from '../lib/date'
 import EmojiPicker from './EmojiPicker'
+import MentionTextarea from './MentionTextarea'
+import { useMembers } from '../lib/members'
 
 export interface EventDraft {
   id?: string
@@ -70,7 +72,7 @@ export default function EventDialog({ draft, onClose, onSaved }: Props) {
   const { toast, confirm } = useUI()
   const { projects } = useProjects()
   const titleRef = useRef<HTMLInputElement>(null)
-  const descRef = useRef<HTMLTextAreaElement>(null)
+  const members = useMembers()
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -182,16 +184,14 @@ export default function EventDialog({ draft, onClose, onSaved }: Props) {
         </div>
         <div className="range-row top">
           <AlignLeft size={16} className="muted" />
-          <div className="with-emoji overlay" style={{ flex: 1 }}>
-            <textarea
-              ref={descRef}
-              placeholder="新增說明"
-              rows={3}
-              value={d.description}
-              onChange={(e) => set('description', e.target.value)}
-            />
-            <EmojiPicker target={descRef} value={d.description} onInsert={(v) => set('description', v)} />
-          </div>
+          <MentionTextarea
+            className="grow"
+            value={d.description}
+            members={members}
+            rows={3}
+            placeholder="新增說明（@ 標記夥伴、# 加標籤）"
+            onChange={(v) => set('description', v)}
+          />
         </div>
 
         <div className="swatches" role="radiogroup" aria-label="顏色">

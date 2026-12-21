@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { AlignLeft, Calendar as CalIcon, Flag, FolderKanban, Plus, Search, Trash2 } from 'lucide-react'
 import { supabase, type Todo, type TodoStatus } from '../lib/supabase'
@@ -9,6 +10,7 @@ import { useUI } from '../lib/ui'
 import { useAuth } from '../auth/AuthProvider'
 import Avatar from '../components/Avatar'
 import MemberPicker, { AvatarStack } from '../components/MemberPicker'
+import MentionTextarea from '../components/MentionTextarea'
 import EmojiPicker from '../components/EmojiPicker'
 import Drawer from '../components/Drawer'
 import { useProjects } from '../lib/projects'
@@ -42,6 +44,17 @@ export default function Todos() {
     void load()
   }, [load])
   useRealtime('todos', load)
+
+  // 從通知或搜尋進來：?open=待辦ID 直接打開、?who=成員ID 篩選負責人
+  const [params, setParams] = useSearchParams()
+  useEffect(() => {
+    const open = params.get('open')
+    const w = params.get('who')
+    if (!open && !w) return
+    if (open) setOpenId(open)
+    if (w) setWho(w)
+    setParams({}, { replace: true })
+  }, [params, setParams])
 
   // 鍵盤快捷鍵：N 新增
   useEffect(() => {
@@ -356,7 +369,6 @@ function TodoDrawer({
   const [title, setTitle] = useState(todo.title)
   const [desc, setDesc] = useState(todo.description ?? '')
   const titleRef = useRef<HTMLTextAreaElement>(null)
-  const descRef = useRef<HTMLTextAreaElement>(null)
 
   return (
     <Drawer
@@ -455,25 +467,14 @@ function TodoDrawer({
       </div>
 
       <span className="prop-label">說明</span>
-      <div className="with-emoji overlay">
-        <textarea
-          ref={descRef}
-          className="desc-input"
-          rows={8}
-          placeholder="補充細節、連結、檢查清單…"
-          value={desc}
-          onChange={(e) => setDesc(e.target.value)}
-          onBlur={() => desc !== (todo.description ?? '') && onPatch({ description: desc.trim() || null })}
-        />
-        <EmojiPicker
-          target={descRef}
-          value={desc}
-          onInsert={(v) => {
-            setDesc(v)
-            onPatch({ description: v.trim() || null })
-          }}
-        />
-      </div>
+      <MentionTextarea
+        value={desc}
+        members={members}
+        rows={6}
+        placeholder="補充細節、連結、檢查清單…（@ 標記夥伴、# 加標籤）"
+        onChange={setDesc}
+        onBlur={(v) => v !== (todo.description ?? '') && onPatch({ description: v.trim() || null })}
+      />
     </Drawer>
   )
 }

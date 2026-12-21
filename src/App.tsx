@@ -19,6 +19,13 @@ const News = lazy(() => import('./pages/News'))
 import PublicEvent from './pages/public/PublicEvent'
 import PublicTicket from './pages/public/PublicTicket'
 
+// 公開官網、倒數大螢幕：用到才載入
+const SiteHome = lazy(() => import('./pages/public/Site'))
+const SiteEventPage = lazy(() => import('./pages/public/Site').then((m) => ({ default: m.SiteEventPage })))
+const SitePostPage = lazy(() => import('./pages/public/Site').then((m) => ({ default: m.SitePostPage })))
+const JamScreen = lazy(() => import('./pages/JamScreen'))
+const Equipment = lazy(() => import('./pages/Equipment'))
+
 export default function App() {
   const { session, profile, loading, profileError, refreshProfile, signOut } = useAuth()
   const location = useLocation()
@@ -31,17 +38,33 @@ export default function App() {
       </div>
     )
   }
-  // 公開頁面：活動報名與票券，不需要登入
-  if (/^\/(e|r)\//.test(location.pathname)) {
+  // 公開頁面：官網、活動報名與票券，不需要登入
+  if (/^\/(e|r|site)(\/|$)/.test(location.pathname)) {
     return (
-      <Routes>
-        <Route path="/e/:slug" element={<PublicEvent />} />
-        <Route path="/r/:token" element={<PublicTicket />} />
-      </Routes>
+      <Suspense fallback={<div className="site" />}>
+        <Routes>
+          <Route path="/e/:slug" element={<PublicEvent />} />
+          <Route path="/r/:token" element={<PublicTicket />} />
+          <Route path="/site" element={<SiteHome />} />
+          <Route path="/site/event/:id" element={<SiteEventPage />} />
+          <Route path="/site/post/:id" element={<SitePostPage />} />
+          <Route path="*" element={<Navigate to="/site" replace />} />
+        </Routes>
+      </Suspense>
     )
   }
   if (loading) return <div className="center-card">載入中…</div>
-  if (!session) return <Login />
+  // 沒登入：首頁顯示官網，其他頁面（例如書籤）顯示登入
+  if (!session) {
+    if (location.pathname === '/' && !window.location.search.includes('code=')) {
+      return (
+        <Suspense fallback={<div className="site" />}>
+          <SiteHome />
+        </Suspense>
+      )
+    }
+    return <Login />
+  }
   if (profileError) {
     return (
       <div className="center-card">
@@ -61,6 +84,15 @@ export default function App() {
 
   return (
     <Routes>
+      <Route
+        path="jam/:id"
+        element={
+          <Suspense fallback={<div className="jam-screen" />}>
+            <JamScreen />
+          </Suspense>
+        }
+      />
+      <Route path="login" element={<Navigate to="/" replace />} />
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />
         <Route
@@ -76,6 +108,14 @@ export default function App() {
         <Route path="todos" element={<Todos />} />
         <Route path="calendar" element={<Calendar />} />
         <Route path="ledger" element={<Ledger />} />
+        <Route
+          path="equipment"
+          element={
+            <Suspense fallback={<div className="skeleton" style={{ height: 260 }} />}>
+              <Equipment />
+            </Suspense>
+          }
+        />
         <Route path="members" element={profile.role === 'admin' ? <Members /> : <Navigate to="/" replace />} />
         <Route path="settings" element={profile.role === 'admin' ? <Settings /> : <Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />

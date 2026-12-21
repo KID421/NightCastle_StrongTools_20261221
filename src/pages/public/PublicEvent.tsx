@@ -6,6 +6,7 @@ import { colorHex } from '../../lib/colors'
 import { projectDates } from '../../lib/projects'
 import { goToPayment } from '../../lib/registration'
 import { twd } from '../../lib/date'
+import type { RegQuestion } from '../../lib/supabase'
 
 interface PublicTicket {
   id: string
@@ -13,6 +14,9 @@ interface PublicTicket {
   price: number
   description: string | null
   remaining: number | null
+  sale_starts_at?: string | null
+  sale_ends_at?: string | null
+  on_sale?: boolean
 }
 
 interface PublicEventData {
@@ -25,7 +29,20 @@ interface PublicEventData {
   deadline: string | null
   open: boolean
   tickets: PublicTicket[]
+  waitlist?: boolean
+  questions?: RegQuestion[]
+  refund_policy?: string | null
+  has_codes?: boolean
 }
+
+const fmt = (iso: string) =>
+  new Date(iso).toLocaleString('zh-TW', {
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
 
 export default function PublicEvent() {
   const { slug = '' } = useParams()
@@ -35,6 +52,13 @@ export default function PublicEvent() {
   const [ticket, setTicket] = useState('')
   const [form, setForm] = useState({ name: '', email: '', phone: '', discord: '', note: '' })
   const [agree, setAgree] = useState(false)
+  const [agreeRefund, setAgreeRefund] = useState(false)
+  const [answers, setAnswers] = useState<Record<string, string>>({})
+  const [code, setCode] = useState('')
+  const [codeInfo, setCodeInfo] = useState<{ code: string; ticket: string; discount: number; amount: number } | null>(
+    null,
+  )
+  const [codeError, setCodeError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -44,7 +68,7 @@ export default function PublicEvent() {
       const e = data as PublicEventData
       setEv(e)
       document.title = `${e.name}｜夜城活動報名`
-      const first = e.tickets.find((t) => t.remaining !== 0)
+      const first = e.tickets.find((t) => t.remaining !== 0 && t.on_sale !== false)
       if (first) setTicket(first.id)
     })
   }, [slug])
@@ -62,6 +86,21 @@ export default function PublicEvent() {
   if (!ev) return <div className="public-shell" />
 
   const chosen = ev.tickets.find((t) => t.id === ticket)
+  const chosenFull = chosen?.remaining === 0
+  const joiningWaitlist = Boolean(chosenFull && ev.waitlist)
+  const discount =
+    codeInfo && codeInfo.ticket === ticket && codeInfo.code === code.trim().toUpperCase() ? codeInfo : null
+  const price = chosen ? chosen.price - (discount?.discount ?? 0) : 0
+
+  const applyCode = async () => {
+    setCodeError(null)
+    setCodeInfo(null)
+    if (!code.trim() || !chosen) return
+    const { data, error } = await supabase.rpc('check_discount', { p_slug: slug, p_ticket: ticket, p_code: code })
+    if (error) return setCodeError(error.message)
+    const d = data as { discount: number; amount: number }
+    setCodeInfo({ code: code.trim().toUpperCase(), ticket, ...d })
+  }
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }))
 
   const submit = async (e: FormEvent) => {
@@ -70,6 +109,10 @@ export default function PublicEvent() {
     if (!chosen) return setError('請選擇票種')
     if (!form.name.trim()) return setError('請填寫姓名')
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim())) return setError('Email 格式不正確')
+    for (const q of ev.questions ?? []) {
+      if (q.required && !answers[q.id]?.trim()) return setError(`請回答「${q.label}」`)
+    }
+    if (ev.refund_policy && !agreeRefund) return setError('請勾選同意退費規定')
     if (!agree) return setError('請勾選同意個人資料使用說明')
     setBusy(true)
     const { data, error } = await supabase.rpc('register_event', {
@@ -80,13 +123,16 @@ export default function PublicEvent() {
       p_phone: form.phone || null,
       p_discord: form.discord || null,
       p_note: form.note || null,
+      p_code: discount ? discount.code : null,
+      p_answers: answers,
+      p_waitlist: joiningWaitlist,
     })
     if (error) {
       setBusy(false)
       return setError(error.message)
     }
     const r = data as { token: string; status: string }
-    if (r.status === 'free') return navigate(`/r/${r.token}`)
+    if (r.status === 'free' || r.status === 'waitlist') return navigate(`/r/${r.token}`)
     try {
       await goToPayment(r.token)
     } catch (err) {
@@ -143,27 +189,45 @@ export default function PublicEvent() {
             <div className="ticket-options">
               {ev.tickets.map((t) => {
                 const soldOut = t.remaining === 0
+                const notYet = Boolean(
+                  t.sale_starts_at && t.on_sale === false && new Date(t.sale_starts_at) > new Date(),
+                )
+                const ended = t.on_sale === false && !notYet
+                const blocked = notYet || ended || (soldOut && !ev.waitlist)
                 return (
                   <label
                     key={t.id}
-                    className={`ticket-option ${ticket === t.id ? 'on' : ''} ${soldOut ? 'sold-out' : ''}`}
+                    className={`ticket-option ${ticket === t.id ? 'on' : ''} ${blocked ? 'sold-out' : ''}`}
                   >
                     <input
                       type="radio"
                       name="ticket"
                       value={t.id}
-                      disabled={soldOut}
+                      disabled={blocked}
                       checked={ticket === t.id}
                       onChange={() => setTicket(t.id)}
                     />
                     <div className="ticket-option-text">
                       <strong>{t.name}</strong>
                       {t.description && <small className="muted">{t.description}</small>}
+                      {t.on_sale !== false && t.sale_ends_at && (
+                        <small className="warn-text">販售到 {fmt(t.sale_ends_at)}</small>
+                      )}
                     </div>
                     <div className="ticket-option-price">
                       <strong>{t.price ? twd(t.price) : '免費'}</strong>
-                      <small className={soldOut ? 'neg' : 'muted'}>
-                        {soldOut ? '已額滿' : t.remaining != null ? `剩 ${t.remaining} 位` : ''}
+                      <small className={blocked || soldOut ? 'neg' : 'muted'}>
+                        {notYet
+                          ? `${fmt(t.sale_starts_at!)} 開賣`
+                          : ended
+                            ? '已停售'
+                            : soldOut
+                              ? ev.waitlist
+                                ? '額滿・可候補'
+                                : '已額滿'
+                              : t.remaining != null
+                                ? `剩 ${t.remaining} 位`
+                                : ''}
                       </small>
                     </div>
                   </label>
@@ -218,15 +282,98 @@ export default function PublicEvent() {
                 />
               </label>
             </div>
+            {(ev.questions?.length ?? 0) > 0 && (
+              <>
+                <h3>其他問題</h3>
+                <div className="public-fields">
+                  {ev.questions!.map((q) => (
+                    <label key={q.id} className={q.type === 'textarea' ? 'full' : ''}>
+                      <span>
+                        {q.label}
+                        {q.required && ' *'}
+                      </span>
+                      {q.type === 'select' ? (
+                        <select
+                          value={answers[q.id] ?? ''}
+                          onChange={(e) => setAnswers((a) => ({ ...a, [q.id]: e.target.value }))}
+                        >
+                          <option value="">請選擇</option>
+                          {(q.options ?? []).map((o) => (
+                            <option key={o} value={o}>
+                              {o}
+                            </option>
+                          ))}
+                        </select>
+                      ) : q.type === 'textarea' ? (
+                        <textarea
+                          rows={3}
+                          maxLength={500}
+                          value={answers[q.id] ?? ''}
+                          onChange={(e) => setAnswers((a) => ({ ...a, [q.id]: e.target.value }))}
+                        />
+                      ) : (
+                        <input
+                          maxLength={200}
+                          value={answers[q.id] ?? ''}
+                          onChange={(e) => setAnswers((a) => ({ ...a, [q.id]: e.target.value }))}
+                        />
+                      )}
+                    </label>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {ev.has_codes && chosen && chosen.price > 0 && (
+              <div className="code-row">
+                <input
+                  placeholder="折扣碼（選填）"
+                  value={code}
+                  onChange={(e) => {
+                    setCode(e.target.value.toUpperCase())
+                    setCodeError(null)
+                  }}
+                  onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), void applyCode())}
+                />
+                <button type="button" className="ghost" onClick={() => void applyCode()} disabled={!code.trim()}>
+                  套用
+                </button>
+                {discount && <span className="pos small-text">已折抵 {twd(discount.discount)}</span>}
+                {codeError && <span className="error small-text">{codeError}</span>}
+              </div>
+            )}
+
+            {ev.refund_policy && (
+              <div className="refund-policy">
+                <strong>退費規定</strong>
+                <p>{ev.refund_policy}</p>
+                <label className="check">
+                  <input type="checkbox" checked={agreeRefund} onChange={(e) => setAgreeRefund(e.target.checked)} />
+                  我已閱讀並同意退費規定
+                </label>
+              </div>
+            )}
+
             <label className="check">
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
               我同意夜城使用以上資料聯絡活動相關事宜
             </label>
             {error && <p className="error">{error}</p>}
             <button type="submit" className="public-submit" disabled={busy || !chosen}>
-              {busy ? '處理中…' : chosen?.price ? `前往付款 ${twd(chosen.price)}` : '送出報名'}
+              {busy
+                ? '處理中…'
+                : joiningWaitlist
+                  ? '登記候補'
+                  : price > 0
+                    ? `前往付款 ${twd(price)}${discount ? `（原價 ${twd(chosen!.price)}）` : ''}`
+                    : '送出報名'}
             </button>
-            {chosen && chosen.price > 0 && (
+            {joiningWaitlist && (
+              <p className="muted small-text center">
+                這個票種已額滿。登記候補後，有名額時主辦會聯絡你並提供付款連結，候補不需要先付款。
+              </p>
+            )}
+            {chosen && price > 0 && !joiningWaitlist && (
               <p className="muted small-text center">
                 付款由綠界科技處理，可用信用卡、網路 ATM、行動支付等方式。名額保留 30 分鐘。
               </p>
