@@ -6,6 +6,7 @@ import Drawer from './Drawer'
 import ReceiptsField from './ReceiptsField'
 import { removeReceipts } from '../lib/receipts'
 import { resolveProjectId, useProjects } from '../lib/projects'
+import { RecordHistory } from '../pages/ledger/AuditTab'
 
 const defaultCategories = {
   expense: ['場地', '餐飲', '交通', '住宿', '器材', '獎品', '行銷', '雜支'],
@@ -289,6 +290,7 @@ export default function TxnDrawer({
         />
         {readOnly && <p className="muted">這筆由 {creator} 登記，只有本人或管理員可以修改。</p>}
         {error && <p className="error">{error}</p>}
+        {txn.id && <RecordHistory recordId={txn.id} ctx={{ accounts, members }} />}
       </form>
     </Drawer>
   )

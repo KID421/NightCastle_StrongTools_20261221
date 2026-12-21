@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Download,
   HandCoins,
+  History,
   Landmark,
   Paperclip,
   Plus,
@@ -21,6 +22,7 @@ import TxnDrawer from '../components/TxnDrawer'
 import { removeReceipts } from '../lib/receipts'
 import AccountsTab from './ledger/AccountsTab'
 import AdvancesTab from './ledger/AdvancesTab'
+import AuditTab from './ledger/AuditTab'
 
 // 圖表色（深色模式驗證過的類別色：1 藍、2 橘）
 const C_INCOME = '#338ced'
@@ -37,7 +39,7 @@ export default function Ledger() {
   const loaded = fin.loaded
   const load = fin.reload
   const [params, setParams] = useSearchParams()
-  const tab = (params.get('tab') as 'records' | 'accounts' | 'advances' | null) ?? 'records'
+  const tab = (params.get('tab') as 'records' | 'accounts' | 'advances' | 'log' | null) ?? 'records'
   const setTab = (t: string) => setParams(t === 'records' ? {} : { tab: t }, { replace: true })
   const [month, setMonth] = useState<string | null>(() => ymd(new Date()).slice(0, 7)) // null = 全部期間
   const [project, setProject] = useState('')
@@ -47,6 +49,13 @@ export default function Ledger() {
   useEffect(() => {
     if (fin.error) toast(fin.error, 'error')
   }, [fin.error, toast])
+
+  // 從手機主畫面捷徑「記一筆」進來時直接開啟新增面板
+  useEffect(() => {
+    if (params.get('new') !== '1') return
+    setEditing({ kind: 'expense', occurred_on: ymd(new Date()) })
+    setParams({}, { replace: true })
+  }, [params, setParams])
 
   const projects = useMemo(
     () => [...new Set(rows.map((r) => r.project).filter((p): p is string => Boolean(p)))].sort(),
@@ -168,7 +177,7 @@ export default function Ledger() {
       <div className="page-head">
         <div>
           <h1>記帳</h1>
-          <p className="muted sub">收支明細、夜城資產帳戶，以及成員代墊與還款。</p>
+          <p className="muted sub">收支明細、夜城資產帳戶、成員代墊與還款，以及所有修改紀錄。</p>
         </div>
         <div className="row-left">
           {tab === 'records' && (
@@ -197,6 +206,7 @@ export default function Ledger() {
             ['records', '收支明細', ReceiptText],
             ['accounts', '資產帳戶', Landmark],
             ['advances', '代墊與還款', HandCoins],
+            ['log', '操作紀錄', History],
           ] as const
         ).map(([key, label, Icon]) => (
           <button
@@ -213,6 +223,7 @@ export default function Ledger() {
       </div>
 
       {tab === 'accounts' && <AccountsTab fin={fin} members={members} />}
+      {tab === 'log' && <AuditTab fin={fin} members={members} onOpen={(t) => setEditing(t)} />}
       {tab === 'advances' && <AdvancesTab fin={fin} members={members} onOpen={(t) => setEditing(t)} />}
 
       {tab === 'records' && (

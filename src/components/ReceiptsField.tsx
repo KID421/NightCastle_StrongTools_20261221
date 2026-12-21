@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
-import { ImagePlus, Loader2, X } from 'lucide-react'
+import { ImagePlus, Loader2, X, Camera } from 'lucide-react'
 import { uploadReceipt, useSignedUrls } from '../lib/receipts'
 
 /** 收據／照片：上傳（點擊、拖曳、貼上）、預覽、移除、點圖放大 */
@@ -19,6 +19,7 @@ export default function ReceiptsField({
   onError: (msg: string) => void
 }) {
   const input = useRef<HTMLInputElement>(null)
+  const camera = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(0)
   const [over, setOver] = useState(false)
   const [view, setView] = useState<string | null>(null)
@@ -104,14 +105,33 @@ export default function ReceiptsField({
           </div>
         ))}
         {!readOnly && (
+          <button type="button" className="receipt-add camera-only" onClick={() => camera.current?.click()}>
+            <Camera size={20} />
+            <span>拍照</span>
+          </button>
+        )}
+        {!readOnly && (
           <button type="button" className="receipt-add" onClick={() => input.current?.click()}>
             <ImagePlus size={20} />
-            <span>新增</span>
+            <span className="fine-only">新增</span>
+            <span className="coarse-only">相簿</span>
           </button>
         )}
         {readOnly && paths.length === 0 && <span className="muted small-text">沒有附件</span>}
       </div>
-      {!readOnly && <small className="muted">可點擊、拖曳或直接貼上（Ctrl+V）圖片，會自動壓縮。</small>}
+      {!readOnly && <small className="muted">手機可直接拍照；電腦可點擊、拖曳或貼上（Ctrl+V）圖片。會自動壓縮。</small>}
+      {/* 手機上直接開後鏡頭拍照 */}
+      <input
+        ref={camera}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        hidden
+        onChange={(e) => {
+          void add([...(e.target.files ?? [])])
+          e.target.value = ''
+        }}
+      />
       <input
         ref={input}
         type="file"
