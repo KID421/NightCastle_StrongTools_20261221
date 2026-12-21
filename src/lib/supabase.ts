@@ -133,6 +133,9 @@ export interface Project {
   reg_waitlist?: boolean
   reg_questions?: RegQuestion[]
   reg_refund_policy?: string | null
+  /** ATM／超商付款（0022） */
+  reg_offline_pay?: boolean
+  reg_offline_days?: number
   /** @ 與 #（0016） */
   tags?: string[]
   mentions?: string[]
@@ -230,6 +233,53 @@ export interface Registration {
   refund_amount?: number | null
   refunded_at?: string | null
   refund_note?: string | null
+  /** 0022 */
+  invoice?: InvoiceInfo | null
+  pay_info?: PayInfo | null
+  refund_method?: RefundMethod | null
+  refund_status?: 'pending' | 'done' | null
+  refund_bank?: string | null
+  refund_done_at?: string | null
+}
+
+export type RefundMethod = 'card' | 'transfer' | 'cash' | 'other'
+
+/** 報名者選的發票類型（0022） */
+export type InvoiceInfo =
+  | { type: 'member' }
+  | { type: 'mobile' | 'cdc'; carrier: string }
+  | { type: 'donate'; love_code: string }
+  | { type: 'company'; tax_id: string; title: string; address: string }
+
+/** ATM 虛擬帳號／超商代碼（綠界取號通知） */
+export interface PayInfo {
+  PaymentType?: string
+  TradeAmt?: string
+  BankCode?: string
+  vAccount?: string
+  PaymentNo?: string
+  ExpireDate?: string
+}
+
+export interface Invoice {
+  id: string
+  registration_id: string | null
+  project_id: string | null
+  relate_number: string
+  amount: number
+  buyer: InvoiceInfo
+  status: 'pending' | 'issued' | 'failed' | 'void'
+  invoice_no: string | null
+  invoice_date: string | null
+  random_number: string | null
+  allowance_total: number
+  allowances: { no: string | null; amount: number; date: string; remain: number }[]
+  void_reason: string | null
+  voided_at: string | null
+  error: string | null
+  stage: boolean
+  created_at: string
+  updated_at: string
 }
 
 export interface DiscountCode {

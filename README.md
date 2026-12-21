@@ -32,6 +32,7 @@
 19. `0019_public_site.sql`：公開官網（官網文字、公開的活動與文章、訪客可讀公開照片）
 20. `0020_equipment.sql`：器材與借用紀錄、每日逾期提醒
 21. `0021_search.sql`：全站搜尋函式 `search_all`
+22. `0022_refund_invoice.sql`：ATM／超商付款、退費流程（刷退或人工匯回）、綠界電子發票
 
 ### 綠界付款（活動報名收費才需要）
 1. Supabase Dashboard → **Edge Functions** → **Deploy a new function** → **Via Editor**。
@@ -39,6 +40,8 @@
 3. 部署後進入函式的 **Details**（或 Settings），把 **Verify JWT**（或 Enforce JWT Verification）關掉並儲存（綠界通知不會帶登入憑證，函式自己用檢查碼驗證）。
 4. 沒有設定任何密鑰時會使用綠界公開的**測試商店**，可用測試信用卡 `4311-9522-2222-2222`、任意有效期限、安全碼任意三碼、簡訊驗證碼 `1234` 付款。
 5. 正式收款時，到 **Edge Functions → Secrets** 新增：`ECPAY_MERCHANT_ID`、`ECPAY_HASH_KEY`、`ECPAY_HASH_IV`（綠界廠商後台提供），以及 `ECPAY_STAGE` = `0`。
+6. 電子發票（付款成功自動開立、退費作廢或折讓）：沒設定時用綠界公開的發票測試帳號。正式開立要另外申請綠界電子發票服務，並新增 `ECPAY_INVOICE_MERCHANT_ID`、`ECPAY_INVOICE_HASH_KEY`、`ECPAY_INVOICE_HASH_IV`、`ECPAY_INVOICE_STAGE` = `0`。設定頁可關閉自動開立。
+7. 信用卡退費在報名名單按「退費」→「綠界刷退」；ATM／超商付款請自行匯回，在同一處記錄「待匯回／已匯回」。
 
 ### 2. Discord 登入
 1. 到 [Discord Developer Portal](https://discord.com/developers/applications) 建立 Application。

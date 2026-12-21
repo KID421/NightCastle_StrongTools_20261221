@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import QRCode from 'qrcode'
 import { CalendarDays, CheckCircle2, Clock, MapPin, UserCheck } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
+import { supabase, type InvoiceInfo, type PayInfo } from '../../lib/supabase'
 import { colorHex } from '../../lib/colors'
 import { projectDates } from '../../lib/projects'
-import { goToPayment, regStatuses, ticketUrl } from '../../lib/registration'
+import { goToPayment, invoiceError, invoiceLabel, payInfoRows, regStatuses, ticketUrl } from '../../lib/registration'
+import InvoiceFields from '../../components/InvoiceFields'
 import { twd } from '../../lib/date'
 import { useAuth } from '../../auth/AuthProvider'
 
@@ -29,6 +30,12 @@ interface TicketData {
   refunded_at?: string | null
   refund_amount?: number | null
   refund_policy?: string | null
+  /** 0022 */
+  pay_info?: PayInfo | null
+  refund_status?: 'pending' | 'done' | null
+  invoice_info?: InvoiceInfo | null
+  invoice?: { no: string; date: string; status: 'issued' | 'void'; random: string | null; allowance: number } | null
+  invoice_enabled?: boolean
 }
 
 export default function PublicTicket() {
@@ -40,6 +47,7 @@ export default function PublicTicket() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [checkMsg, setCheckMsg] = useState<string | null>(null)
+  const [editInv, setEditInv] = useState<InvoiceInfo | null>(null)
   const isMember = profile && profile.role !== 'pending'
 
   const load = useCallback(async () => {
@@ -81,7 +89,25 @@ export default function PublicTicket() {
   }
   if (!t) return <div className="public-shell" />
 
-  const st = regStatuses[t.status]
+  const st =
+    t.status === 'pending' && t.pay_info
+      ? { label: '待繳費', tone: 'warn' }
+      : t.status === 'refunded' && t.refund_status === 'pending'
+        ? { label: '退費處理中', tone: 'warn' }
+        : regStatuses[t.status]
+  const payRows = t.status === 'pending' && t.pay_info ? payInfoRows(t.pay_info) : []
+  const canEditInvoice =
+    t.amount > 0 && t.invoice_enabled !== false && (t.status === 'pending' || t.status === 'waitlist')
+  const saveInvoice = async () => {
+    if (!editInv) return
+    const err = invoiceError(editInv)
+    if (err) return setError(err)
+    const { error } = await supabase.rpc('set_registration_invoice', { p_token: token, p_invoice: editInv })
+    if (error) return setError(error.message)
+    setError(null)
+    setEditInv(null)
+    void load()
+  }
   const valid = t.status === 'paid' || t.status === 'free'
 
   const pay = async () => {
@@ -144,10 +170,57 @@ export default function PublicTicket() {
                 <dt>退費</dt>
                 <dd>
                   {twd(t.refund_amount ?? 0)}（{new Date(t.refunded_at).toLocaleDateString('zh-TW')}）
+                  {t.refund_status === 'pending' && <small className="muted"> 主辦單位處理中，匯款後會更新</small>}
+                </dd>
+              </>
+            )}
+            {t.amount > 0 && (t.invoice || t.invoice_enabled !== false) && (
+              <>
+                <dt>發票</dt>
+                <dd>
+                  {t.invoice ? (
+                    <>
+                      <code>{t.invoice.no}</code>
+                      {t.invoice.status === 'void' && <small className="muted">（已作廢）</small>}
+                      {t.invoice.allowance > 0 && (
+                        <small className="muted">（已折讓 {twd(t.invoice.allowance)}）</small>
+                      )}
+                      <br />
+                      <small className="muted">{invoiceLabel(t.invoice_info)}</small>
+                    </>
+                  ) : (
+                    <>
+                      {invoiceLabel(t.invoice_info)}
+                      {(t.status === 'pending' || t.status === 'waitlist') && (
+                        <small className="muted">・付款後開立</small>
+                      )}
+                      {canEditInvoice && !editInv && (
+                        <button
+                          type="button"
+                          className="link-button small-text"
+                          onClick={() => setEditInv(t.invoice_info ?? { type: 'member' })}
+                        >
+                          修改
+                        </button>
+                      )}
+                    </>
+                  )}
                 </dd>
               </>
             )}
           </dl>
+
+          {editInv && (
+            <div className="ticket-invoice-edit">
+              <InvoiceFields value={editInv} onChange={setEditInv} />
+              <div className="row-left">
+                <button onClick={saveInvoice}>儲存發票資訊</button>
+                <button className="ghost" onClick={() => setEditInv(null)}>
+                  取消
+                </button>
+              </div>
+            </div>
+          )}
 
           {t.status === 'waitlist' && (
             <div className="ticket-pending">
@@ -179,7 +252,39 @@ export default function PublicTicket() {
             </>
           )}
 
-          {t.status === 'pending' && (
+          {payRows.length > 0 && (
+            <div className="ticket-pending pay-info">
+              <p>
+                <Clock size={16} /> 請在期限內完成繳費，入帳後這頁會自動變成票券（可能需要幾分鐘）。
+              </p>
+              <dl>
+                {payRows.map(([k, v]) => (
+                  <Fragment key={k}>
+                    <dt>{k}</dt>
+                    <dd>
+                      {k === '虛擬帳號' || k === '繳費代碼' ? <strong className="mono">{v}</strong> : v}
+                      {(k === '虛擬帳號' || k === '繳費代碼') && (
+                        <button
+                          type="button"
+                          className="link-button small-text"
+                          onClick={() => navigator.clipboard.writeText(v)}
+                        >
+                          複製
+                        </button>
+                      )}
+                    </dd>
+                  </Fragment>
+                ))}
+              </dl>
+              {t.pay_info?.PaymentNo && (
+                <p className="muted small-text">
+                  到 7-11 ibon、全家 FamiPort、萊爾富 Life-ET 或 OK 超商機台輸入代碼列印繳費單。
+                </p>
+              )}
+            </div>
+          )}
+
+          {t.status === 'pending' && payRows.length === 0 && (
             <div className="ticket-pending">
               <p>
                 <Clock size={16} />{' '}

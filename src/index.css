@@ -1206,3 +1206,15 @@ a.site-card:hover { transform: translateY(-3px); border-color: var(--line-2); }
   .tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
   .tabs button { white-space: nowrap; flex: none; }
 }
+.reg-pay { display: flex; flex-direction: column; gap: 0.9rem; width: 100%; }
+.reg-pay section { display: flex; flex-direction: column; gap: 0.5rem; padding-top: 0.8rem; border-top: 1px solid var(--line); }
+.reg-pay h4 { margin: 0; display: flex; align-items: center; gap: 0.35rem; font-size: 0.9rem; }
+.refund-box .check { font-size: 0.85rem; }
+.link-button { background: none; border: none; padding: 0 0 0 0.4rem; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.04em; }
+.pay-info dl { display: grid; grid-template-columns: 80px 1fr; gap: 0.45rem 0.75rem; margin: 0; padding: 0.8rem; border-radius: var(--radius); background: rgba(242, 169, 59, 0.06); border: 1px solid rgba(242, 169, 59, 0.3); font-size: 0.92rem; }
+.pay-info dt { color: var(--muted); }
+.pay-info dd { margin: 0; word-break: break-all; }
+.pay-info p.muted { color: var(--muted); }
+.ticket-invoice-edit { display: flex; flex-direction: column; gap: 0.7rem; }
+.invoice-fields small { display: block; margin-top: 0.25rem; font-size: 0.78rem; }
