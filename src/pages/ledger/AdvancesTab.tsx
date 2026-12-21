@@ -218,7 +218,7 @@ export default function AdvancesTab({
         <h3>還款紀錄</h3>
       </div>
       <div className="table-panel">
-        <table>
+        <table className="repays rtable">
           <thead>
             <tr>
               <th style={{ width: 90 }}>日期</th>

@@ -11,6 +11,19 @@ import EventDialog, { draftFromEvent, newDraft, type EventDraft } from '../compo
 type View = 'month' | 'week' | 'list'
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
 const MAX_LANES = 3
+const MOBILE_LANES = 2
+
+/** 手機寬度時月曆每週少顯示一排，避免「還有 N 個」蓋住活動 */
+function useNarrow(query = '(max-width: 640px)') {
+  const [narrow, setNarrow] = useState(() => window.matchMedia(query).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(query)
+    const on = () => setNarrow(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [query])
+  return narrow
+}
 const HOUR_PX = 48
 
 /** 月曆／週曆上的一個項目：活動或待辦截止日 */
@@ -73,6 +86,7 @@ export default function Calendar() {
   const navigate = useNavigate()
   const { toast } = useUI()
   const [view, setView] = useState<View>(() => (localStorage.getItem('cal-view') as View) || 'month')
+  const narrow = useNarrow()
   const [cursor, setCursor] = useState(() => new Date())
   const [events, setEvents] = useState<CalendarEvent[]>([])
   const [todos, setTodos] = useState<Todo[]>([])
@@ -283,7 +297,7 @@ export default function Calendar() {
           {Array.from({ length: 6 }, (_, w) => {
             const days = range.days.slice(w * 7, w * 7 + 7)
             const keys = days.map(ymd)
-            const { placed, hidden } = layoutWeek(keys, items, MAX_LANES)
+            const { placed, hidden } = layoutWeek(keys, items, narrow ? MOBILE_LANES : MAX_LANES)
             return (
               <div key={keys[0]} className="week">
                 <div className="week-bg">

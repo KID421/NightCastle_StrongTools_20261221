@@ -347,7 +347,7 @@ export default function Ledger() {
           )}
 
           <div className="table-panel">
-            <table className="ledger">
+            <table className="ledger rtable">
               <thead>
                 <tr>
                   <th style={{ width: 110 }}>日期</th>
