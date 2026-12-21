@@ -15,6 +15,7 @@
 2. `0002_todos_calendar_ledger.sql`：待辦、行事曆、記帳
 3. `0003_ensure_profile.sql`：登入時自動補建帳號資料
 4. `0004_grants.sql`：開放資料表給已登入使用者（新版 Supabase 必須）
+5. `0005_todo_order_event_color.sql`：待辦拖曳排序、行程顏色
 
 ### 2. Discord 登入
 1. 到 [Discord Developer Portal](https://discord.com/developers/applications) 建立 Application。
@@ -34,8 +35,8 @@
 
 ## 功能
 - **總覽**：我的待辦、未來兩週行程
-- **待辦**：待處理／進行中／已完成三欄，可指派、設截止日（逾期標紅）
-- **行事曆**：月曆檢視，點日期新增行程
+- **待辦**：待處理／進行中／已完成三欄，拖曳卡片換欄或排序，可指派、設截止日（逾期標紅）
+- **行事曆**：月曆檢視；點日期或拖曳選取多天新增活動，點活動編輯，可選顏色、跨日、全天
 - **記帳**：收支登記、依活動／專案篩選與加總、匯出 CSV（Excel 可直接開）
 
 ## 權限
