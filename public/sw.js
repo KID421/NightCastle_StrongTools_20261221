@@ -1,6 +1,6 @@
 // 夜城工具人 Service Worker：讓網站可以安裝成 App，並在網路不穩時仍能打開畫面
 // 資料（Supabase）一律走網路，不做快取，避免看到過期的帳目
-const CACHE = 'nightcastle-v1'
+const CACHE = 'nightcastle-v2'
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png']
 
 self.addEventListener('install', (event) => {

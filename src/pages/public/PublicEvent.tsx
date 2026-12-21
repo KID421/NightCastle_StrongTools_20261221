@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { CalendarDays, Clock, MapPin, Moon, Ticket } from 'lucide-react'
+import { CalendarDays, Clock, MapPin, Ticket } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { colorHex } from '../../lib/colors'
 import { projectDates } from '../../lib/projects'
@@ -99,9 +99,7 @@ export default function PublicEvent() {
   return (
     <div className="public-shell" style={{ ['--pc' as string]: colorHex(ev.color) }}>
       <header className="public-brand">
-        <span className="brand-mark">
-          <Moon size={14} />
-        </span>
+        <img className="brand-mark" src="./icons/logo-64.png" alt="" />
         夜城活動報名
       </header>
 

@@ -12,7 +12,6 @@ import {
   Menu,
   Users,
   Wallet,
-  Moon,
 } from 'lucide-react'
 import { useAuth } from '../auth/AuthProvider'
 import Avatar from './Avatar'
@@ -56,9 +55,7 @@ export default function Layout() {
       {open && <div className="sidebar-backdrop" onClick={() => setOpen(false)} />}
       <aside className={`sidebar ${open ? 'open' : ''}`}>
         <div className="brand">
-          <span className="brand-mark">
-            <Moon size={16} />
-          </span>
+          <img className="brand-mark" src="./icons/logo-64.png" alt="" />
           <span className="brand-text">夜城工具人</span>
         </div>
         <nav>
