@@ -11,7 +11,7 @@ import Calendar from './pages/Calendar'
 import Ledger from './pages/Ledger'
 
 export default function App() {
-  const { session, profile, loading } = useAuth()
+  const { session, profile, loading, profileError, refreshProfile, signOut } = useAuth()
 
   if (!isConfigured) {
     return (
@@ -23,6 +23,18 @@ export default function App() {
   }
   if (loading) return <div className="center-card">載入中…</div>
   if (!session) return <Login />
+  if (profileError) {
+    return (
+      <div className="center-card">
+        <h1>無法讀取帳號</h1>
+        <p className="error">{profileError}</p>
+        <div className="row">
+          <button onClick={refreshProfile}>重試</button>
+          <button className="ghost" onClick={signOut}>登出</button>
+        </div>
+      </div>
+    )
+  }
   if (!profile) return <div className="center-card">讀取帳號資料中…</div>
   if (profile.role === 'pending') return <Pending />
 

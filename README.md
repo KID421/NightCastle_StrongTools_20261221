@@ -13,6 +13,7 @@
 到 Supabase 專案的 **SQL Editor**，依序貼上 `supabase/migrations/` 裡的 SQL 檔並執行：
 1. `0001_profiles_and_roles.sql`：使用者與角色
 2. `0002_todos_calendar_ledger.sql`：待辦、行事曆、記帳
+3. `0003_ensure_profile.sql`：登入時自動補建帳號資料
 
 ### 2. Discord 登入
 1. 到 [Discord Developer Portal](https://discord.com/developers/applications) 建立 Application。
