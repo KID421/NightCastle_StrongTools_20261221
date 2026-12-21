@@ -57,6 +57,43 @@ export interface Transaction {
   project: string | null
   note: string | null
   payment_method: string | null
+  account_id: string | null
+  paid_by: string | null
+  reimbursement_id: string | null
+  created_by: string
+  created_at: string
+}
+
+export type AccountKind = 'bank' | 'cash' | 'ewallet' | 'other'
+
+export interface Account {
+  id: string
+  name: string
+  kind: AccountKind
+  opening_balance: number
+  archived: boolean
+  sort: number
+  created_at: string
+}
+
+export interface Reimbursement {
+  id: string
+  member_id: string
+  account_id: string
+  amount: number
+  paid_on: string
+  note: string | null
+  created_by: string
+  created_at: string
+}
+
+export interface AccountTransfer {
+  id: string
+  from_account: string
+  to_account: string
+  amount: number
+  moved_on: string
+  note: string | null
   created_by: string
   created_at: string
 }

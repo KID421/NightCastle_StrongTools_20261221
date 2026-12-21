@@ -1,18 +1,15 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { ChevronLeft, ChevronRight, Download, Plus, Search, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { ChevronLeft, ChevronRight, Download, HandCoins, Landmark, Plus, ReceiptText, Search } from 'lucide-react'
 import { supabase, type Transaction } from '../lib/supabase'
 import { nameOf, useMembers } from '../lib/members'
 import { twd, ymd } from '../lib/date'
-import { useRealtime } from '../lib/realtime'
+import { useFinance } from '../lib/finance'
 import { useUI } from '../lib/ui'
 import { useAuth } from '../auth/AuthProvider'
-import Drawer from '../components/Drawer'
-
-const defaultCategories = {
-  expense: ['場地', '餐飲', '交通', '住宿', '器材', '獎品', '行銷', '雜支'],
-  income: ['報名費', '贊助', '周邊販售', '補助', '其他收入'],
-}
-const payMethods = ['現金', '轉帳', '信用卡', 'LINE Pay', '其他']
+import TxnDrawer from '../components/TxnDrawer'
+import AccountsTab from './ledger/AccountsTab'
+import AdvancesTab from './ledger/AdvancesTab'
 
 // 圖表色（深色模式驗證過的類別色：1 藍、2 橘）
 const C_INCOME = '#338ced'
@@ -24,28 +21,21 @@ export default function Ledger() {
   const { profile } = useAuth()
   const { toast, confirm } = useUI()
   const members = useMembers()
-  const [rows, setRows] = useState<Transaction[]>([])
-  const [loaded, setLoaded] = useState(false)
+  const fin = useFinance()
+  const rows = fin.txns
+  const loaded = fin.loaded
+  const load = fin.reload
+  const [params, setParams] = useSearchParams()
+  const tab = (params.get('tab') as 'records' | 'accounts' | 'advances' | null) ?? 'records'
+  const setTab = (t: string) => setParams(t === 'records' ? {} : { tab: t }, { replace: true })
   const [month, setMonth] = useState<string | null>(() => ymd(new Date()).slice(0, 7)) // null = 全部期間
   const [project, setProject] = useState('')
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<Partial<Transaction> | null>(null)
 
-  const load = useCallback(async () => {
-    const { data, error } = await supabase
-      .from('transactions')
-      .select('*')
-      .order('occurred_on', { ascending: false })
-      .order('created_at', { ascending: false })
-    if (error) toast(error.message, 'error')
-    else setRows(data as Transaction[])
-    setLoaded(true)
-  }, [toast])
-
   useEffect(() => {
-    void load()
-  }, [load])
-  useRealtime('transactions', load)
+    if (fin.error) toast(fin.error, 'error')
+  }, [fin.error, toast])
 
   const projects = useMemo(
     () => [...new Set(rows.map((r) => r.project).filter((p): p is string => Boolean(p)))].sort(),
@@ -112,7 +102,9 @@ export default function Ledger() {
   const exportCsv = () => {
     const esc = (v: string) => `"${v.replace(/"/g, '""')}"`
     const lines = [
-      ['日期', '收支', '金額', '類別', '活動／專案', '付款方式', '備註', '登記人'].join(','),
+      ['日期', '收支', '金額', '類別', '活動／專案', '帳戶', '代墊者', '代墊狀態', '付款方式', '備註', '登記人'].join(
+        ',',
+      ),
       ...visible.map((r) =>
         [
           r.occurred_on,
@@ -120,6 +112,9 @@ export default function Ledger() {
           r.amount,
           esc(r.category),
           esc(r.project ?? ''),
+          esc(r.paid_by ? '' : accountName(r.account_id)),
+          esc(r.paid_by ? nameOf(members, r.paid_by) : ''),
+          r.paid_by ? (r.reimbursement_id ? '已還' : '待還') : '',
           esc(r.payment_method ?? ''),
           esc(r.note ?? ''),
           esc(nameOf(members, r.created_by)),
@@ -149,6 +144,9 @@ export default function Ledger() {
     void load()
   }
 
+  const outstandingCount = rows.filter((r) => r.paid_by && !r.reimbursement_id).length
+  const accountName = (id: string | null) => fin.accounts.find((a) => a.id === id)?.name ?? '—'
+
   const monthLabel = month ? `${month.slice(0, 4)} 年 ${Number(month.slice(5))} 月` : '全部期間'
   const maxCat = Math.max(1, ...byCategory.map(([, v]) => v))
   const maxTrend = Math.max(1, ...trend.flatMap((t) => [t.income, t.expense]))
@@ -158,198 +156,244 @@ export default function Ledger() {
       <div className="page-head">
         <div>
           <h1>記帳</h1>
-          <p className="muted sub">依月份與活動查看收支，點任一筆可以編輯。</p>
+          <p className="muted sub">收支明細、夜城資產帳戶，以及成員代墊與還款。</p>
         </div>
         <div className="row-left">
-          <button className="ghost" onClick={exportCsv}>
-            <Download size={15} /> 匯出 CSV
-          </button>
+          {tab === 'records' && (
+            <button className="ghost" onClick={exportCsv}>
+              <Download size={15} /> 匯出 CSV
+            </button>
+          )}
           <button
             onClick={() =>
               setEditing({
                 kind: 'expense',
                 occurred_on: ymd(new Date()),
                 project: project && project !== '__none' ? project : null,
+                ...(tab === 'advances' ? { paid_by: profile?.id ?? null } : {}),
               })
             }
           >
-            <Plus size={16} /> 記一筆
+            <Plus size={16} /> {tab === 'advances' ? '登記代墊' : '記一筆'}
           </button>
         </div>
       </div>
 
-      <div className="toolbar">
-        <div className="row-left">
-          <button className="icon-btn" aria-label="上個月" onClick={() => shiftMonth(-1)}>
-            <ChevronLeft size={18} />
-          </button>
-          <strong className="cal-title">{monthLabel}</strong>
-          <button className="icon-btn" aria-label="下個月" onClick={() => shiftMonth(1)}>
-            <ChevronRight size={18} />
-          </button>
-        </div>
-        <div className="seg">
+      <div className="tabs" role="tablist">
+        {(
+          [
+            ['records', '收支明細', ReceiptText],
+            ['accounts', '資產帳戶', Landmark],
+            ['advances', '代墊與還款', HandCoins],
+          ] as const
+        ).map(([key, label, Icon]) => (
           <button
-            className={month === ymd(new Date()).slice(0, 7) ? 'on' : ''}
-            onClick={() => setMonth(ymd(new Date()).slice(0, 7))}
+            key={key}
+            role="tab"
+            aria-selected={tab === key}
+            className={tab === key ? 'on' : ''}
+            onClick={() => setTab(key)}
           >
-            本月
+            <Icon size={15} /> {label}
+            {key === 'advances' && outstandingCount > 0 && <span className="tab-badge">{outstandingCount}</span>}
           </button>
-          <button className={month === null ? 'on' : ''} onClick={() => setMonth(null)}>
-            全部期間
-          </button>
-        </div>
-        <select value={project} onChange={(e) => setProject(e.target.value)}>
-          <option value="">全部活動／專案</option>
-          {projects.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-          <option value="__none">未分類</option>
-        </select>
-        <label className="search">
-          <Search size={15} />
-          <input placeholder="搜尋類別、備註…" value={query} onChange={(e) => setQuery(e.target.value)} />
-        </label>
+        ))}
       </div>
 
-      <div className="stats">
-        <div className="stat">
-          <small>收入</small>
-          <strong className="pos">{twd(income)}</strong>
-          <span className="muted">{visible.filter((r) => r.kind === 'income').length} 筆</span>
-        </div>
-        <div className="stat">
-          <small>支出</small>
-          <strong className="neg">{twd(expense)}</strong>
-          <span className="muted">{visible.filter((r) => r.kind === 'expense').length} 筆</span>
-        </div>
-        <div className="stat">
-          <small>結餘</small>
-          <strong className={income - expense >= 0 ? 'pos' : 'neg'}>{twd(income - expense)}</strong>
-          <span className="muted">{income ? `支出佔收入 ${Math.round((expense / income) * 100)}%` : '—'}</span>
-        </div>
-      </div>
+      {tab === 'accounts' && <AccountsTab fin={fin} members={members} />}
+      {tab === 'advances' && <AdvancesTab fin={fin} members={members} onOpen={(t) => setEditing(t)} />}
 
-      <div className="charts">
-        <div className="panel">
-          <h3>近 6 個月收支</h3>
-          <div className="legend">
-            <span>
-              <i style={{ background: C_INCOME }} /> 收入
-            </span>
-            <span>
-              <i style={{ background: C_EXPENSE }} /> 支出
-            </span>
+      {tab === 'records' && (
+        <>
+          <div className="toolbar">
+            <div className="row-left">
+              <button className="icon-btn" aria-label="上個月" onClick={() => shiftMonth(-1)}>
+                <ChevronLeft size={18} />
+              </button>
+              <strong className="cal-title">{monthLabel}</strong>
+              <button className="icon-btn" aria-label="下個月" onClick={() => shiftMonth(1)}>
+                <ChevronRight size={18} />
+              </button>
+            </div>
+            <div className="seg">
+              <button
+                className={month === ymd(new Date()).slice(0, 7) ? 'on' : ''}
+                onClick={() => setMonth(ymd(new Date()).slice(0, 7))}
+              >
+                本月
+              </button>
+              <button className={month === null ? 'on' : ''} onClick={() => setMonth(null)}>
+                全部期間
+              </button>
+            </div>
+            <select value={project} onChange={(e) => setProject(e.target.value)}>
+              <option value="">全部活動／專案</option>
+              {projects.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+              <option value="__none">未分類</option>
+            </select>
+            <label className="search">
+              <Search size={15} />
+              <input placeholder="搜尋類別、備註…" value={query} onChange={(e) => setQuery(e.target.value)} />
+            </label>
           </div>
-          <div className="vbars" role="img" aria-label="近六個月收支長條圖">
-            {trend.map((t) => (
-              <div key={t.m} className={`vbar-group ${t.m === month ? 'current' : ''}`} onClick={() => setMonth(t.m)}>
-                <div className="vbar-pair">
-                  <div className="vbar" style={{ height: `${(t.income / maxTrend) * 100}%`, background: C_INCOME }}>
-                    <span className="tip">收入 {twd(t.income)}</span>
-                  </div>
-                  <div className="vbar" style={{ height: `${(t.expense / maxTrend) * 100}%`, background: C_EXPENSE }}>
-                    <span className="tip">支出 {twd(t.expense)}</span>
-                  </div>
-                </div>
-                <small>{Number(t.m.slice(5))} 月</small>
-              </div>
-            ))}
-          </div>
-        </div>
 
-        <div className="panel">
-          <h3>支出類別</h3>
-          {byCategory.length === 0 && <div className="empty-state small">這段期間沒有支出</div>}
-          <div className="hbars">
-            {byCategory.slice(0, 8).map(([cat, v]) => (
-              <div key={cat} className="hbar-row" title={`${cat} ${twd(v)}`}>
-                <span className="hbar-label">{cat}</span>
-                <div className="hbar-track">
-                  <div className="hbar" style={{ width: `${(v / maxCat) * 100}%`, background: C_EXPENSE }} />
-                </div>
-                <span className="hbar-value">
-                  {twd(v)} <small className="muted">{Math.round((v / expense) * 100)}%</small>
+          <div className="stats">
+            <div className="stat">
+              <small>收入</small>
+              <strong className="pos">{twd(income)}</strong>
+              <span className="muted">{visible.filter((r) => r.kind === 'income').length} 筆</span>
+            </div>
+            <div className="stat">
+              <small>支出</small>
+              <strong className="neg">{twd(expense)}</strong>
+              <span className="muted">{visible.filter((r) => r.kind === 'expense').length} 筆</span>
+            </div>
+            <div className="stat">
+              <small>結餘</small>
+              <strong className={income - expense >= 0 ? 'pos' : 'neg'}>{twd(income - expense)}</strong>
+              <span className="muted">{income ? `支出佔收入 ${Math.round((expense / income) * 100)}%` : '—'}</span>
+            </div>
+          </div>
+
+          <div className="charts">
+            <div className="panel">
+              <h3>近 6 個月收支</h3>
+              <div className="legend">
+                <span>
+                  <i style={{ background: C_INCOME }} /> 收入
+                </span>
+                <span>
+                  <i style={{ background: C_EXPENSE }} /> 支出
                 </span>
               </div>
-            ))}
+              <div className="vbars" role="img" aria-label="近六個月收支長條圖">
+                {trend.map((t) => (
+                  <div
+                    key={t.m}
+                    className={`vbar-group ${t.m === month ? 'current' : ''}`}
+                    onClick={() => setMonth(t.m)}
+                  >
+                    <div className="vbar-pair">
+                      <div className="vbar" style={{ height: `${(t.income / maxTrend) * 100}%`, background: C_INCOME }}>
+                        <span className="tip">收入 {twd(t.income)}</span>
+                      </div>
+                      <div
+                        className="vbar"
+                        style={{ height: `${(t.expense / maxTrend) * 100}%`, background: C_EXPENSE }}
+                      >
+                        <span className="tip">支出 {twd(t.expense)}</span>
+                      </div>
+                    </div>
+                    <small>{Number(t.m.slice(5))} 月</small>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="panel">
+              <h3>支出類別</h3>
+              {byCategory.length === 0 && <div className="empty-state small">這段期間沒有支出</div>}
+              <div className="hbars">
+                {byCategory.slice(0, 8).map(([cat, v]) => (
+                  <div key={cat} className="hbar-row" title={`${cat} ${twd(v)}`}>
+                    <span className="hbar-label">{cat}</span>
+                    <div className="hbar-track">
+                      <div className="hbar" style={{ width: `${(v / maxCat) * 100}%`, background: C_EXPENSE }} />
+                    </div>
+                    <span className="hbar-value">
+                      {twd(v)} <small className="muted">{Math.round((v / expense) * 100)}%</small>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
 
-      {projectSummary.length > 0 && (
-        <div className="project-cards">
-          {projectSummary.map((s) => (
-            <button
-              key={s.p}
-              className={`project-card ${project === s.p ? 'on' : ''}`}
-              onClick={() => {
-                setProject(project === s.p ? '' : s.p)
-                setMonth(null)
-              }}
-            >
-              <span className="project-name">{s.p}</span>
-              <strong className={s.net >= 0 ? 'pos' : 'neg'}>{twd(s.net)}</strong>
-              <small className="muted">
-                收 {s.inc.toLocaleString('zh-TW')} · 支 {s.exp.toLocaleString('zh-TW')}
-              </small>
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="table-panel">
-        <table className="ledger">
-          <thead>
-            <tr>
-              <th style={{ width: 110 }}>日期</th>
-              <th>類別</th>
-              <th>活動／專案</th>
-              <th>備註</th>
-              <th style={{ width: 110 }}>登記人</th>
-              <th className="num" style={{ width: 130 }}>
-                金額
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {!loaded &&
-              Array.from({ length: 3 }, (_, i) => (
-                <tr key={i}>
-                  <td colSpan={6}>
-                    <div className="skeleton" style={{ height: 18 }} />
-                  </td>
-                </tr>
+          {projectSummary.length > 0 && (
+            <div className="project-cards">
+              {projectSummary.map((s) => (
+                <button
+                  key={s.p}
+                  className={`project-card ${project === s.p ? 'on' : ''}`}
+                  onClick={() => {
+                    setProject(project === s.p ? '' : s.p)
+                    setMonth(null)
+                  }}
+                >
+                  <span className="project-name">{s.p}</span>
+                  <strong className={s.net >= 0 ? 'pos' : 'neg'}>{twd(s.net)}</strong>
+                  <small className="muted">
+                    收 {s.inc.toLocaleString('zh-TW')} · 支 {s.exp.toLocaleString('zh-TW')}
+                  </small>
+                </button>
               ))}
-            {visible.map((r) => (
-              <tr key={r.id} className="clickable" onClick={() => setEditing(r)}>
-                <td className="muted">{r.occurred_on.slice(5).replace('-', '/')}</td>
-                <td>
-                  <span className={`tag ${r.kind}`}>{r.category}</span>
-                </td>
-                <td>{r.project ?? <span className="muted">—</span>}</td>
-                <td className="muted ellipsis">
-                  {r.payment_method && <span className="tag">{r.payment_method}</span>} {r.note}
-                </td>
-                <td className="muted">{nameOf(members, r.created_by)}</td>
-                <td className={`num ${r.kind === 'income' ? 'pos' : 'neg'}`}>
-                  {r.kind === 'income' ? '+' : '−'}
-                  {r.amount.toLocaleString('zh-TW')}
-                </td>
-              </tr>
-            ))}
-            {loaded && visible.length === 0 && (
-              <tr>
-                <td colSpan={6}>
-                  <div className="empty-state small">這段期間沒有紀錄，按「記一筆」開始</div>
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+            </div>
+          )}
+
+          <div className="table-panel">
+            <table className="ledger">
+              <thead>
+                <tr>
+                  <th style={{ width: 110 }}>日期</th>
+                  <th>類別</th>
+                  <th>活動／專案</th>
+                  <th>備註</th>
+                  <th style={{ width: 170 }}>帳戶／代墊</th>
+                  <th className="num" style={{ width: 130 }}>
+                    金額
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {!loaded &&
+                  Array.from({ length: 3 }, (_, i) => (
+                    <tr key={i}>
+                      <td colSpan={6}>
+                        <div className="skeleton" style={{ height: 18 }} />
+                      </td>
+                    </tr>
+                  ))}
+                {visible.map((r) => (
+                  <tr key={r.id} className="clickable" onClick={() => setEditing(r)}>
+                    <td className="muted">{r.occurred_on.slice(5).replace('-', '/')}</td>
+                    <td>
+                      <span className={`tag ${r.kind}`}>{r.category}</span>
+                    </td>
+                    <td>{r.project ?? <span className="muted">—</span>}</td>
+                    <td className="muted ellipsis">
+                      {r.payment_method && <span className="tag">{r.payment_method}</span>} {r.note}
+                    </td>
+                    <td>
+                      {r.paid_by ? (
+                        <span className={`tag ${r.reimbursement_id ? 'repaid' : 'owed'}`}>
+                          {nameOf(members, r.paid_by)} 代墊 · {r.reimbursement_id ? '已還' : '待還'}
+                        </span>
+                      ) : (
+                        <span className="muted">{accountName(r.account_id)}</span>
+                      )}
+                    </td>
+                    <td className={`num ${r.kind === 'income' ? 'pos' : 'neg'}`}>
+                      {r.kind === 'income' ? '+' : '−'}
+                      {r.amount.toLocaleString('zh-TW')}
+                    </td>
+                  </tr>
+                ))}
+                {loaded && visible.length === 0 && (
+                  <tr>
+                    <td colSpan={6}>
+                      <div className="empty-state small">這段期間沒有紀錄，按「記一筆」開始</div>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
 
       {editing && (
         <TxnDrawer
@@ -357,6 +401,10 @@ export default function Ledger() {
           txn={editing}
           projects={projects}
           categories={rows}
+          accounts={fin.accounts}
+          members={members}
+          meId={profile?.id}
+          repaidOn={fin.reimbursements.find((r) => r.id === editing.reimbursement_id)?.paid_on ?? null}
           readOnly={!canEdit(editing)}
           creator={editing.created_by ? nameOf(members, editing.created_by) : null}
           onClose={() => setEditing(null)}
@@ -369,161 +417,5 @@ export default function Ledger() {
         />
       )}
     </section>
-  )
-}
-
-function TxnDrawer({
-  txn,
-  projects,
-  categories,
-  readOnly,
-  creator,
-  onClose,
-  onDelete,
-  onSaved,
-}: {
-  txn: Partial<Transaction>
-  projects: string[]
-  categories: Transaction[]
-  readOnly: boolean
-  creator: string | null
-  onClose: () => void
-  onDelete: () => void
-  onSaved: (msg: string) => void
-}) {
-  const [kind, setKind] = useState<'income' | 'expense'>(txn.kind ?? 'expense')
-  const [amount, setAmount] = useState(txn.amount ? String(txn.amount) : '')
-  const [date, setDate] = useState(txn.occurred_on ?? ymd(new Date()))
-  const [category, setCategory] = useState(txn.category ?? '')
-  const [project, setProject] = useState(txn.project ?? '')
-  const [pay, setPay] = useState(txn.payment_method ?? '')
-  const [note, setNote] = useState(txn.note ?? '')
-  const [error, setError] = useState<string | null>(null)
-
-  const cats = [
-    ...new Set([...defaultCategories[kind], ...categories.filter((r) => r.kind === kind).map((r) => r.category)]),
-  ]
-
-  const save = async (e: FormEvent) => {
-    e.preventDefault()
-    const n = Math.round(Number(amount))
-    if (!n || n <= 0) return setError('請輸入金額')
-    if (!category.trim()) return setError('請選擇或輸入類別')
-    const row = {
-      kind,
-      amount: n,
-      occurred_on: date,
-      category: category.trim(),
-      project: project.trim() || null,
-      payment_method: pay || null,
-      note: note.trim() || null,
-    }
-    const { error } = txn.id
-      ? await supabase.from('transactions').update(row).eq('id', txn.id)
-      : await supabase.from('transactions').insert(row)
-    if (error) return setError(error.message)
-    onSaved(txn.id ? '已更新紀錄' : '已記一筆')
-  }
-
-  return (
-    <Drawer
-      title={txn.id ? '編輯紀錄' : '記一筆'}
-      onClose={onClose}
-      footer={
-        <>
-          {txn.id && !readOnly && (
-            <button className="ghost danger" type="button" onClick={onDelete}>
-              <Trash2 size={15} /> 刪除
-            </button>
-          )}
-          <span style={{ flex: 1 }} />
-          <button className="ghost" type="button" onClick={onClose}>
-            取消
-          </button>
-          {!readOnly && (
-            <button type="submit" form="txn-form">
-              儲存
-            </button>
-          )}
-        </>
-      }
-    >
-      <form id="txn-form" className="txn-form" onSubmit={save}>
-        <fieldset disabled={readOnly}>
-          <div className="seg wide">
-            <button type="button" className={kind === 'expense' ? 'on neg' : ''} onClick={() => setKind('expense')}>
-              支出
-            </button>
-            <button type="button" className={kind === 'income' ? 'on pos' : ''} onClick={() => setKind('income')}>
-              收入
-            </button>
-          </div>
-
-          <label className="amount-input">
-            <span>NT$</span>
-            <input
-              autoFocus={!txn.id}
-              inputMode="numeric"
-              placeholder="0"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ''))}
-            />
-          </label>
-
-          <span className="prop-label">類別</span>
-          <div className="chips">
-            {cats.map((c) => (
-              <button
-                type="button"
-                key={c}
-                className={`chip-btn ${category === c ? 'on' : ''}`}
-                onClick={() => setCategory(c)}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
-          <input
-            placeholder="或輸入其他類別"
-            value={cats.includes(category) ? '' : category}
-            onChange={(e) => setCategory(e.target.value)}
-          />
-
-          <div className="props">
-            <span className="prop-label">日期</span>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-            <span className="prop-label">活動／專案</span>
-            <input
-              list="ledger-projects"
-              placeholder="例：宜蘭 Game Jam"
-              value={project}
-              onChange={(e) => setProject(e.target.value)}
-            />
-            <datalist id="ledger-projects">
-              {projects.map((p) => (
-                <option key={p} value={p} />
-              ))}
-            </datalist>
-            <span className="prop-label">付款方式</span>
-            <select value={pay} onChange={(e) => setPay(e.target.value)}>
-              <option value="">未填</option>
-              {payMethods.map((p) => (
-                <option key={p}>{p}</option>
-              ))}
-            </select>
-          </div>
-
-          <span className="prop-label">備註</span>
-          <textarea
-            rows={3}
-            placeholder="例：48 人報名、發票號碼…"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          />
-        </fieldset>
-        {readOnly && <p className="muted">這筆由 {creator} 登記，只有本人或管理員可以修改。</p>}
-        {error && <p className="error">{error}</p>}
-      </form>
-    </Drawer>
   )
 }
