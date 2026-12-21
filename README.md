@@ -14,6 +14,7 @@
 1. `0001_profiles_and_roles.sql`：使用者與角色
 2. `0002_todos_calendar_ledger.sql`：待辦、行事曆、記帳
 3. `0003_ensure_profile.sql`：登入時自動補建帳號資料
+4. `0004_grants.sql`：開放資料表給已登入使用者（新版 Supabase 必須）
 
 ### 2. Discord 登入
 1. 到 [Discord Developer Portal](https://discord.com/developers/applications) 建立 Application。
