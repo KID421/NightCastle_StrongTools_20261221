@@ -22,6 +22,13 @@ interface TicketData {
   ends_on: string | null
   location: string | null
   color: string
+  discount?: number
+  pay_before?: string | null
+  promoted?: boolean
+  waitlist_position?: number | null
+  refunded_at?: string | null
+  refund_amount?: number | null
+  refund_policy?: string | null
 }
 
 export default function PublicTicket() {
@@ -128,8 +135,28 @@ export default function PublicTicket() {
             <dt>票種</dt>
             <dd>{t.ticket}</dd>
             <dt>金額</dt>
-            <dd>{t.amount ? twd(t.amount) : '免費'}</dd>
+            <dd>
+              {t.amount ? twd(t.amount) : '免費'}
+              {t.discount ? <small className="muted">（已折抵 {twd(t.discount)}）</small> : null}
+            </dd>
+            {t.refunded_at && (
+              <>
+                <dt>退費</dt>
+                <dd>
+                  {twd(t.refund_amount ?? 0)}（{new Date(t.refunded_at).toLocaleDateString('zh-TW')}）
+                </dd>
+              </>
+            )}
           </dl>
+
+          {t.status === 'waitlist' && (
+            <div className="ticket-pending">
+              <p>
+                <Clock size={16} /> 你在候補名單第 {t.waitlist_position ?? '?'} 位。有名額時主辦會聯絡你，
+                這頁也會出現付款按鈕。請保留這個網址。
+              </p>
+            </div>
+          )}
 
           {valid && (
             <>
@@ -155,7 +182,16 @@ export default function PublicTicket() {
           {t.status === 'pending' && (
             <div className="ticket-pending">
               <p>
-                <Clock size={16} /> 還沒收到付款。如果剛付完款，請稍等幾秒，這頁會自動更新。
+                <Clock size={16} />{' '}
+                {t.promoted ? '你已從候補名單遞補成功！' : '還沒收到付款。如果剛付完款，請稍等幾秒，這頁會自動更新。'}
+                {t.pay_before &&
+                  ` 請在 ${new Date(t.pay_before).toLocaleString('zh-TW', {
+                    month: 'numeric',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false,
+                  })} 前完成付款。`}
               </p>
               <button className="public-submit" onClick={pay} disabled={busy}>
                 {busy ? '前往付款…' : `前往付款 ${twd(t.amount)}`}
@@ -164,7 +200,9 @@ export default function PublicTicket() {
           )}
           {t.status === 'expired' && (
             <div className="ticket-pending">
-              <p>保留的名額已超過 30 分鐘沒有付款，請重新報名。</p>
+              <p>
+                {t.promoted ? '遞補的付款期限已過，請聯絡主辦單位。' : '保留的名額已超過 30 分鐘沒有付款，請重新報名。'}
+              </p>
               {t.slug && (
                 <Link className="public-submit as-button" to={`/e/${t.slug}`}>
                   重新報名
@@ -173,6 +211,12 @@ export default function PublicTicket() {
             </div>
           )}
           {error && <p className="error">{error}</p>}
+          {t.refund_policy && (valid || t.status === 'pending' || t.status === 'waitlist') && (
+            <details className="refund-policy small">
+              <summary>退費規定</summary>
+              <p>{t.refund_policy}</p>
+            </details>
+          )}
 
           {isMember && valid && (
             <div className="ticket-staff">

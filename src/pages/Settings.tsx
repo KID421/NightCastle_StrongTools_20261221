@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import GuildSettings from './settings/GuildSettings'
+import SiteSettings from './settings/SiteSettings'
 import { Bell, CheckCircle2, Eye, EyeOff, Send, Sun, XCircle } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useUI } from '../lib/ui'
@@ -28,6 +29,7 @@ const eventOptions: { key: string; label: string; hint: string }[] = [
   { key: 'registration', label: '活動新報名', hint: '有人完成報名或付款時' },
   { key: 'news', label: '發布最新消息', hint: '有人發布最新消息時，會 @ 文中標記的人' },
   { key: 'post_mention', label: '日誌中被標記', hint: '在活動日誌裡被 @ 時通知本人' },
+  { key: 'mention', label: '說明中被標記', hint: '在待辦、行程、活動專案的說明裡被 @ 時通知本人' },
   { key: 'daily_digest', label: '每日提醒', hint: '逾期、今天、明天到期的待辦，以及今明兩天的行程' },
 ]
 
@@ -240,6 +242,7 @@ export default function Settings() {
       </div>
 
       <GuildSettings />
+      <SiteSettings />
     </section>
   )
 }

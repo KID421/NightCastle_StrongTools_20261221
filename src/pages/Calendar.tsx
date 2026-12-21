@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { CheckSquare, ChevronLeft, ChevronRight, MapPin, Plus } from 'lucide-react'
 import { supabase, type CalendarEvent, type Todo } from '../lib/supabase'
 import { addDays, formatTime, ymd } from '../lib/date'
@@ -95,6 +95,25 @@ export default function Calendar() {
   const [dayList, setDayList] = useState<string | null>(null)
   const [sel, setSel] = useState<{ a: string; b: string } | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
+
+  // 從通知或搜尋進來：?open=行程ID 跳到那天並打開
+  const [params, setParams] = useSearchParams()
+  useEffect(() => {
+    const open = params.get('open')
+    if (!open) return
+    setParams({}, { replace: true })
+    void supabase
+      .from('calendar_events')
+      .select('*')
+      .eq('id', open)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!data) return toast('找不到這個行程', 'error')
+        const ev = data as CalendarEvent
+        setCursor(new Date(ev.starts_at))
+        setDraft(draftFromEvent(ev))
+      })
+  }, [params, setParams, toast])
 
   useEffect(() => localStorage.setItem('cal-view', view), [view])
   useEffect(() => localStorage.setItem('cal-todos', showTodos ? '1' : '0'), [showTodos])

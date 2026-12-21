@@ -1,9 +1,26 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Copy, Download, ExternalLink, Pencil, Plus, ScanLine, Search, Ticket, UserCheck } from 'lucide-react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import {
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  Download,
+  ExternalLink,
+  Pencil,
+  Percent,
+  Plus,
+  ScanLine,
+  Search,
+  Ticket,
+  Trash2,
+  UserCheck,
+} from 'lucide-react'
 import {
   supabase,
   type Account,
+  type DiscountCode,
   type Project,
+  type RegQuestion,
   type Registration,
   type RegStatus,
   type TicketType,
@@ -15,13 +32,31 @@ import { useUI } from '../../lib/ui'
 import Drawer from '../../components/Drawer'
 import CheckInScanner from '../../components/CheckInScanner'
 
-type Filter = 'valid' | 'pending' | 'checked' | 'all'
+type Filter = 'valid' | 'pending' | 'waitlist' | 'checked' | 'all'
 
 const toLocalInput = (iso: string | null) => {
   if (!iso) return ''
   const d = new Date(iso)
   const p = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+const fmtDate = (iso: string) =>
+  new Date(iso).toLocaleString('zh-TW', {
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+
+/** 票種販售期間（早鳥票用） */
+function saleText(t: TicketType) {
+  const now = Date.now()
+  if (t.sale_starts_at && new Date(t.sale_starts_at).getTime() > now) return `・${fmtDate(t.sale_starts_at)} 開賣`
+  if (t.sale_ends_at && new Date(t.sale_ends_at).getTime() <= now) return '・已截止販售'
+  if (t.sale_ends_at) return `・賣到 ${fmtDate(t.sale_ends_at)}`
+  return ''
 }
 
 export default function RegistrationTab({
@@ -51,21 +86,39 @@ export default function RegistrationTab({
   const [deadline, setDeadline] = useState(toLocalInput(project.reg_deadline))
   const [intro, setIntro] = useState(project.reg_intro ?? '')
   const [accountId, setAccountId] = useState(project.reg_account_id ?? '')
+  const [waitlist, setWaitlist] = useState(project.reg_waitlist ?? false)
+  const [refundPolicy, setRefundPolicy] = useState(project.reg_refund_policy ?? '')
+  const [questions, setQuestions] = useState<RegQuestion[]>(project.reg_questions ?? [])
+  const [codes, setCodes] = useState<DiscountCode[]>([])
+  const [codeUses, setCodeUses] = useState<Record<string, number>>({})
+  const [editingCode, setEditingCode] = useState<Partial<DiscountCode> | null>(null)
+  const [refunding, setRefunding] = useState<{ amount: string; note: string } | null>(null)
   const dirty =
     enabled !== project.reg_enabled ||
     slug !== (project.reg_slug ?? '') ||
     deadline !== toLocalInput(project.reg_deadline) ||
     intro !== (project.reg_intro ?? '') ||
-    accountId !== (project.reg_account_id ?? '')
+    accountId !== (project.reg_account_id ?? '') ||
+    waitlist !== (project.reg_waitlist ?? false) ||
+    refundPolicy !== (project.reg_refund_policy ?? '') ||
+    JSON.stringify(questions) !== JSON.stringify(project.reg_questions ?? [])
 
   const load = useCallback(async () => {
-    const [t, r] = await Promise.all([
+    const [t, r, c] = await Promise.all([
       supabase.from('ticket_types').select('*').eq('project_id', project.id).order('sort').order('price'),
       supabase.from('registrations').select('*').eq('project_id', project.id).order('created_at', { ascending: false }),
+      supabase.from('discount_codes').select('*').eq('project_id', project.id).order('created_at'),
     ])
     if (t.error) toast(t.error.message, 'error')
     setTickets((t.data as TicketType[]) ?? [])
-    setRegs((r.data as Registration[]) ?? [])
+    const rs = (r.data as Registration[]) ?? []
+    setRegs(rs)
+    setCodes((c.data as DiscountCode[]) ?? [])
+    const uses: Record<string, number> = {}
+    for (const x of rs)
+      if (x.discount_code && (x.status === 'paid' || x.status === 'free' || x.status === 'waitlist'))
+        uses[x.discount_code] = (uses[x.discount_code] ?? 0) + 1
+    setCodeUses(uses)
     setLoaded(true)
   }, [project.id, toast])
 
@@ -74,11 +127,23 @@ export default function RegistrationTab({
   }, [load])
   useRealtime('registrations', load)
   useRealtime('ticket_types', load)
+  useRealtime('discount_codes', load)
+
+  // 從搜尋進來：?reg=報名ID 直接打開
+  const [params, setParams] = useSearchParams()
+  const regParam = params.get('reg')
+  useEffect(() => {
+    if (!regParam || !loaded) return
+    const r = regs.find((x) => x.id === regParam)
+    if (r) setOpenReg(r)
+    setParams({ tab: 'reg' }, { replace: true })
+  }, [regParam, loaded, regs, setParams])
 
   const valid = regs.filter((r) => r.status === 'paid' || r.status === 'free')
   const revenue = regs.filter((r) => r.status === 'paid').reduce((s, r) => s + r.amount, 0)
   const checked = valid.filter((r) => r.checked_in_at).length
   const pendingCount = regs.filter((r) => r.status === 'pending' && !isExpired(r)).length
+  const waitCount = regs.filter((r) => r.status === 'waitlist').length
   const soldBy = (id: string) => valid.filter((r) => r.ticket_type_id === id).length
 
   const shown = useMemo(() => {
@@ -86,6 +151,7 @@ export default function RegistrationTab({
     return regs.filter((r) => {
       if (filter === 'valid' && !(r.status === 'paid' || r.status === 'free')) return false
       if (filter === 'pending' && !(r.status === 'pending' && !isExpired(r))) return false
+      if (filter === 'waitlist' && r.status !== 'waitlist') return false
       if (filter === 'checked' && !r.checked_in_at) return false
       if (q && !`${r.name} ${r.email} ${r.phone ?? ''} ${r.discord ?? ''}`.toLowerCase().includes(q)) return false
       return true
@@ -98,6 +164,14 @@ export default function RegistrationTab({
     if (s && !/^[a-z0-9][a-z0-9-]{1,48}$/.test(s))
       return toast('網址代稱只能用小寫英文、數字和 -，至少 2 個字', 'error')
     if (enabled && !tickets.some((t) => t.active)) return toast('請先新增至少一種票種', 'error')
+    const qs = questions
+      .map((q) => ({
+        ...q,
+        label: q.label.trim(),
+        options: q.type === 'select' ? (q.options ?? []).map((o) => o.trim()).filter(Boolean) : undefined,
+      }))
+      .filter((q) => q.label)
+    if (qs.some((q) => q.type === 'select' && !q.options?.length)) return toast('選擇題請至少填一個選項', 'error')
     const { error } = await supabase
       .from('projects')
       .update({
@@ -106,6 +180,9 @@ export default function RegistrationTab({
         reg_deadline: deadline ? new Date(deadline).toISOString() : null,
         reg_intro: intro.trim() || null,
         reg_account_id: accountId || null,
+        reg_waitlist: waitlist,
+        reg_refund_policy: refundPolicy.trim() || null,
+        reg_questions: qs,
       })
       .eq('id', project.id)
     if (error) return toast(error.code === '23505' ? '這個網址代稱已經被其他活動使用' : error.message, 'error')
@@ -122,6 +199,43 @@ export default function RegistrationTab({
     const { error } = await supabase.rpc('check_in', { p_token: r.ticket_token, p_undo: undo })
     if (error) return toast(error.message, 'error')
     toast(undo ? `已取消 ${r.name} 的報到` : `${r.name} 報到完成`)
+    void load()
+  }
+
+  const promote = async (r: Registration) => {
+    const ok = await confirm({
+      title: `讓 ${r.name} 遞補？`,
+      body: r.amount
+        ? '會保留名額 48 小時讓對方付款。請把票券連結傳給對方（Email 或 Discord），對方打開就能付款。'
+        : '免費票會直接完成報名。',
+      okLabel: '遞補',
+    })
+    if (!ok) return
+    const { data, error } = await supabase.rpc('promote_waitlist', { p_id: r.id })
+    if (error) return toast(error.message, 'error')
+    const res = data as { token: string; status: string }
+    if (res.status === 'pending') {
+      await navigator.clipboard.writeText(ticketUrl(res.token)).catch(() => undefined)
+      toast(`已遞補 ${r.name}，票券連結已複製，請傳給對方付款`)
+    } else toast(`已遞補 ${r.name}`)
+    setOpenReg(null)
+    void load()
+  }
+
+  const refund = async (r: Registration) => {
+    if (!refunding) return
+    const amount = Number(refunding.amount)
+    if (!Number.isFinite(amount) || amount < 0 || amount > r.amount)
+      return toast(`退費金額要在 0 到 ${r.amount} 之間`, 'error')
+    const { error } = await supabase.rpc('refund_registration', {
+      p_id: r.id,
+      p_amount: Math.round(amount),
+      p_note: refunding.note || null,
+    })
+    if (error) return toast(error.message, 'error')
+    toast(amount ? `已登記退費 ${twd(amount)}，並記入支出` : '已標記為退款')
+    setRefunding(null)
+    setOpenReg(null)
     void load()
   }
 
@@ -159,6 +273,10 @@ export default function RegistrationTab({
         '報到時間',
         '備註',
         '綠界交易編號',
+        '折扣碼',
+        '折抵',
+        '退費金額',
+        ...(project.reg_questions ?? []).map((q) => q.label),
       ].join(','),
       ...shown.map((r) =>
         [
@@ -174,6 +292,10 @@ export default function RegistrationTab({
           r.checked_in_at ? new Date(r.checked_in_at).toLocaleString('zh-TW', { hour12: false }) : '',
           r.note ?? '',
           r.payment?.TradeNo ?? '',
+          r.discount_code ?? '',
+          r.discount_amount ? String(r.discount_amount) : '',
+          r.refund_amount != null ? String(r.refund_amount) : '',
+          ...(project.reg_questions ?? []).map((q) => r.answers?.[q.id] ?? ''),
         ]
           .map(esc)
           .join(','),
@@ -195,7 +317,11 @@ export default function RegistrationTab({
         <div className="stat">
           <small>報名人數</small>
           <strong>{valid.length}</strong>
-          <span className="muted">{pendingCount ? `另有 ${pendingCount} 筆付款中` : '已付款與免費報名'}</span>
+          <span className="muted">
+            {[pendingCount && `${pendingCount} 筆付款中`, waitCount && `${waitCount} 位候補`]
+              .filter(Boolean)
+              .join('・') || '已付款與免費報名'}
+          </span>
         </div>
         <div className="stat">
           <small>報名收入</small>
@@ -258,6 +384,25 @@ export default function RegistrationTab({
             value={intro}
             onChange={(e) => setIntro(e.target.value)}
           />
+          <div className="settings-row">
+            <div className="settings-text">
+              <strong>額滿後開放候補</strong>
+              <small className="muted">票種額滿時可以登記候補，有人取消後由夥伴按「遞補」通知付款</small>
+            </div>
+            <label className="switch">
+              <input type="checkbox" checked={waitlist} onChange={(e) => setWaitlist(e.target.checked)} />
+              <span />
+            </label>
+          </div>
+          <span className="prop-label">報名問題（姓名、Email、手機、Discord 以外想問的）</span>
+          <QuestionsEditor value={questions} onChange={setQuestions} />
+          <span className="prop-label">退費規定（顯示在報名頁，報名者要勾選同意）</span>
+          <textarea
+            rows={3}
+            placeholder="例：活動 14 天前取消全額退費，7 天前退 50%，之後恕不退費。"
+            value={refundPolicy}
+            onChange={(e) => setRefundPolicy(e.target.value)}
+          />
           <div className="row-left wrap">
             <button onClick={saveSettings} disabled={!dirty}>
               儲存報名設定
@@ -298,13 +443,50 @@ export default function RegistrationTab({
                   </strong>
                   <small className="muted">
                     已報名 {soldBy(t.id)}
-                    {t.capacity ? ` / ${t.capacity}` : ''} 位
+                    {t.capacity ? ` / ${t.capacity}` : ''} 位{saleText(t)}
                   </small>
                 </div>
                 <strong>{t.price ? twd(t.price) : '免費'}</strong>
                 <Pencil size={14} className="muted" />
               </li>
             ))}
+          </ul>
+
+          <div className="panel-head codes-head">
+            <h3>折扣碼</h3>
+            <button
+              className="ghost small"
+              onClick={() => setEditingCode({ kind: 'amount', active: true, ticket_ids: [] })}
+            >
+              <Plus size={14} /> 新增折扣碼
+            </button>
+          </div>
+          {loaded && codes.length === 0 && (
+            <div className="empty-state small">例如「NIGHT100」折 100 元、「FRIEND20」打 8 折，可限制次數與期限</div>
+          )}
+          <ul className="ticket-list">
+            {codes.map((c) => {
+              const expired = c.expires_at && new Date(c.expires_at) < new Date()
+              return (
+                <li key={c.id} className={c.active && !expired ? '' : 'inactive'} onClick={() => setEditingCode(c)}>
+                  <Percent size={16} className="muted" />
+                  <div className="ticket-list-text">
+                    <strong>
+                      <code>{c.code}</code> {!c.active && <span className="tag">停用</span>}
+                      {expired && <span className="tag">已過期</span>}
+                    </strong>
+                    <small className="muted">
+                      已使用 {codeUses[c.code] ?? 0}
+                      {c.max_uses ? ` / ${c.max_uses}` : ''} 次
+                      {c.expires_at && `・${new Date(c.expires_at).toLocaleDateString('zh-TW')} 到期`}
+                      {c.ticket_ids.length > 0 && `・限 ${c.ticket_ids.length} 種票`}
+                    </small>
+                  </div>
+                  <strong>{c.kind === 'percent' ? `${c.value}% off` : `-${twd(c.value)}`}</strong>
+                  <Pencil size={14} className="muted" />
+                </li>
+              )
+            })}
           </ul>
         </div>
       </div>
@@ -326,6 +508,7 @@ export default function RegistrationTab({
             [
               ['valid', `已報名 ${valid.length}`],
               ['pending', `付款中 ${pendingCount}`],
+              ...(waitCount || project.reg_waitlist ? [['waitlist', `候補 ${waitCount}`] as const] : []),
               ['checked', `已報到 ${checked}`],
               ['all', '全部'],
             ] as const
@@ -381,8 +564,16 @@ export default function RegistrationTab({
                   <td>
                     <span className={`tag ${st.tone}`}>{st.label}</span>
                   </td>
-                  <td className="num">{r.amount ? r.amount.toLocaleString('zh-TW') : '免費'}</td>
+                  <td className="num">
+                    {r.amount ? r.amount.toLocaleString('zh-TW') : '免費'}
+                    {r.discount_code && <small className="muted code-used"> {r.discount_code}</small>}
+                  </td>
                   <td onClick={(e) => e.stopPropagation()}>
+                    {r.status === 'waitlist' && (
+                      <button className="ghost small" onClick={() => promote(r)}>
+                        遞補
+                      </button>
+                    )}
                     {ok &&
                       (r.checked_in_at ? (
                         <span className="pos small-text checked-at">
@@ -422,7 +613,13 @@ export default function RegistrationTab({
       )}
 
       {openReg && (
-        <Drawer title="報名資料" onClose={() => setOpenReg(null)}>
+        <Drawer
+          title="報名資料"
+          onClose={() => {
+            setOpenReg(null)
+            setRefunding(null)
+          }}
+        >
           <div className="reg-detail">
             <h2>{openReg.name}</h2>
             <span className={`tag ${regStatuses[isExpired(openReg) ? 'expired' : openReg.status].tone}`}>
@@ -443,6 +640,36 @@ export default function RegistrationTab({
               <dd>{openReg.discord ?? '—'}</dd>
               <dt>備註</dt>
               <dd className="pre">{openReg.note ?? '—'}</dd>
+              {(project.reg_questions ?? []).map((q) => (
+                <Fragment key={q.id}>
+                  <dt>{q.label}</dt>
+                  <dd className="pre">{openReg.answers?.[q.id] ?? '—'}</dd>
+                </Fragment>
+              ))}
+              {openReg.discount_code && (
+                <>
+                  <dt>折扣碼</dt>
+                  <dd>
+                    <code>{openReg.discount_code}</code>（折抵 {twd(openReg.discount_amount ?? 0)}）
+                  </dd>
+                </>
+              )}
+              {openReg.hold_until && openReg.status === 'pending' && (
+                <>
+                  <dt>付款期限</dt>
+                  <dd>{new Date(openReg.hold_until).toLocaleString('zh-TW', { hour12: false })}（候補遞補）</dd>
+                </>
+              )}
+              {openReg.refunded_at && (
+                <>
+                  <dt>退費</dt>
+                  <dd>
+                    {twd(openReg.refund_amount ?? 0)} ·{' '}
+                    {new Date(openReg.refunded_at).toLocaleString('zh-TW', { hour12: false })}
+                    {openReg.refund_note && `・${openReg.refund_note}`}
+                  </dd>
+                </>
+              )}
               <dt>報名時間</dt>
               <dd>{new Date(openReg.created_at).toLocaleString('zh-TW', { hour12: false })}</dd>
               {openReg.paid_at && (
@@ -471,19 +698,72 @@ export default function RegistrationTab({
                   取消報到
                 </button>
               )}
-              {['paid', 'free', 'pending'].includes(openReg.status) && (
+              {openReg.status === 'waitlist' && (
+                <button className="small" onClick={() => promote(openReg)}>
+                  遞補
+                </button>
+              )}
+              {['paid', 'free', 'pending', 'waitlist'].includes(openReg.status) && (
                 <button className="ghost small danger" onClick={() => setStatus(openReg, 'cancelled', '取消')}>
                   取消報名
                 </button>
               )}
-              {isAdmin && openReg.status === 'paid' && (
-                <button className="ghost small danger" onClick={() => setStatus(openReg, 'refunded', '標記為已退款')}>
-                  標記已退款
+              {isAdmin && openReg.status === 'paid' && !refunding && (
+                <button
+                  className="ghost small danger"
+                  onClick={() => setRefunding({ amount: String(openReg.amount), note: '' })}
+                >
+                  退費
                 </button>
               )}
             </div>
+            {refunding && (
+              <div className="refund-box">
+                <strong>登記退費</strong>
+                <p className="muted small-text">
+                  實際退款請到綠界廠商後台操作（信用卡可線上退刷）。這裡會把報名標記為已退款，並自動記一筆「報名退費」支出。
+                </p>
+                <div className="props">
+                  <span className="prop-label">退費金額</span>
+                  <input
+                    inputMode="numeric"
+                    value={refunding.amount}
+                    onChange={(e) => setRefunding({ ...refunding, amount: e.target.value.replace(/[^\d]/g, '') })}
+                  />
+                  <span className="prop-label">原因</span>
+                  <input
+                    placeholder="例：活動 14 天前取消，全額退費"
+                    value={refunding.note}
+                    onChange={(e) => setRefunding({ ...refunding, note: e.target.value })}
+                  />
+                </div>
+                <div className="row-left">
+                  <button className="danger-solid" onClick={() => refund(openReg)}>
+                    確認退費
+                  </button>
+                  <button className="ghost" onClick={() => setRefunding(null)}>
+                    取消
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </Drawer>
+      )}
+
+      {editingCode && (
+        <CodeDrawer
+          code={editingCode}
+          projectId={project.id}
+          tickets={tickets}
+          used={editingCode.code ? (codeUses[editingCode.code] ?? 0) : 0}
+          onClose={() => setEditingCode(null)}
+          onSaved={(msg) => {
+            setEditingCode(null)
+            toast(msg)
+            void load()
+          }}
+        />
       )}
 
       {scanning && <CheckInScanner projectId={project.id} onClose={() => setScanning(false)} onDone={load} />}
@@ -512,12 +792,15 @@ function TicketDrawer({
   const [capacity, setCapacity] = useState(ticket.capacity ? String(ticket.capacity) : '')
   const [desc, setDesc] = useState(ticket.description ?? '')
   const [active, setActive] = useState(ticket.active ?? true)
+  const [saleFrom, setSaleFrom] = useState(toLocalInput(ticket.sale_starts_at ?? null))
+  const [saleTo, setSaleTo] = useState(toLocalInput(ticket.sale_ends_at ?? null))
   const [error, setError] = useState<string | null>(null)
 
   const save = async () => {
     if (!name.trim()) return setError('請輸入票種名稱')
     const cap = capacity ? Number(capacity) : null
     if (cap != null && cap < sold) return setError(`名額不能少於已報名的 ${sold} 位`)
+    if (saleFrom && saleTo && saleTo <= saleFrom) return setError('停售時間要晚於開賣時間')
     const row = {
       project_id: projectId,
       name: name.trim(),
@@ -526,6 +809,8 @@ function TicketDrawer({
       description: desc.trim() || null,
       active,
       sort: ticket.sort ?? 0,
+      sale_starts_at: saleFrom ? new Date(saleFrom).toISOString() : null,
+      sale_ends_at: saleTo ? new Date(saleTo).toISOString() : null,
     }
     const { error } = ticket.id
       ? await supabase.from('ticket_types').update(row).eq('id', ticket.id)
@@ -579,12 +864,19 @@ function TicketDrawer({
           value={capacity}
           onChange={(e) => setCapacity(e.target.value.replace(/[^\d]/g, ''))}
         />
+        <span className="prop-label">開賣時間</span>
+        <input type="datetime-local" value={saleFrom} onChange={(e) => setSaleFrom(e.target.value)} />
+        <span className="prop-label">停售時間</span>
+        <input type="datetime-local" value={saleTo} onChange={(e) => setSaleTo(e.target.value)} />
         <span className="prop-label">販售中</span>
         <label className="switch">
           <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
           <span />
         </label>
       </div>
+      <p className="muted small-text">
+        早鳥票：設定「停售時間」，時間到自動停賣；再建一張一般票，設定同一時間「開賣」。留空代表不限。
+      </p>
       {hasRegs && <p className="muted small-text">已經有人報名，價格不能再修改；可以停售後新增另一種票。</p>}
       <span className="prop-label">說明</span>
       <textarea
@@ -593,6 +885,229 @@ function TicketDrawer({
         value={desc}
         onChange={(e) => setDesc(e.target.value)}
       />
+      {error && <p className="error">{error}</p>}
+    </Drawer>
+  )
+}
+
+/* ---------- 自訂報名問題 ---------- */
+
+const questionTypes: { value: RegQuestion['type']; label: string }[] = [
+  { value: 'text', label: '簡答' },
+  { value: 'textarea', label: '詳答' },
+  { value: 'select', label: '單選' },
+]
+
+function QuestionsEditor({ value, onChange }: { value: RegQuestion[]; onChange: (v: RegQuestion[]) => void }) {
+  const set = (i: number, patch: Partial<RegQuestion>) =>
+    onChange(value.map((q, j) => (j === i ? { ...q, ...patch } : q)))
+  const move = (i: number, d: number) => {
+    const next = [...value]
+    const [q] = next.splice(i, 1)
+    next.splice(i + d, 0, q)
+    onChange(next)
+  }
+  return (
+    <div className="questions">
+      {value.map((q, i) => (
+        <div key={q.id} className="question">
+          <div className="question-row">
+            <input
+              placeholder={`問題 ${i + 1}，例：飲食習慣`}
+              value={q.label}
+              maxLength={80}
+              onChange={(e) => set(i, { label: e.target.value })}
+            />
+            <select value={q.type} onChange={(e) => set(i, { type: e.target.value as RegQuestion['type'] })}>
+              {questionTypes.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+            <label className="check small-text">
+              <input
+                type="checkbox"
+                checked={q.required ?? false}
+                onChange={(e) => set(i, { required: e.target.checked })}
+              />
+              必填
+            </label>
+            <button type="button" className="icon-btn" aria-label="上移" disabled={i === 0} onClick={() => move(i, -1)}>
+              <ArrowUp size={14} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="下移"
+              disabled={i === value.length - 1}
+              onClick={() => move(i, 1)}
+            >
+              <ArrowDown size={14} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="刪除問題"
+              onClick={() => onChange(value.filter((_, j) => j !== i))}
+            >
+              <Trash2 size={14} />
+            </button>
+          </div>
+          {q.type === 'select' && (
+            <input
+              placeholder="選項，用逗號分開，例：葷食, 素食, 不吃牛"
+              value={(q.options ?? []).join(', ')}
+              onChange={(e) => set(i, { options: e.target.value.split(/[,，、]/).map((o) => o.trimStart()) })}
+            />
+          )}
+        </div>
+      ))}
+      <button
+        type="button"
+        className="ghost small"
+        onClick={() => onChange([...value, { id: crypto.randomUUID().slice(0, 8), label: '', type: 'text' }])}
+      >
+        <Plus size={14} /> 新增問題
+      </button>
+    </div>
+  )
+}
+
+/* ---------- 折扣碼 ---------- */
+
+function CodeDrawer({
+  code,
+  projectId,
+  tickets,
+  used,
+  onClose,
+  onSaved,
+}: {
+  code: Partial<DiscountCode>
+  projectId: string
+  tickets: TicketType[]
+  used: number
+  onClose: () => void
+  onSaved: (msg: string) => void
+}) {
+  const { confirm } = useUI()
+  const [text, setText] = useState(code.code ?? '')
+  const [kind, setKind] = useState<DiscountCode['kind']>(code.kind ?? 'amount')
+  const [value, setValue] = useState(code.value ? String(code.value) : '')
+  const [maxUses, setMaxUses] = useState(code.max_uses ? String(code.max_uses) : '')
+  const [expires, setExpires] = useState(toLocalInput(code.expires_at ?? null))
+  const [ticketIds, setTicketIds] = useState<string[]>(code.ticket_ids ?? [])
+  const [active, setActive] = useState(code.active ?? true)
+  const [note, setNote] = useState(code.note ?? '')
+  const [error, setError] = useState<string | null>(null)
+
+  const save = async () => {
+    const c = text.trim().toUpperCase()
+    if (!/^[A-Z0-9_-]{3,30}$/.test(c)) return setError('折扣碼用英文、數字、- 或 _，3 到 30 個字')
+    const v = Number(value)
+    if (!v || v < 1) return setError('請輸入折扣')
+    if (kind === 'percent' && v > 100) return setError('百分比不能超過 100')
+    const row = {
+      project_id: projectId,
+      code: c,
+      kind,
+      value: Math.round(v),
+      max_uses: maxUses ? Number(maxUses) : null,
+      expires_at: expires ? new Date(expires).toISOString() : null,
+      ticket_ids: ticketIds,
+      active,
+      note: note.trim() || null,
+    }
+    const { error } = code.id
+      ? await supabase.from('discount_codes').update(row).eq('id', code.id)
+      : await supabase.from('discount_codes').insert(row)
+    if (error) return setError(error.code === '23505' ? '這個折扣碼已經存在' : error.message)
+    onSaved(code.id ? '已更新折扣碼' : '已新增折扣碼')
+  }
+
+  const remove = async () => {
+    const ok = await confirm({ title: `刪除折扣碼 ${code.code}？`, danger: true, okLabel: '刪除' })
+    if (!ok || !code.id) return
+    const { error } = await supabase.from('discount_codes').delete().eq('id', code.id)
+    if (error) return setError(error.message)
+    onSaved('已刪除折扣碼')
+  }
+
+  return (
+    <Drawer
+      title={code.id ? '編輯折扣碼' : '新增折扣碼'}
+      onClose={onClose}
+      footer={
+        <>
+          {code.id && used === 0 && (
+            <button className="ghost danger" onClick={remove}>
+              刪除
+            </button>
+          )}
+          <span style={{ flex: 1 }} />
+          <button className="ghost" onClick={onClose}>
+            取消
+          </button>
+          <button onClick={save}>儲存</button>
+        </>
+      }
+    >
+      <div className="props">
+        <span className="prop-label">折扣碼</span>
+        <input
+          autoFocus
+          placeholder="例：NIGHT100"
+          value={text}
+          onChange={(e) => setText(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))}
+        />
+        <span className="prop-label">折扣方式</span>
+        <div className="seg">
+          <button type="button" className={kind === 'amount' ? 'on' : ''} onClick={() => setKind('amount')}>
+            折抵金額
+          </button>
+          <button type="button" className={kind === 'percent' ? 'on' : ''} onClick={() => setKind('percent')}>
+            百分比
+          </button>
+        </div>
+        <span className="prop-label">{kind === 'amount' ? '折抵（元）' : '折扣（%）'}</span>
+        <input
+          inputMode="numeric"
+          placeholder={kind === 'amount' ? '例：100' : '例：20 代表打 8 折'}
+          value={value}
+          onChange={(e) => setValue(e.target.value.replace(/[^\d]/g, ''))}
+        />
+        <span className="prop-label">使用上限</span>
+        <input
+          inputMode="numeric"
+          placeholder="留空代表不限次數"
+          value={maxUses}
+          onChange={(e) => setMaxUses(e.target.value.replace(/[^\d]/g, ''))}
+        />
+        <span className="prop-label">到期時間</span>
+        <input type="datetime-local" value={expires} onChange={(e) => setExpires(e.target.value)} />
+        <span className="prop-label">啟用</span>
+        <label className="switch">
+          <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
+          <span />
+        </label>
+      </div>
+      <span className="prop-label">適用票種（都不勾＝全部適用）</span>
+      <div className="chips">
+        {tickets.map((t) => (
+          <button
+            type="button"
+            key={t.id}
+            className={`chip-btn ${ticketIds.includes(t.id) ? 'on' : ''}`}
+            onClick={() => setTicketIds((ids) => (ids.includes(t.id) ? ids.filter((x) => x !== t.id) : [...ids, t.id]))}
+          >
+            {t.name}
+          </button>
+        ))}
+      </div>
+      <span className="prop-label">備註（只有夥伴看得到）</span>
+      <input placeholder="例：給合作社群的優惠" value={note} onChange={(e) => setNote(e.target.value)} />
+      {used > 0 && <p className="muted small-text">已經被使用 {used} 次，不能刪除，可以改成停用。</p>}
       {error && <p className="error">{error}</p>}
     </Drawer>
   )

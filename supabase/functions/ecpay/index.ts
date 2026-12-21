@@ -39,11 +39,7 @@ export async function checkMacValue(params: Record<string, string>, hashKey: str
     .filter((k) => k !== 'CheckMacValue')
     .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
   const raw = `HashKey=${hashKey}&${keys.map((k) => `${k}=${params[k]}`).join('&')}&HashIV=${hashIV}`
-  const encoded = encodeURIComponent(raw)
-    .replace(/%20/g, '+')
-    .replace(/'/g, '%27')
-    .replace(/~/g, '%7e')
-    .toLowerCase()
+  const encoded = encodeURIComponent(raw).replace(/%20/g, '+').replace(/'/g, '%27').replace(/~/g, '%7e').toLowerCase()
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(encoded))
   return [...new Uint8Array(digest)]
     .map((b) => b.toString(16).padStart(2, '0'))
@@ -65,13 +61,19 @@ const cors = {
 }
 
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8' } })
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8' },
+  })
 
 async function db(path: string, init: RequestInit = {}) {
   const c = config()
   const headers: Record<string, string> = { apikey: c.serviceKey, 'Content-Type': 'application/json' }
   if (c.serviceKey.startsWith('eyJ')) headers.Authorization = `Bearer ${c.serviceKey}`
-  const res = await fetch(`${c.supabaseUrl}/rest/v1/${path}`, { ...init, headers: { ...headers, ...(init.headers ?? {}) } })
+  const res = await fetch(`${c.supabaseUrl}/rest/v1/${path}`, {
+    ...init,
+    headers: { ...headers, ...(init.headers ?? {}) },
+  })
   const text = await res.text()
   if (!res.ok) throw new Error(`資料庫錯誤 ${res.status}: ${text}`)
   return text ? JSON.parse(text) : null
@@ -84,14 +86,19 @@ async function checkout(req: Request) {
   const { token } = await req.json().catch(() => ({}))
   if (!/^[0-9a-f-]{36}$/i.test(token ?? '')) return json({ error: '缺少報名資料' }, 400)
   const rows = await db(
-    `registrations?ticket_token=eq.${token}&select=id,status,amount,ticket_name,created_at,projects(name,reg_slug)`,
+    `registrations?ticket_token=eq.${token}&select=id,status,amount,ticket_name,created_at,hold_until,projects(name,reg_slug)`,
   )
   const r = rows?.[0]
   if (!r) return json({ error: '找不到這筆報名' }, 404)
   if (r.status === 'paid') return json({ error: '這筆報名已經付款完成', paid: true }, 409)
   if (r.status !== 'pending') return json({ error: '這筆報名無法付款' }, 409)
-  if (Date.now() - new Date(r.created_at).getTime() > 30 * 60_000) {
-    return json({ error: '保留名額已超過 30 分鐘，請重新報名' }, 410)
+  // 一般報名保留 30 分鐘；從候補遞補的人看 hold_until（0017）
+  const payBefore = r.hold_until ? new Date(r.hold_until).getTime() : new Date(r.created_at).getTime() + 30 * 60_000
+  if (Date.now() > payBefore) {
+    return json(
+      { error: r.hold_until ? '遞補的付款期限已過，請聯絡主辦單位' : '保留名額已超過 30 分鐘，請重新報名' },
+      410,
+    )
   }
 
   // 每次前往付款都換新的訂單編號（綠界不接受重複編號）
@@ -150,7 +157,11 @@ async function notify(req: Request) {
   if (params.RtnCode === '1' && (!simulated || c.stage)) {
     await db('rpc/mark_registration_paid', {
       method: 'POST',
-      body: JSON.stringify({ p_trade_no: params.MerchantTradeNo, p_amount: Number(params.TradeAmt), p_payment: params }),
+      body: JSON.stringify({
+        p_trade_no: params.MerchantTradeNo,
+        p_amount: Number(params.TradeAmt),
+        p_payment: params,
+      }),
     })
   }
   return new Response('1|OK', { headers: { 'Content-Type': 'text/plain' } })
@@ -166,7 +177,11 @@ async function result(req: Request) {
   if (ok && params.RtnCode === '1' && (params.SimulatePaid !== '1' || c.stage)) {
     await db('rpc/mark_registration_paid', {
       method: 'POST',
-      body: JSON.stringify({ p_trade_no: params.MerchantTradeNo, p_amount: Number(params.TradeAmt), p_payment: params }),
+      body: JSON.stringify({
+        p_trade_no: params.MerchantTradeNo,
+        p_amount: Number(params.TradeAmt),
+        p_payment: params,
+      }),
     }).catch(() => {})
   }
   const target = token ? `${c.siteUrl}#/r/${token}` : c.siteUrl

@@ -1,6 +1,18 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, BookOpen, CalendarDays, Check, LayoutGrid, MapPin, Pencil, Plus, Ticket, Undo2 } from 'lucide-react'
+import {
+  ArrowLeft,
+  BookOpen,
+  Gamepad2,
+  CalendarDays,
+  Check,
+  LayoutGrid,
+  MapPin,
+  Pencil,
+  Plus,
+  Ticket,
+  Undo2,
+} from 'lucide-react'
 import {
   supabase,
   type BudgetLine,
@@ -23,11 +35,13 @@ import TxnDrawer from '../components/TxnDrawer'
 import RegistrationTab from './project/RegistrationTab'
 import { AvatarStack } from '../components/MemberPicker'
 import EmojiPicker from '../components/EmojiPicker'
+import MentionText from '../components/MentionText'
 import { projectLeads, todoOwners } from '../lib/todo'
 import EventDialog, { draftFromEvent, newDraft, type EventDraft } from '../components/EventDialog'
 
 // 編輯器比較大，進到日誌分頁才載入
 const PostsTab = lazy(() => import('./project/PostsTab'))
+const JamTab = lazy(() => import('./project/JamTab'))
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
 
@@ -41,7 +55,7 @@ export default function ProjectDetail() {
   const isAdmin = profile?.role === 'admin'
   const [params, setParams] = useSearchParams()
   const tabParam = params.get('tab')
-  const tab = tabParam === 'reg' || tabParam === 'posts' ? tabParam : 'overview'
+  const tab = tabParam === 'reg' || tabParam === 'posts' || tabParam === 'jam' ? tabParam : 'overview'
 
   const [project, setProject] = useState<Project | null>(null)
   const [missing, setMissing] = useState(false)
@@ -201,7 +215,7 @@ export default function ProjectDetail() {
               </span>
             )}
           </div>
-          {project.description && <p className="project-desc">{project.description}</p>}
+          {project.description && <MentionText className="project-desc" text={project.description} members={members} />}
         </div>
         <button className="ghost" onClick={() => setEditingProject(true)}>
           <Pencil size={15} /> 編輯
@@ -234,7 +248,23 @@ export default function ProjectDetail() {
         >
           <BookOpen size={15} /> 活動日誌
         </button>
+        {(project.jam_enabled || tab === 'jam') && (
+          <button
+            role="tab"
+            aria-selected={tab === 'jam'}
+            className={tab === 'jam' ? 'on' : ''}
+            onClick={() => setParams({ tab: 'jam' }, { replace: true })}
+          >
+            <Gamepad2 size={15} /> Game Jam
+          </button>
+        )}
       </div>
+
+      {tab === 'jam' && (
+        <Suspense fallback={<div className="skeleton" style={{ height: 260 }} />}>
+          <JamTab project={project} members={members} meId={profile?.id ?? ''} onProjectSaved={load} />
+        </Suspense>
+      )}
 
       {tab === 'posts' && (
         <Suspense fallback={<div className="skeleton" style={{ height: 260 }} />}>
