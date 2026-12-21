@@ -1,0 +1,50 @@
+:root {
+  --bg: #0f1020;
+  --panel: #181a30;
+  --line: #2a2d4a;
+  --text: #e8e8f4;
+  --muted: #9a9cb8;
+  --accent: #8b7bff;
+  --discord: #5865f2;
+  font-family: system-ui, 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+h1 { font-size: 1.6rem; margin: 0 0 .5rem; }
+.muted { color: var(--muted); }
+.error { color: #ff7b8a; }
+button {
+  font: inherit; cursor: pointer; border: 0; border-radius: 8px;
+  padding: .55rem 1rem; background: var(--accent); color: #fff;
+}
+button.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+button.discord { background: var(--discord); font-size: 1.05rem; padding: .75rem 1.5rem; }
+select { font: inherit; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: .3rem .5rem; }
+.row { display: flex; gap: .5rem; justify-content: center; }
+.center-card {
+  max-width: 420px; margin: 15vh auto; padding: 2rem; text-align: center;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+}
+.shell { display: flex; min-height: 100vh; }
+.sidebar {
+  width: 220px; background: var(--panel); border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; padding: 1rem;
+}
+.brand { font-weight: 700; font-size: 1.2rem; margin-bottom: 1.5rem; }
+.sidebar nav { display: flex; flex-direction: column; gap: .25rem; flex: 1; }
+.sidebar nav a { color: var(--muted); text-decoration: none; padding: .5rem .75rem; border-radius: 8px; }
+.sidebar nav a.active, .sidebar nav a:hover { background: var(--line); color: var(--text); }
+.me { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; font-size: .9rem; }
+.me img, .who img { width: 32px; height: 32px; border-radius: 50%; }
+.me small { color: var(--muted); }
+.content { flex: 1; padding: 2rem; }
+table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+th, td { text-align: left; padding: .6rem; border-bottom: 1px solid var(--line); }
+.who { display: flex; align-items: center; gap: .5rem; }
+@media (max-width: 720px) {
+  .shell { flex-direction: column; }
+  .sidebar { width: auto; }
+  .sidebar nav { flex-direction: row; flex-wrap: wrap; }
+}
