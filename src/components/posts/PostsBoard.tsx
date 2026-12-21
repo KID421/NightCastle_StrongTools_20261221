@@ -71,11 +71,14 @@ export default function PostsBoard({
   members,
   meId,
   isAdmin,
+  readOnly = false,
 }: {
   scope: BoardScope
   members: Profile[]
   meId: string | undefined
   isAdmin: boolean
+  /** 一般成員：只能看 */
+  readOnly?: boolean
 }) {
   const { toast, confirm } = useUI()
   const [params, setParams] = useSearchParams()
@@ -148,7 +151,7 @@ export default function PostsBoard({
   if (editId) {
     if (posts === null) return <div className="skeleton" style={{ height: 320 }} />
     const post = editId === 'new' ? null : posts.find((p) => p.id === editId)
-    if (editId !== 'new' && (!post || !canEdit(post))) {
+    if (readOnly || (editId !== 'new' && (!post || !canEdit(post)))) {
       return <p className="muted">找不到這篇日誌，或你沒有編輯權限。</p>
     }
     return (
@@ -211,6 +214,7 @@ export default function PostsBoard({
       onTag={(t) => nav(t ? { tag: t } : {})}
       onOpen={(id) => nav({ post: id })}
       onNew={() => nav({ edit: 'new' })}
+      readOnly={readOnly}
     />
   )
 }
@@ -226,7 +230,9 @@ function PostList({
   onTag,
   onOpen,
   onNew,
+  readOnly,
 }: {
+  readOnly: boolean
   posts: ProjectPost[] | null
   members: Profile[]
   scope: BoardScope
@@ -249,9 +255,11 @@ function PostList({
           <h2>{scope.title}</h2>
           <span className="muted small-text">{all ? `${all.length} 篇・${imageCount} 張圖片` : '載入中…'}</span>
         </div>
-        <button onClick={onNew}>
-          <PenLine size={15} /> {isNews ? '發布消息' : '寫日誌'}
-        </button>
+        {!readOnly && (
+          <button onClick={onNew}>
+            <PenLine size={15} /> {isNews ? '發布消息' : '寫日誌'}
+          </button>
+        )}
       </div>
 
       {allTags.length > 0 && (

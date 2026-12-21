@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { supabase, type Profile } from './supabase'
 
-/** 開通的成員清單（給指派、顯示名稱用） */
+/** 夥伴與管理員清單（給指派、@ 標記、顯示名稱用；一般成員不在內） */
 export function useMembers() {
   const [members, setMembers] = useState<Profile[]>([])
   useEffect(() => {
     supabase
       .from('profiles')
       .select('*')
-      .neq('role', 'pending')
+      .in('role', ['member', 'admin'])
       .order('display_name')
       .then(({ data }) => setMembers((data as Profile[]) ?? []))
   }, [])

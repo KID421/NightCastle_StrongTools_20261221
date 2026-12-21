@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from './auth/AuthProvider'
 import { isConfigured } from './lib/supabase'
 import Layout from './components/Layout'
@@ -12,7 +12,7 @@ import Ledger from './pages/Ledger'
 import Projects from './pages/Projects'
 import ProjectDetail from './pages/ProjectDetail'
 import Settings from './pages/Settings'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 
 // 最新消息含編輯器，點進去才載入
 const News = lazy(() => import('./pages/News'))
@@ -25,10 +25,30 @@ const SiteEventPage = lazy(() => import('./pages/public/Site').then((m) => ({ de
 const SitePostPage = lazy(() => import('./pages/public/Site').then((m) => ({ default: m.SitePostPage })))
 const JamScreen = lazy(() => import('./pages/JamScreen'))
 const Equipment = lazy(() => import('./pages/Equipment'))
+const Surveys = lazy(() => import('./pages/Surveys'))
+const SurveyEditor = lazy(() => import('./pages/survey/SurveyEditor'))
+const SurveyResults = lazy(() => import('./pages/survey/SurveyResults'))
+const SurveyForm = lazy(() => import('./pages/public/SurveyForm'))
+const Polls = lazy(() => import('./pages/Polls'))
+
+const lazyPage = (el: React.ReactNode) => (
+  <Suspense fallback={<div className="skeleton" style={{ height: 260 }} />}>{el}</Suspense>
+)
 
 export default function App() {
   const { session, profile, loading, profileError, refreshProfile, signOut } = useAuth()
   const location = useLocation()
+  const navigate = useNavigate()
+
+  // 從需要登入的頁面（例如問卷）去登入，回來後帶回原頁
+  useEffect(() => {
+    if (!profile || profile.role === 'pending') return
+    const back = localStorage.getItem('nc_after_login')
+    if (back) {
+      localStorage.removeItem('nc_after_login')
+      navigate(back, { replace: true })
+    }
+  }, [profile, navigate])
 
   if (!isConfigured) {
     return (
@@ -39,12 +59,13 @@ export default function App() {
     )
   }
   // 公開頁面：官網、活動報名與票券，不需要登入
-  if (/^\/(e|r|site)(\/|$)/.test(location.pathname)) {
+  if (/^\/(e|r|s|site)(\/|$)/.test(location.pathname)) {
     return (
       <Suspense fallback={<div className="site" />}>
         <Routes>
           <Route path="/e/:slug" element={<PublicEvent />} />
           <Route path="/r/:token" element={<PublicTicket />} />
+          <Route path="/s/:id" element={<SurveyForm />} />
           <Route path="/site" element={<SiteHome />} />
           <Route path="/site/event/:id" element={<SiteEventPage />} />
           <Route path="/site/post/:id" element={<SitePostPage />} />
@@ -82,6 +103,21 @@ export default function App() {
   if (!profile) return <div className="center-card">讀取帳號資料中…</div>
   if (profile.role === 'pending') return <Pending />
 
+  // 一般成員：最新消息、投票、問卷
+  if (profile.role === 'guest') {
+    return (
+      <Routes>
+        <Route path="login" element={<Navigate to="/news" replace />} />
+        <Route element={<Layout />}>
+          <Route path="news" element={lazyPage(<News />)} />
+          <Route path="polls" element={lazyPage(<Polls />)} />
+          <Route path="surveys" element={lazyPage(<Surveys />)} />
+          <Route path="*" element={<Navigate to="/news" replace />} />
+        </Route>
+      </Routes>
+    )
+  }
+
   return (
     <Routes>
       <Route
@@ -116,6 +152,10 @@ export default function App() {
             </Suspense>
           }
         />
+        <Route path="polls" element={lazyPage(<Polls />)} />
+        <Route path="surveys" element={lazyPage(<Surveys />)} />
+        <Route path="surveys/:id" element={lazyPage(<SurveyEditor />)} />
+        <Route path="surveys/:id/results" element={lazyPage(<SurveyResults />)} />
         <Route path="members" element={profile.role === 'admin' ? <Members /> : <Navigate to="/" replace />} />
         <Route path="settings" element={profile.role === 'admin' ? <Settings /> : <Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />

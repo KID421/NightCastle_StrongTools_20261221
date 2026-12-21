@@ -2,12 +2,21 @@ import { useEffect, useState } from 'react'
 import { supabase, type Profile, type Role } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 
-const roleLabel: Record<Role, string> = { pending: '待審核', member: '夥伴', admin: '管理員' }
+const roleLabel: Record<Role, string> = { pending: '待審核', guest: '一般成員', member: '夥伴', admin: '管理員' }
+const roleHint: Record<Role, string> = {
+  pending: '還不能使用',
+  guest: '看最新消息、填問卷、投票',
+  member: '使用所有內部工具',
+  admin: '另外可管理成員與設定',
+}
+type RoleFilter = Role | 'all'
 
 export default function Members() {
   const { profile: me } = useAuth()
   const [rows, setRows] = useState<Profile[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [filter, setFilter] = useState<RoleFilter>('all')
+  const [defaultRole, setDefaultRole] = useState<'pending' | 'guest' | null>(null)
 
   const load = async () => {
     const { data, error } = await supabase.from('profiles').select('*').order('created_at', { ascending: true })
@@ -17,7 +26,31 @@ export default function Members() {
 
   useEffect(() => {
     load()
+    supabase
+      .from('app_settings')
+      .select('default_role')
+      .maybeSingle()
+      .then(({ data }) =>
+        setDefaultRole((data as { default_role: 'pending' | 'guest' } | null)?.default_role ?? 'pending'),
+      )
   }, [])
+
+  const saveDefault = async (v: 'pending' | 'guest') => {
+    setDefaultRole(v)
+    const { error } = await supabase
+      .from('app_settings')
+      .update({ default_role: v, updated_at: new Date().toISOString() })
+      .eq('id', true)
+    if (error) setError(`${error.message}（請先執行 0023、0024 的 SQL）`)
+  }
+
+  const approveAll = async () => {
+    const ids = rows.filter((p) => p.role === 'pending').map((p) => p.id)
+    if (!ids.length) return
+    const { error } = await supabase.from('profiles').update({ role: 'guest' }).in('id', ids)
+    if (error) setError(error.message)
+    else load()
+  }
 
   const setRole = async (id: string, role: Role) => {
     const { error } = await supabase.from('profiles').update({ role }).eq('id', id)
@@ -26,6 +59,8 @@ export default function Members() {
   }
 
   const pending = rows.filter((p) => p.role === 'pending').length
+  const count = (r: Role) => rows.filter((p) => p.role === r).length
+  const shown = filter === 'all' ? rows : rows.filter((p) => p.role === filter)
 
   return (
     <section>
@@ -36,6 +71,40 @@ export default function Members() {
         </span>
       </div>
       {error && <p className="error">{error}</p>}
+      <div className="panel settings-block members-policy">
+        <div className="settings-row">
+          <div className="settings-text">
+            <strong>新登入的人自動成為一般成員</strong>
+            <small className="muted">
+              開啟後，用 Discord
+              登入的人不用等審核，就能看最新消息、填問卷和投票。要使用內部工具，仍需管理員改成「夥伴」。
+            </small>
+          </div>
+          <label className="switch">
+            <input
+              type="checkbox"
+              disabled={defaultRole === null}
+              checked={defaultRole === 'guest'}
+              onChange={(e) => saveDefault(e.target.checked ? 'guest' : 'pending')}
+            />
+            <span />
+          </label>
+        </div>
+        {pending > 0 && (
+          <div className="row-left">
+            <button className="ghost small" onClick={approveAll}>
+              把 {pending} 位待審核的人都設為一般成員
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="seg members-filter">
+        {(['all', 'pending', 'guest', 'member', 'admin'] as RoleFilter[]).map((r) => (
+          <button key={r} className={filter === r ? 'on' : ''} onClick={() => setFilter(r)}>
+            {r === 'all' ? `全部 ${rows.length}` : `${roleLabel[r]} ${count(r)}`}
+          </button>
+        ))}
+      </div>
       <div className="table-panel">
         <table className="members rtable">
           <colgroup>
@@ -51,7 +120,7 @@ export default function Members() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((p) => (
+            {shown.map((p) => (
               <tr key={p.id} className={p.role === 'pending' ? 'row-pending' : ''}>
                 <td>
                   <div className="who">
@@ -73,7 +142,7 @@ export default function Members() {
                     onChange={(e) => setRole(p.id, e.target.value as Role)}
                   >
                     {(Object.keys(roleLabel) as Role[]).map((r) => (
-                      <option key={r} value={r}>
+                      <option key={r} value={r} title={roleHint[r]}>
                         {roleLabel[r]}
                       </option>
                     ))}

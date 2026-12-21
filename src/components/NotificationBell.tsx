@@ -10,7 +10,9 @@ import {
   Megaphone,
   Package,
   Ticket,
+  Vote,
   Wallet,
+  FileQuestion,
   type LucideIcon,
 } from 'lucide-react'
 import { supabase, type AppNotification } from '../lib/supabase'
@@ -25,6 +27,8 @@ const kinds: Record<string, { icon: LucideIcon; color: string }> = {
   reimbursed: { icon: Wallet, color: '#3ec47e' },
   registration: { icon: Ticket, color: '#2e8fe0' },
   equipment: { icon: Package, color: '#e8735a' },
+  survey: { icon: FileQuestion, color: '#c77dff' },
+  poll: { icon: Vote, color: '#2ec4b6' },
 }
 
 export function timeAgo(iso: string) {

@@ -16,6 +16,8 @@ import {
   Globe,
   Users,
   Wallet,
+  Vote,
+  ClipboardList,
 } from 'lucide-react'
 import NotificationBell, { useNotifications } from './NotificationBell'
 import CommandPalette from './CommandPalette'
@@ -26,6 +28,8 @@ import { useInstall } from '../lib/pwa'
 const links = [
   { to: '/', label: '總覽', icon: LayoutDashboard, end: true },
   { to: '/news', label: '最新消息', icon: Megaphone },
+  { to: '/polls', label: '投票', icon: Vote },
+  { to: '/surveys', label: '問卷', icon: ClipboardList },
   { to: '/projects', label: '活動專案', icon: FolderKanban },
   { to: '/todos', label: '待辦', icon: CheckSquare },
   { to: '/calendar', label: '行事曆', icon: CalendarDays },
@@ -62,8 +66,9 @@ export default function Layout() {
   }, [])
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
 
+  const guest = profile?.role === 'guest'
   const nav = [
-    ...links,
+    ...(guest ? links.filter((l) => ['/news', '/polls', '/surveys'].includes(l.to)) : links),
     ...(profile?.role === 'admin'
       ? [
           { to: '/members', label: '成員管理', icon: Users },
@@ -125,7 +130,7 @@ export default function Layout() {
           <Avatar profile={profile} size={32} />
           <div className="me-text">
             <div className="me-name">{profile?.display_name ?? '未命名'}</div>
-            <small>{profile?.role === 'admin' ? '管理員' : '夥伴'}</small>
+            <small>{profile?.role === 'admin' ? '管理員' : guest ? '一般成員' : '夥伴'}</small>
           </div>
           <button className="icon-btn" title="登出" aria-label="登出" onClick={signOut}>
             <LogOut size={16} />

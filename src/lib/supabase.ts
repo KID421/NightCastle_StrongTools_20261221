@@ -13,7 +13,10 @@ export const supabase = createClient(url ?? 'http://localhost', anonKey ?? 'miss
   auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true },
 })
 
-export type Role = 'pending' | 'member' | 'admin'
+export type Role = 'pending' | 'guest' | 'member' | 'admin'
+
+/** 夥伴以上（內部工具） */
+export const isStaff = (role: Role | undefined | null) => role === 'member' || role === 'admin'
 
 export interface Profile {
   id: string
