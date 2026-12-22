@@ -39,12 +39,18 @@ export default function MemberPicker({
   onChange,
   placeholder = '未指派',
   disabled,
+  noun = '夥伴',
+  ranked = true,
 }: {
   members: Profile[]
   value: string[]
   onChange: (ids: string[]) => void
   placeholder?: string
   disabled?: boolean
+  /** 搜尋框與空白時怎麼稱呼這些人 */
+  noun?: string
+  /** 第一位是不是主要負責人 */
+  ranked?: boolean
 }) {
   const pop = usePopover(280, 340)
   const [q, setQ] = useState('')
@@ -80,7 +86,7 @@ export default function MemberPicker({
           {members.length > 6 && (
             <label className="search picker-search">
               <Search size={14} />
-              <input autoFocus placeholder="搜尋夥伴" value={q} onChange={(e) => setQ(e.target.value)} />
+              <input autoFocus placeholder={`搜尋${noun}`} value={q} onChange={(e) => setQ(e.target.value)} />
             </label>
           )}
           <div className="picker-list">
@@ -98,11 +104,11 @@ export default function MemberPicker({
                   <span className={`picker-check ${on ? 'on' : ''}`}>{on && <Check size={12} />}</span>
                   <Avatar profile={m} size={22} />
                   <span className="ellipsis">{m.display_name}</span>
-                  {on && value[0] === m.id && value.length > 1 && <span className="chip">主要</span>}
+                  {ranked && on && value[0] === m.id && value.length > 1 && <span className="chip">主要</span>}
                 </button>
               )
             })}
-            {filtered.length === 0 && <div className="muted small-text picker-empty">找不到夥伴</div>}
+            {filtered.length === 0 && <div className="muted small-text picker-empty">找不到{noun}</div>}
           </div>
           {value.length > 0 && (
             <div className="picker-foot">
