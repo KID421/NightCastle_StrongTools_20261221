@@ -521,8 +521,9 @@ table.members { table-layout: fixed; }
   /* 成員：頭像名字｜角色 ／ 加入時間 */
   .members tr { grid-template-columns: minmax(0, 1fr) auto; }
   .members td:nth-child(1) { grid-area: 1 / 1; }
-  .members td:nth-child(2) { grid-area: 1 / 2 / 3 / 3; }
-  .members td:nth-child(3) { grid-area: 2 / 1; font-size: 0.78rem; padding-left: calc(32px + 0.6rem); }
+  .members td:nth-child(2) { grid-area: 1 / 2; justify-self: end; }
+  .members .coin-cell { grid-area: 2 / 2; justify-self: end; }
+  .members .joined-cell { grid-area: 2 / 1; font-size: 0.78rem; padding-left: calc(32px + 0.6rem); }
   .members .role-select { min-width: 0; }
 }
 
@@ -1405,4 +1406,38 @@ a.site-card:hover { transform: translateY(-3px); border-color: var(--line-2); }
   .street-canvas { height: 46vh; min-height: 260px; }
   .street-controls { flex-wrap: wrap; }
   .street-emotes { order: 3; flex-basis: 100%; justify-content: center; }
+}
+
+/* ===== 個人頁面與夜幣 ===== */
+.me-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.6rem; color: var(--text); border-radius: 8px; padding: 0.3rem; margin: -0.3rem; transition: background 0.15s; }
+.me-link:hover, .me-link.active { background: var(--hover); }
+.me small { display: flex; align-items: center; gap: 0.5rem; }
+.me-coin { display: inline-flex; align-items: center; gap: 0.2rem; color: #f5c451; font-variant-numeric: tabular-nums; }
+.me-hero { display: flex; align-items: center; gap: 1.25rem; margin-bottom: 1rem; }
+.me-hero-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.me-hero-text h1 { overflow-wrap: anywhere; }
+.me-coins { display: flex; flex-direction: column; align-items: flex-end; }
+.me-coins strong { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 1.9rem; line-height: 1.2; color: #f5c451; font-variant-numeric: tabular-nums; }
+.me-kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.me-kpis .kpi { padding: 0.9rem; column-gap: 0.7rem; }
+.me-kpis .kpi strong { font-size: 1.15rem; white-space: nowrap; }
+.me-info { display: grid; grid-template-columns: auto 1fr; gap: 0.45rem 1.25rem; margin: 0 0 0.8rem; }
+.me-info dt { color: var(--muted); }
+.me-info dd { margin: 0; overflow-wrap: anywhere; }
+.me-logout { margin-top: 0.8rem; }
+.coin-entry { display: flex; flex-direction: column; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.coin-entry.end { flex: none; align-items: flex-end; font-variant-numeric: tabular-nums; }
+.coin-dialog h3 { margin: 0.25rem 0 0; }
+.coin-history { max-height: 34vh; overflow-y: auto; }
+.coin-cell button { color: #f5c451; font-variant-numeric: tabular-nums; }
+.coin-defaults { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; }
+.coin-defaults label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.82rem; }
+.coin-defaults input { width: 110px; }
+.task-list a.task-title { color: var(--text); }
+.task-list a.task-title:hover { color: var(--accent); }
+@media (max-width: 640px) {
+  .me-hero { flex-wrap: wrap; }
+  .me-coins { width: 100%; flex-direction: row; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); padding-top: 0.8rem; }
+  .coin-defaults label { flex: 1; }
+  .coin-defaults input { width: 100%; min-width: 0; }
 }

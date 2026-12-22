@@ -31,6 +31,7 @@ const SurveyResults = lazy(() => import('./pages/survey/SurveyResults'))
 const SurveyForm = lazy(() => import('./pages/public/SurveyForm'))
 const Polls = lazy(() => import('./pages/Polls'))
 const Street = lazy(() => import('./pages/Street'))
+const Me = lazy(() => import('./pages/Me'))
 
 const lazyPage = (el: React.ReactNode) => (
   <Suspense fallback={<div className="skeleton" style={{ height: 260 }} />}>{el}</Suspense>
@@ -104,7 +105,7 @@ export default function App() {
   if (!profile) return <div className="center-card">讀取帳號資料中…</div>
   if (profile.role === 'pending') return <Pending />
 
-  // 一般成員：最新消息、投票、問卷、夜城街道
+  // 一般成員：最新消息、投票、問卷、夜城街道、個人頁面
   if (profile.role === 'guest') {
     return (
       <Routes>
@@ -114,6 +115,7 @@ export default function App() {
           <Route path="polls" element={lazyPage(<Polls />)} />
           <Route path="surveys" element={lazyPage(<Surveys />)} />
           <Route path="street" element={lazyPage(<Street />)} />
+          <Route path="me" element={lazyPage(<Me />)} />
           <Route path="*" element={<Navigate to="/news" replace />} />
         </Route>
       </Routes>
@@ -159,6 +161,7 @@ export default function App() {
         <Route path="street" element={lazyPage(<Street />)} />
         <Route path="surveys/:id" element={lazyPage(<SurveyEditor />)} />
         <Route path="surveys/:id/results" element={lazyPage(<SurveyResults />)} />
+        <Route path="me" element={lazyPage(<Me />)} />
         <Route path="members" element={profile.role === 'admin' ? <Members /> : <Navigate to="/" replace />} />
         <Route path="settings" element={profile.role === 'admin' ? <Settings /> : <Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
