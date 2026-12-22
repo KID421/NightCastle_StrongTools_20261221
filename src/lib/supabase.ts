@@ -60,6 +60,24 @@ export interface CalendarEvent {
   created_by: string
 }
 
+/** 從夜城 Discord 同步的活動（0035），只能在 Discord 修改 */
+export interface DiscordEvent {
+  id: string
+  name: string
+  description: string | null
+  starts_at: string
+  ends_at: string | null
+  status: 'scheduled' | 'active' | 'completed'
+  kind: 'stage' | 'voice' | 'external'
+  location: string | null
+  cover: string | null
+  url: string
+  interested: number
+  recurring: boolean
+  private: boolean
+  hidden: boolean
+}
+
 export interface Transaction {
   id: string
   occurred_on: string
@@ -181,6 +199,10 @@ export interface ProjectPost {
   cover: string | null
   /** 公開到官網（0019） */
   is_public?: boolean
+  /** 從 Discord 公告頻道同步進來的（0035） */
+  source?: 'discord' | null
+  source_url?: string | null
+  source_author?: string | null
   happened_on: string
   author_id: string | null
   created_at: string

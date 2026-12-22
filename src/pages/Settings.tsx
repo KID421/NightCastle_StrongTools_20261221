@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import GuildSettings from './settings/GuildSettings'
+import DiscordSyncSettings from './settings/DiscordSyncSettings'
 import SiteSettings from './settings/SiteSettings'
 import SoundSettings from './settings/SoundSettings'
 import InvoiceSettings from './settings/InvoiceSettings'
@@ -244,6 +245,7 @@ export default function Settings() {
       </div>
 
       <GuildSettings />
+      <DiscordSyncSettings />
       <SiteSettings />
       <SoundSettings />
       <InvoiceSettings />

@@ -33,6 +33,7 @@ export const auditTables: Record<string, string> = {
   profiles: '成員',
   app_settings: '平台設定',
   notify_settings: '通知設定',
+  discord_sync: 'Discord 同步設定',
 }
 
 export const auditActions: Record<AuditEntry['action'], { label: string; tone: string }> = {
@@ -158,12 +159,19 @@ const fieldLabels: Record<string, string> = {
   site_tagline: '官網標語',
   site_about: '官網介紹',
   site_links: '官網連結',
-  enabled: '啟用通知',
+  enabled: '啟用',
   events: '通知項目',
   digest_hour: '每日提醒時間',
   site_url: '網站網址',
   webhook_url: 'Webhook 網址',
   path: '語音檔',
+  channel_ids: '公告頻道',
+  events_public: '官網顯示活動',
+  posts_public: '公告公開到官網',
+  counts_public: '官網顯示人數',
+  source: '來源',
+  source_url: '來源連結',
+  source_author: '來源作者',
   volume: '音量',
 }
 
@@ -212,6 +220,7 @@ const richFields = new Set([
   'ticket_ids',
   'webhook_url',
   'path',
+  'channel_ids',
 ])
 
 // 不顯示的技術欄位
@@ -293,6 +302,7 @@ export function describeRecord(e: AuditEntry, ctx: AuditContext) {
       return `${fmt('account_id', r.from_account, '', ctx)} → ${fmt('account_id', r.to_account, '', ctx)} ${money(r.amount)}`
     case 'app_settings':
     case 'notify_settings':
+    case 'discord_sync':
       return ''
     default: {
       const project = ctx.projects?.find((p) => p.id === r.project_id)?.name

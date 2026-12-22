@@ -15,6 +15,7 @@ import {
   Play,
   Ticket,
   Trophy,
+  Users,
   Video,
   Vote,
 } from 'lucide-react'
@@ -88,6 +89,26 @@ interface SiteData {
   polls?: SitePoll[]
 }
 
+/** Discord 同步的活動與人數（0035） */
+interface SiteDiscord {
+  members: number | null
+  online: number | null
+  events: {
+    id: string
+    name: string
+    description: string | null
+    starts_at: string
+    ends_at: string | null
+    active: boolean
+    kind: 'stage' | 'voice' | 'external'
+    location: string | null
+    cover: string | null
+    url: string
+    interested: number
+    recurring: boolean
+  }[]
+}
+
 const linkInfo: { key: string; label: string; icon: typeof Globe }[] = [
   { key: 'discord', label: 'Discord', icon: MessageCircle },
   { key: 'instagram', label: 'Instagram', icon: Camera },
@@ -125,7 +146,7 @@ function MemberLink({ to, className, children }: { to: string; className?: strin
 }
 
 /** 官網共用外框：品牌、導覽、夥伴登入、頁尾 */
-function SiteShell({
+export function SiteShell({
   title,
   links,
   children,
@@ -172,14 +193,14 @@ function SiteShell({
             ))}
         </div>
         <small>
-          © {new Date().getFullYear()} {title ?? '夜城'}
+          © {new Date().getFullYear()} {title ?? '夜城'} · <Link to="/site/privacy">隱私權政策</Link>
         </small>
       </footer>
     </div>
   )
 }
 
-function useSiteData() {
+export function useSiteData() {
   const [data, setData] = useState<SiteData | null>(null)
   const [error, setError] = useState(false)
   useEffect(() => {
@@ -189,6 +210,43 @@ function useSiteData() {
     })
   }, [])
   return { data, error }
+}
+
+/** 沒執行 0035 或沒開同步時回傳 null */
+function useSiteDiscord() {
+  const [data, setData] = useState<SiteDiscord | null>(null)
+  useEffect(() => {
+    supabase.rpc('public_discord').then(({ data }) => setData((data as SiteDiscord | null) ?? null))
+  }, [])
+  return data
+}
+
+function DiscordEventCard({ e }: { e: SiteDiscord['events'][number] }) {
+  return (
+    <a href={e.url} target="_blank" rel="noreferrer noopener" className="site-card">
+      <div className="site-cover discord">
+        {e.cover ? <img src={e.cover} alt="" loading="lazy" /> : <MessageCircle size={44} />}
+      </div>
+      <div className="site-card-body">
+        <small className="muted">
+          {e.active && <span className="tag pos">進行中</span>}
+          <CalendarDays size={13} /> {fmtTime(e.starts_at)}
+          {e.recurring && ' · 定期舉辦'}
+          {e.location && (
+            <>
+              {' '}
+              · <MapPin size={13} /> {e.location}
+            </>
+          )}
+        </small>
+        <strong>{e.name}</strong>
+        {e.description && <p className="site-clamp">{e.description}</p>}
+        <span className="site-card-cta">
+          到 Discord 查看{e.interested > 0 && `（${e.interested} 人有興趣）`} <ArrowRight size={14} />
+        </span>
+      </div>
+    </a>
+  )
 }
 
 function Cover({ path, url, color, alt = '' }: { path: string | null; url?: string; color: string; alt?: string }) {
@@ -336,6 +394,8 @@ function UpdateList({ items }: { items: typeof announcements }) {
 export default function SiteHome() {
   const { session } = useAuth()
   const { data, error } = useSiteData()
+  const discord = useSiteDiscord()
+  const dcEvents = discord?.events ?? []
   const covers = useMemo(
     () =>
       [...(data?.upcoming ?? []), ...(data?.past ?? []), ...(data?.posts ?? []), ...(data?.surveys ?? [])]
@@ -367,13 +427,25 @@ export default function SiteHome() {
         <img className="site-hero-logo" src="./icons/icon-512.png" alt="" />
         <h1>{data.title}</h1>
         {data.tagline && <p className="site-tagline">{data.tagline}</p>}
+        {discord?.members != null && (
+          <p className="site-counts">
+            <span>
+              <Users size={15} /> {discord.members.toLocaleString('zh-TW')} 位 Discord 成員
+            </span>
+            {discord.online != null && (
+              <span>
+                <i /> {discord.online.toLocaleString('zh-TW')} 人在線
+              </span>
+            )}
+          </p>
+        )}
         <div className="row-center wrap">
           {data.links.discord && (
             <a className="site-btn" href={data.links.discord} target="_blank" rel="noreferrer noopener">
               <MessageCircle size={16} /> 加入 Discord
             </a>
           )}
-          {data.upcoming.length > 0 && (
+          {data.upcoming.length + dcEvents.length > 0 && (
             <a
               className="site-btn ghost"
               href="#upcoming"
@@ -397,12 +469,15 @@ export default function SiteHome() {
 
       <section className="site-section" id="upcoming">
         <h2>近期活動</h2>
-        {data.upcoming.length === 0 ? (
+        {data.upcoming.length + dcEvents.length === 0 ? (
           <p className="muted">目前沒有公開的活動，歡迎加入 Discord 追蹤最新消息。</p>
         ) : (
           <div className="site-grid">
             {data.upcoming.map((e) => (
               <EventCard key={e.id} e={e} url={e.cover ? urls[e.cover] : undefined} />
+            ))}
+            {dcEvents.map((e) => (
+              <DiscordEventCard key={e.id} e={e} />
             ))}
           </div>
         )}
