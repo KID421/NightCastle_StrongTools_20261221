@@ -30,6 +30,8 @@ const SurveyEditor = lazy(() => import('./pages/survey/SurveyEditor'))
 const SurveyResults = lazy(() => import('./pages/survey/SurveyResults'))
 const SurveyForm = lazy(() => import('./pages/public/SurveyForm'))
 const Polls = lazy(() => import('./pages/Polls'))
+const Changelog = lazy(() => import('./pages/Changelog'))
+const Activity = lazy(() => import('./pages/Activity'))
 const Street = lazy(() => import('./pages/Street'))
 const Me = lazy(() => import('./pages/Me'))
 
@@ -114,6 +116,7 @@ export default function App() {
           <Route path="news" element={lazyPage(<News />)} />
           <Route path="polls" element={lazyPage(<Polls />)} />
           <Route path="surveys" element={lazyPage(<Surveys />)} />
+          <Route path="changelog" element={lazyPage(<Changelog />)} />
           <Route path="street" element={lazyPage(<Street />)} />
           <Route path="me" element={lazyPage(<Me />)} />
           <Route path="*" element={<Navigate to="/news" replace />} />
@@ -161,6 +164,8 @@ export default function App() {
         <Route path="street" element={lazyPage(<Street />)} />
         <Route path="surveys/:id" element={lazyPage(<SurveyEditor />)} />
         <Route path="surveys/:id/results" element={lazyPage(<SurveyResults />)} />
+        <Route path="activity" element={lazyPage(<Activity />)} />
+        <Route path="changelog" element={lazyPage(<Changelog />)} />
         <Route path="me" element={lazyPage(<Me />)} />
         <Route path="members" element={profile.role === 'admin' ? <Members /> : <Navigate to="/" replace />} />
         <Route path="settings" element={profile.role === 'admin' ? <Settings /> : <Navigate to="/" replace />} />

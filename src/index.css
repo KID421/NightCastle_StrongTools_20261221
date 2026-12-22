@@ -1386,6 +1386,24 @@ a.site-card:hover { transform: translateY(-3px); border-color: var(--line-2); }
 .poll-meta { margin-top: -0.4rem; }
 .survey-choice.disabled { opacity: 0.45; cursor: not-allowed; }
 
+/* ---------- 版本號與開發日誌 ---------- */
+.version-link { display: flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.6rem 0; font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.version-link:hover { color: var(--text); }
+.version-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.release-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1rem; max-width: 920px; }
+.release-list > li { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 1rem; }
+.release-list > li.current .panel { border-color: var(--accent); }
+.release-meta { display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem; padding-top: 1.05rem; font-variant-numeric: tabular-nums; }
+.release-meta time { font-size: 0.8rem; }
+.release-list article ul { list-style: none; margin: 0.6rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; }
+.release-list article li { display: flex; align-items: flex-start; gap: 0.6rem; }
+.release-list .tag { flex: none; }
+.tag.accent { color: var(--accent); }
+@media (max-width: 640px) {
+  .release-list > li { grid-template-columns: 1fr; gap: 0.4rem; }
+  .release-meta { flex-direction: row; align-items: center; gap: 0.6rem; padding-top: 0; }
+}
+
 /* ===== 夜城街道（小遊戲） ===== */
 .street-canvas { display: block; width: 100%; height: clamp(300px, 56vh, 540px); border: 1px solid var(--line); border-radius: var(--radius-lg); background: #0a0b1a; }
 .street-note { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.75rem; padding: 0.55rem 0.75rem; border-radius: 8px; font-size: 0.88rem; color: #e9c48a; background: rgba(242, 169, 59, 0.08); border: 1px solid rgba(242, 169, 59, 0.25); }

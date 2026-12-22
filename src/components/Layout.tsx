@@ -20,6 +20,7 @@ import {
   Wallet,
   Vote,
   ClipboardList,
+  History,
 } from 'lucide-react'
 import NotificationBell, { useNotifications } from './NotificationBell'
 import CommandPalette from './CommandPalette'
@@ -27,6 +28,7 @@ import { useAuth } from '../auth/AuthProvider'
 import Avatar from './Avatar'
 import { useInstall } from '../lib/pwa'
 import { useOnline } from '../lib/online'
+import { APP_VERSION, useNewVersion } from '../lib/version'
 import { coinText, useCoinBalance } from '../lib/coins'
 import { roleLabel } from '../lib/members'
 
@@ -41,6 +43,7 @@ const links = [
   { to: '/ledger', label: '記帳', icon: Wallet },
   { to: '/equipment', label: '器材借用', icon: Package },
   { to: '/street', label: '夜城街道', icon: Gamepad2 },
+  { to: '/activity', label: '編輯紀錄', icon: History },
 ]
 
 export default function Layout() {
@@ -48,6 +51,7 @@ export default function Layout() {
   const [open, setOpen] = useState(false)
   const [iosHelp, setIosHelp] = useState(false)
   const pwa = useInstall()
+  const newVersion = useNewVersion()
   const location = useLocation()
 
   useEffect(() => setOpen(false), [location.pathname])
@@ -158,6 +162,10 @@ export default function Layout() {
             <LogOut size={16} />
           </button>
         </div>
+        <Link to="/changelog" className="version-link">
+          v{APP_VERSION} · 開發日誌
+          {newVersion && <span className="version-dot" title="有新的更新內容" />}
+        </Link>
       </aside>
       <main className="content">
         <Outlet context={online} />

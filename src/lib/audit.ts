@@ -1,13 +1,37 @@
-import type { Account, AuditEntry, Profile } from './supabase'
+import type { Account, AuditEntry, Profile, Project } from './supabase'
 import { accountKinds } from './finance'
 
 type Row = Record<string, unknown>
 
-export const auditTables: Record<AuditEntry['table_name'], string> = {
+/** 記帳的四張表（0012） */
+export const financeTables: Record<string, string> = {
   transactions: '收支',
   accounts: '帳戶',
   reimbursements: '還款',
   account_transfers: '帳戶轉帳',
+}
+
+/** 全站所有會留紀錄的項目（0027） */
+export const auditTables: Record<string, string> = {
+  todos: '待辦',
+  calendar_events: '行程',
+  projects: '活動專案',
+  project_budget_lines: '活動預算',
+  project_posts: '文章',
+  ticket_types: '票種',
+  discount_codes: '折扣碼',
+  registrations: '報名',
+  invoices: '電子發票',
+  surveys: '問卷',
+  polls: '投票',
+  jam_themes: 'Game Jam 主題',
+  jam_teams: 'Game Jam 隊伍',
+  equipment: '器材',
+  equipment_loans: '器材借用',
+  ...financeTables,
+  profiles: '成員',
+  app_settings: '平台設定',
+  notify_settings: '通知設定',
 }
 
 export const auditActions: Record<AuditEntry['action'], { label: string; tone: string }> = {
@@ -37,20 +61,176 @@ const fieldLabels: Record<string, string> = {
   from_account: '轉出帳戶',
   to_account: '轉入帳戶',
   moved_on: '轉帳日',
+  // 0027 之後
+  title: '標題',
+  description: '說明',
+  status: '狀態',
+  priority: '優先度',
+  due_date: '截止日',
+  assignee_ids: '負責人',
+  lead_ids: '負責人',
+  member_ids: '隊員',
+  guests: '其他隊員',
+  project_id: '活動',
+  location: '地點',
+  starts_at: '開始',
+  ends_at: '結束',
+  all_day: '全天',
+  color: '顏色',
+  starts_on: '開始日',
+  ends_on: '結束日',
+  budget: '總預算',
+  cover: '封面',
+  is_public: '公開到官網',
+  public_summary: '官網簡介',
+  body: '內文',
+  photos: '照片',
+  pinned: '置頂',
+  happened_on: '文章日期',
+  price: '價格',
+  capacity: '名額',
+  active: '啟用',
+  sale_starts_at: '開賣時間',
+  sale_ends_at: '停售時間',
+  code: '代碼',
+  value: '折扣',
+  max_uses: '使用上限',
+  ticket_ids: '適用票種',
+  expires_at: '到期',
+  reg_enabled: '開放報名',
+  reg_slug: '報名網址',
+  reg_intro: '報名介紹',
+  reg_deadline: '報名截止',
+  reg_account_id: '入帳帳戶',
+  reg_waitlist: '候補',
+  reg_questions: '報名問題',
+  reg_refund_policy: '退費規定',
+  reg_offline_pay: 'ATM／超商付款',
+  reg_offline_days: '付款期限（天）',
+  jam_enabled: 'Game Jam 工具',
+  jam_theme: '主題',
+  jam_starts_at: 'Jam 開始',
+  jam_ends_at: 'Jam 結束',
+  jam_criteria: '評分項目',
+  jam_voting_open: '主題投票',
+  jam_theme_revealed: '公布主題',
+  jam_judging_open: '開放評分',
+  jam_results_public: '公布結果',
+  game_title: '作品名稱',
+  play_url: '試玩連結',
+  repo_url: '原始碼連結',
+  video_url: '影片連結',
+  submitted_at: '提交時間',
+  ticket_name: '票種',
+  checked_in_at: '報到',
+  refund_amount: '退費金額',
+  refund_method: '退費方式',
+  refund_status: '退費狀態',
+  invoice_no: '發票號碼',
+  allowance_total: '折讓金額',
+  void_reason: '作廢原因',
+  keeper_id: '保管人',
+  notes: '備註',
+  photo: '照片',
+  equipment_id: '器材',
+  borrower_id: '借用人',
+  purpose: '用途',
+  due_on: '歸還期限',
+  return_note: '歸還狀況',
+  questions: '題目',
+  options: '選項',
+  audience: '對象',
+  anonymous: '匿名',
+  one_response: '每人一次',
+  closes_at: '截止時間',
+  thank_you: '結束語',
+  multi: '可複選',
+  max_choices: '最多選幾項',
+  show_results: '結果公布時機',
+  closed: '已截止',
+  display_name: '名稱',
+  role: '身份',
+  discord_guild_id: 'Discord 伺服器',
+  default_role: '新登入者身份',
+  invoice_enabled: '自動開立發票',
+  site_title: '官網名稱',
+  site_tagline: '官網標語',
+  site_about: '官網介紹',
+  site_links: '官網連結',
+  enabled: '啟用通知',
+  events: '通知項目',
+  digest_hour: '每日提醒時間',
+  site_url: '網站網址',
+  webhook_url: 'Webhook 網址',
 }
 
-// 不顯示的技術欄位（project_id 由 project 名稱代表）
-const hidden = new Set(['id', 'project_id', 'created_by', 'created_at', 'updated_at'])
+const statusLabels: Record<string, Record<string, string>> = {
+  todos: { todo: '待處理', doing: '進行中', done: '已完成' },
+  projects: { planning: '籌備中', active: '進行中', done: '已結束', archived: '已封存' },
+  registrations: {
+    pending: '待付款',
+    paid: '已付款',
+    free: '免費',
+    cancelled: '已取消',
+    refunded: '已退費',
+    waitlist: '候補',
+  },
+  invoices: { pending: '待開立', issued: '已開立', failed: '開立失敗', void: '已作廢' },
+  surveys: { draft: '草稿', open: '開放中', closed: '已關閉' },
+  equipment: { available: '可借用', maintenance: '送修中', retired: '已報廢' },
+  equipment_loans: { reserved: '已預約', out: '已借出', returned: '已歸還', cancelled: '已取消' },
+}
+const enumLabels: Record<string, Record<string, string>> = {
+  role: { pending: '待審核', guest: '一般成員', member: '夥伴', admin: '管理員' },
+  default_role: { pending: '待審核', guest: '一般成員' },
+  priority: { '0': '無', '1': '低', '2': '中', '3': '高' },
+  audience: { public: '任何人', community: '一般成員以上', staff: '只有夥伴' },
+  show_results: { always: '隨時', voted: '投票後', closed: '截止後' },
+  refund_method: { card: '綠界刷退', transfer: '匯款', cash: '現金', other: '其他' },
+  refund_status: { pending: '待匯回', done: '已匯回' },
+}
+
+const peopleFields = new Set(['assignee_ids', 'lead_ids', 'member_ids', 'keeper_id', 'borrower_id'])
+const moneyFields = new Set(['price', 'budget', 'refund_amount', 'allowance_total'])
+/** 內容太長或是圖文格式，只說「已更新」 */
+const richFields = new Set([
+  'body',
+  'description',
+  'questions',
+  'options',
+  'events',
+  'reg_questions',
+  'reg_intro',
+  'site_links',
+  'site_about',
+  'cover',
+  'photo',
+  'color',
+  'ticket_ids',
+  'webhook_url',
+])
+
+// 不顯示的技術欄位
+const hidden = new Set(['id', 'created_by', 'created_at', 'updated_at'])
 
 export interface AuditContext {
   accounts: Account[]
   members: Profile[]
+  projects?: Pick<Project, 'id' | 'name'>[]
 }
 
 const money = (v: unknown) => `NT$ ${Number(v ?? 0).toLocaleString('zh-TW')}`
 
 function fmt(field: string, v: unknown, table: string, ctx: AuditContext): string {
-  if (v === null || v === undefined || v === '') return '（空白）'
+  if (v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0 && field !== 'attachments'))
+    return '（空白）'
+  if (field === 'status') return statusLabels[table]?.[String(v)] ?? String(v)
+  if (enumLabels[field]) return enumLabels[field][String(v)] ?? String(v)
+  if (moneyFields.has(field)) return money(v)
+  if (peopleFields.has(field)) {
+    const ids = Array.isArray(v) ? v : [v]
+    return ids.map((id) => ctx.members.find((m) => m.id === id)?.display_name ?? '未知成員').join('、')
+  }
   switch (field) {
     case 'amount':
     case 'opening_balance':
@@ -58,19 +238,37 @@ function fmt(field: string, v: unknown, table: string, ctx: AuditContext): strin
     case 'account_id':
     case 'from_account':
     case 'to_account':
+    case 'reg_account_id':
       return ctx.accounts.find((a) => a.id === v)?.name ?? '已刪除的帳戶'
     case 'paid_by':
     case 'member_id':
       return ctx.members.find((m) => m.id === v)?.display_name ?? '未知成員'
     case 'reimbursement_id':
       return '已還款'
+    case 'project_id':
+      return ctx.projects?.find((p) => p.id === v)?.name ?? '其他活動'
+    case 'photos':
     case 'attachments':
       return `${(v as unknown[]).length} 張`
-    case 'archived':
-      return v ? '是' : '否'
+    case 'digest_hour':
+      return `${String(v).padStart(2, '0')}:00`
     case 'kind':
+      if (table === 'discount_codes') return v === 'percent' ? '百分比' : '固定金額'
       return table === 'accounts' ? (accountKinds[v as string] ?? String(v)) : v === 'income' ? '收入' : '支出'
     default:
+      if (typeof v === 'boolean') return v ? '是' : '否'
+      if (Array.isArray(v)) return v.join('、')
+      if (typeof v === 'object') return '已設定'
+      // 時間戳記換成當地時間
+      if (/^\d{4}-\d\d-\d\dT/.test(String(v)))
+        return new Date(String(v)).toLocaleString('zh-TW', {
+          hour12: false,
+          year: 'numeric',
+          month: 'numeric',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
       return String(v)
   }
 }
@@ -87,23 +285,85 @@ export function describeRecord(e: AuditEntry, ctx: AuditContext) {
       return `還款給 ${fmt('member_id', r.member_id, '', ctx)} ${money(r.amount)}`
     case 'account_transfers':
       return `${fmt('account_id', r.from_account, '', ctx)} → ${fmt('account_id', r.to_account, '', ctx)} ${money(r.amount)}`
+    case 'app_settings':
+    case 'notify_settings':
+      return ''
+    default: {
+      const project = ctx.projects?.find((p) => p.id === r.project_id)?.name
+      return `「${e.label ?? '未命名'}」${project ? `（${project}）` : ''}`
+    }
   }
 }
 
-/** 修改了哪些欄位：[欄位, 舊值, 新值] */
-export function describeChanges(e: AuditEntry, ctx: AuditContext) {
+/** 點紀錄要開哪一頁；刪掉的、沒有單獨頁面的回傳 null */
+export function auditPath(e: AuditEntry): string | null {
+  if (e.action === 'delete') return null
+  const r = (e.new_data ?? {}) as Row
+  const id = e.record_id
+  const inProject = (tab: string) => (r.project_id ? `/projects/${r.project_id}${tab}` : null)
+  switch (e.table_name) {
+    case 'todos':
+      return `/todos?open=${id}`
+    case 'calendar_events':
+      return `/calendar?open=${id}`
+    case 'projects':
+      return `/projects/${id}`
+    case 'project_budget_lines':
+      return inProject('')
+    case 'project_posts':
+      return inProject(`?tab=posts&post=${id}`) ?? `/news?post=${id}`
+    case 'ticket_types':
+    case 'discount_codes':
+    case 'invoices':
+      return inProject('?tab=reg')
+    case 'registrations':
+      return inProject(`?tab=reg&reg=${id}`)
+    case 'jam_themes':
+    case 'jam_teams':
+      return inProject('?tab=jam')
+    case 'surveys':
+      return `/surveys/${id}`
+    case 'polls':
+      return `/polls?open=${id}`
+    case 'equipment':
+      return `/equipment?item=${id}`
+    case 'equipment_loans':
+      return `/equipment?loan=${id}`
+    case 'transactions':
+      return `/ledger?txn=${id}`
+    case 'accounts':
+    case 'account_transfers':
+      return '/ledger?tab=accounts'
+    case 'reimbursements':
+      return '/ledger?tab=advances'
+    default:
+      return null
+  }
+}
+
+export interface AuditChange {
+  field: string
+  /** 沒有舊值＝只說「已更新」，不列內容 */
+  from?: string
+  to: string
+}
+
+/** 修改了哪些欄位 */
+export function describeChanges(e: AuditEntry, ctx: AuditContext): AuditChange[] {
   if (e.action !== 'update') return []
   const o = (e.old_data ?? {}) as Row
   const n = (e.new_data ?? {}) as Row
+  // 收支的活動名稱已經由 project 顯示，不重複列 project_id
+  const skip = (f: string) => hidden.has(f) || (f === 'project_id' && e.table_name in financeTables)
   return e.changed
-    .filter((f) => !hidden.has(f))
-    .map((f) => {
+    .filter((f) => !skip(f))
+    .map((f): AuditChange => {
       if (f === 'reimbursement_id')
         return { field: '還款狀態', from: o[f] ? '已還款' : '待還款', to: n[f] ? '已還款' : '待還款' }
-      return {
-        field: fieldLabels[f] ?? f,
-        from: fmt(f, o[f], e.table_name, ctx),
-        to: fmt(f, n[f], e.table_name, ctx),
-      }
+      const field = fieldLabels[f] ?? f
+      if (richFields.has(f) || o[f] === '__long__' || n[f] === '__long__') return { field, to: '已更新' }
+      if (f === 'checked_in_at') return { field, to: n[f] ? '已報到' : '取消報到' }
+      return { field, from: fmt(f, o[f], e.table_name, ctx), to: fmt(f, n[f], e.table_name, ctx) }
     })
+    .filter((c) => c.from !== c.to)
 }
