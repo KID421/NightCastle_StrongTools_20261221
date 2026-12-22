@@ -78,7 +78,7 @@ export default function SiteSettings() {
         <div className="settings-text">
           <strong>公開官網</strong>
           <small className="muted">
-            沒登入的訪客打開網站會看到官網。活動要在「編輯活動專案」勾「公開到官網」，文章要在編輯時勾「公開到官網」才會出現。
+            沒登入的訪客打開網站會看到官網。活動要在「編輯活動專案」勾「公開到官網」，文章、問卷、投票也要在編輯時勾「公開到官網」才會出現。
           </small>
         </div>
         <Link to="/site" className="ghost small button-like">
