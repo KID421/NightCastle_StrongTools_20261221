@@ -104,7 +104,10 @@
 .draw-amount { width: 4.2rem; }
 .draw-tab .panel > .prop-label { display: block; margin: 1rem 0 0.35rem; }
 .draw-tab .panel-head + .prop-label { margin-top: 0.25rem; }
-.draw-tab .panel textarea, .draw-tab .panel input[type='search'] { width: 100%; }
+.draw-tab .panel input[type='search'] { width: 100%; }
+.draw-pick { display: flex; align-items: center; gap: 0.5rem; }
+.draw-pick .member-picker { flex: 1; min-width: 0; }
+.draw-add { margin-top: 0.5rem; }
 .draw-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; }
 .draw-chips .chip { font-size: 0.85rem; padding: 0.15rem 0.35rem 0.15rem 0.6rem; }
 .draw-chips .chip .icon-btn { padding: 0.15rem; }
