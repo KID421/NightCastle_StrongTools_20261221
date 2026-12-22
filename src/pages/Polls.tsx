@@ -7,6 +7,12 @@ import { useRealtime } from '../lib/realtime'
 import { useUI } from '../lib/ui'
 import Drawer from '../components/Drawer'
 import Avatar from '../components/Avatar'
+import EmojiInput from '../components/EmojiInput'
+import MentionInput from '../components/MentionInput'
+import MentionText from '../components/MentionText'
+import MentionTextarea from '../components/MentionTextarea'
+import SortHandle from '../components/SortHandle'
+import { moveItem, useDragSort } from '../lib/dragSort'
 
 interface PollOption {
   id: string
@@ -153,6 +159,7 @@ export default function Polls() {
       {editing && (
         <PollDrawer
           poll={editing}
+          people={people}
           onClose={() => setEditing(null)}
           onSaved={(msg) => {
             setEditing(null)
@@ -232,7 +239,7 @@ function PollCard({
         {showLabel[p.show_results]}
         {p.closes_at && `・${fmt(p.closes_at)} 截止`}
       </small>
-      {p.description && <p className="muted pre poll-desc">{p.description}</p>}
+      {p.description && <MentionText className="muted poll-desc" text={p.description} members={people} />}
 
       <div className="poll-options" role={p.multi ? 'group' : 'radiogroup'}>
         {p.options.map((o) => {
@@ -251,7 +258,9 @@ function PollCard({
             >
               {res?.visible && <span className="poll-fill" style={{ width: `${(n / max) * 100}%` }} />}
               <span className={`poll-mark ${p.multi ? 'box' : 'dot'}`}>{on && <CheckCircle2 size={14} />}</span>
-              <span className="poll-label">{o.label}</span>
+              <span className="poll-label">
+                <MentionText inline text={o.label} members={people} onTagClick={null} />
+              </span>
               {res?.visible && (
                 <span className="poll-count">
                   {who.length > 0 && (
@@ -301,18 +310,30 @@ function PollCard({
 
 function PollDrawer({
   poll,
+  people,
   onClose,
   onSaved,
 }: {
   poll: Partial<Poll>
+  people: Profile[]
   onClose: () => void
   onSaved: (msg: string) => void
 }) {
   const { toast, confirm } = useUI()
   const [f, setF] = useState<Partial<Poll>>(poll)
+  // 剛新增的選項：自動把游標放進去
+  const [fresh, setFresh] = useState<string | null>(null)
   const hasVotes = (poll.vote_count ?? 0) > 0
   const opts = f.options ?? []
   const set = (patch: Partial<Poll>) => setF({ ...f, ...patch })
+  // 看得到這個投票的人才能標記
+  const members = people.filter((p) => p.role !== 'pending' && (f.audience !== 'staff' || isStaff(p.role)))
+  const sort = useDragSort(opts.length, (from, to) => set({ options: moveItem(opts, from, to) }))
+  const addOption = () => {
+    const id = nextId()
+    setFresh(id)
+    set({ options: [...opts, { id, label: '' }] })
+  }
   const nextId = () => {
     let i = opts.length
     const used = new Set(opts.map((o) => o.id))
@@ -389,25 +410,39 @@ function PollDrawer({
     >
       <div className="props poll-form">
         <span className="prop-label">題目</span>
-        <input
+        <EmojiInput
           autoFocus
+          maxLength={200}
           placeholder="例：尾牙想辦在哪一天？"
           value={f.title ?? ''}
-          onChange={(e) => set({ title: e.target.value })}
+          onValue={(title) => set({ title })}
         />
         <span className="prop-label">說明</span>
-        <textarea rows={2} value={f.description ?? ''} onChange={(e) => set({ description: e.target.value })} />
+        <MentionTextarea
+          rows={2}
+          members={members}
+          value={f.description ?? ''}
+          onChange={(description) => setF((x) => ({ ...x, description }))}
+        />
         <span className="prop-label">選項</span>
-        <div className="poll-opt-edit">
+        <div className="poll-opt-edit" ref={sort.listRef}>
           {hasVotes && <small className="warn">已經有人投票：可以改文字或新增選項，刪除選項會讓那些票消失。</small>}
           {opts.map((o, i) => (
-            <div key={o.id} className="q-option">
-              <input
+            <div key={o.id} data-sort-item className={`q-option ${sort.itemClass(i)}`}>
+              <SortHandle size={14} {...sort.handleProps(i)} />
+              <MentionInput
+                className="grow"
+                members={members}
                 placeholder={`選項 ${i + 1}`}
                 value={o.label}
-                onChange={(e) =>
-                  set({ options: opts.map((x) => (x.id === o.id ? { ...x, label: e.target.value } : x)) })
+                autoFocus={fresh === o.id}
+                onChange={(label) =>
+                  setF((x) => ({
+                    ...x,
+                    options: (x.options ?? []).map((y) => (y.id === o.id ? { ...y, label } : y)),
+                  }))
                 }
+                onEnter={addOption}
               />
               <button
                 className="icon-btn"
@@ -419,7 +454,7 @@ function PollDrawer({
               </button>
             </div>
           ))}
-          <button className="ghost small" onClick={() => set({ options: [...opts, { id: nextId(), label: '' }] })}>
+          <button className="ghost small" onClick={addOption}>
             <Plus size={14} /> 新增選項
           </button>
         </div>

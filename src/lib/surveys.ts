@@ -1,4 +1,5 @@
 /** 問卷：型別、題型設定與統計工具 */
+import { plainText } from './mentions'
 
 export type QuestionType =
   | 'short'
@@ -17,8 +18,11 @@ export type QuestionType =
 export interface Question {
   id: string
   type: QuestionType
+  /** 題目與補充說明可以有 @標記 與 #標籤，純文字場合用 questionTitle() */
   title: string
   description?: string
+  /** 圖片（project-photos 的路徑，0026） */
+  image?: string
   required?: boolean
   options?: string[]
   allow_other?: boolean
@@ -35,6 +39,10 @@ export interface Survey {
   id: string
   title: string
   description: string | null
+  /** 封面與標籤（0026） */
+  cover?: string | null
+  tags?: string[]
+  mentions?: string[]
   questions: Question[]
   status: SurveyStatus
   audience: Audience
@@ -111,6 +119,7 @@ export function changeType(q: Question, type: QuestionType): Question {
     id: q.id,
     title: q.title,
     description: q.description,
+    image: q.image,
     required: type === 'section' ? false : q.required,
     options: isChoice(type) ? (q.options?.length ? q.options : base.options) : undefined,
     allow_other: isChoice(type) && type !== 'dropdown' ? q.allow_other : undefined,
@@ -341,7 +350,7 @@ export function responsesCsv(s: Survey, rows: SurveyResponse[], nameOf: (id: str
     '填答時間',
     ...(s.anonymous ? [] : ['填答者']),
     '花費秒數',
-    ...qs.map((q) => q.title || '（未命名題目）'),
+    ...qs.map(questionTitle),
   ]
   const lines = rows.map((r) =>
     [
@@ -360,3 +369,8 @@ export function responsesCsv(s: Survey, rows: SurveyResponse[], nameOf: (id: str
 }
 
 export const surveyUrl = (id: string) => `${location.origin}${location.pathname}#/s/${id}`
+/** 預覽：看得到填答頁，但不會真的送出 */
+export const previewPath = (id: string) => `/s/${id}?preview=1`
+export const previewUrl = (id: string) => `${surveyUrl(id)}?preview=1`
+/** 題目的純文字（@ 標記換成名字） */
+export const questionTitle = (q: Question) => plainText(q.title) || '（未命名題目）'

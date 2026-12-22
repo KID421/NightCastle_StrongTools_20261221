@@ -36,6 +36,7 @@
 23. `0023_guest_role.sql`：新增「一般成員」角色（**這個檔要單獨先執行**，執行成功後再跑 0024）
 24. `0024_community.sql`：一般成員可看最新消息、成員名單；新登入者預設身份設定
 25. `0025_surveys_polls.sql`：問卷（統計分析、交叉分析）與投票
+26. `0026_survey_poll_editing.sql`：問卷與投票的 @ 標記、# 標籤（通知、搜尋），問卷封面與題目圖片
 
 ### 綠界付款（活動報名收費才需要）
 1. Supabase Dashboard → **Edge Functions** → **Deploy a new function** → **Via Editor**。

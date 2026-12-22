@@ -8,19 +8,28 @@ import {
   Copy,
   CopyPlus,
   Eye,
-  GripVertical,
   Plus,
   Trash2,
   X,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useUI } from '../../lib/ui'
+import { useMembers } from '../../lib/members'
+import { moveItem, useDragSort } from '../../lib/dragSort'
+import { PHOTO_BUCKET, removeReceipts } from '../../lib/receipts'
+import CoverPicker from '../../components/CoverPicker'
+import EmojiInput from '../../components/EmojiInput'
+import MentionInput from '../../components/MentionInput'
+import MentionTextarea from '../../components/MentionTextarea'
+import SortHandle from '../../components/SortHandle'
 import {
   audienceLabel,
   blankQuestion,
   changeType,
   isChoice,
   newId,
+  previewUrl,
+  questionTitle,
   questionTypes,
   statusLabel,
   surveyUrl,
@@ -39,12 +48,13 @@ const toLocalInput = (iso: string | null) => {
 
 type Draft = Pick<
   Survey,
-  'title' | 'description' | 'questions' | 'audience' | 'anonymous' | 'one_response' | 'closes_at' | 'thank_you'
+  'title' | 'description' | 'cover' | 'questions' | 'audience' | 'anonymous' | 'one_response' | 'closes_at' | 'thank_you'
 >
 
 const pickDraft = (s: Survey): Draft => ({
   title: s.title,
   description: s.description,
+  cover: s.cover ?? null,
   questions: s.questions,
   audience: s.audience,
   anonymous: s.anonymous,
@@ -63,6 +73,15 @@ export default function SurveyEditor() {
   const [responses, setResponses] = useState(0)
   const [saving, setSaving] = useState(false)
   const [active, setActive] = useState<string | null>(null)
+  const allMembers = useMembers(true)
+  // 看得到這份問卷的人才能標記
+  const members = useMemo(
+    () => (draft?.audience === 'staff' ? allMembers.filter((m) => m.role !== 'guest') : allMembers),
+    [allMembers, draft?.audience],
+  )
+  const sort = useDragSort(draft?.questions.length ?? 0, (from, to) =>
+    setDraft((d) => d && { ...d, questions: moveItem(d.questions, from, to) }),
+  )
 
   const load = useCallback(async () => {
     const [{ data, error }, c] = await Promise.all([
@@ -97,9 +116,9 @@ export default function SurveyEditor() {
 
   if (!survey || !draft) return <div className="skeleton" style={{ height: 320 }} />
 
-  const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch })
+  const set = (patch: Partial<Draft>) => setDraft((d) => d && { ...d, ...patch })
   const setQ = (qid: string, patch: Partial<Question>) =>
-    set({ questions: draft.questions.map((q) => (q.id === qid ? { ...q, ...patch } : q)) })
+    setDraft((d) => d && { ...d, questions: d.questions.map((q) => (q.id === qid ? { ...q, ...patch } : q)) })
   const replaceQ = (qid: string, next: Question) =>
     set({ questions: draft.questions.map((q) => (q.id === qid ? next : q)) })
   const addQ = (type: QuestionType = 'single', after?: string) => {
@@ -127,7 +146,7 @@ export default function SurveyEditor() {
   const remove = async (q: Question) => {
     if (responses > 0) {
       const ok = await confirm({
-        title: `刪除「${q.title || '未命名題目'}」？`,
+        title: `刪除「${questionTitle(q)}」？`,
         body: '已經有人填答，刪除後這題的回答不會再出現在統計裡。',
         danger: true,
         okLabel: '刪除',
@@ -143,16 +162,17 @@ export default function SurveyEditor() {
       if (!q.title.trim()) return `第 ${i + 1} 題還沒有題目`
       if (isChoice(q.type)) {
         const opts = (q.options ?? []).map((o) => o.trim()).filter(Boolean)
-        if (opts.length < 1) return `「${q.title}」至少要有一個選項`
-        if (new Set(opts).size !== opts.length) return `「${q.title}」有重複的選項`
+        if (opts.length < 1) return `「${questionTitle(q)}」至少要有一個選項`
+        if (new Set(opts).size !== opts.length) return `「${questionTitle(q)}」有重複的選項`
       }
-      if (q.type === 'scale' && (q.min ?? 1) >= (q.max ?? 5)) return `「${q.title}」的刻度範圍不正確`
+      if (q.type === 'scale' && (q.min ?? 1) >= (q.max ?? 5)) return `「${questionTitle(q)}」的刻度範圍不正確`
     }
     return null
   }
 
-  const save = async (extra: Partial<Survey> = {}) => {
-    const err = validate()
+  /** incomplete：草稿預覽時，題目還沒寫完也先存 */
+  const save = async (extra: Partial<Survey> = {}, incomplete = false) => {
+    const err = incomplete ? null : validate()
     if (err) {
       toast(err, 'error')
       return false
@@ -168,7 +188,7 @@ export default function SurveyEditor() {
       .from('surveys')
       .update({
         ...draft,
-        title: draft.title.trim(),
+        title: draft.title.trim() || survey.title,
         description: draft.description?.trim() || null,
         thank_you: draft.thank_you?.trim() || null,
         questions,
@@ -184,8 +204,17 @@ export default function SurveyEditor() {
     }
     const next = { ...survey, ...(data as Survey) }
     setSurvey(next)
-    setDraft(pickDraft(next))
+    // 儲存期間又改了內容就保留，等下次儲存
+    setDraft((d) => (d === draft ? pickDraft(next) : d))
     return true
+  }
+
+  /** 預覽：先自動儲存，再開新分頁（要在點擊當下開分頁，才不會被瀏覽器擋） */
+  const preview = async () => {
+    const tab = window.open('', '_blank')
+    if (!tab) return toast('瀏覽器擋住了新分頁，請允許這個網站開啟彈出視窗', 'error')
+    if (dirty && !(await save({}, survey.status === 'draft'))) return tab.close()
+    tab.location.replace(previewUrl(survey.id))
   }
 
   const publish = async () => {
@@ -208,6 +237,9 @@ export default function SurveyEditor() {
     if (!ok) return
     const { error } = await supabase.from('surveys').delete().eq('id', survey.id)
     if (error) return toast(error.message, 'error')
+    // 圖片一起清掉（只清得掉自己上傳的，失敗不影響刪除）
+    const imgs = [survey.cover, draft.cover, ...[...survey.questions, ...draft.questions].map((q) => q.image)]
+    void removeReceipts([...new Set(imgs.filter((x): x is string => !!x))], PHOTO_BUCKET).catch(() => undefined)
     toast('已刪除問卷')
     navigate('/surveys')
   }
@@ -228,9 +260,9 @@ export default function SurveyEditor() {
           {dirty && <span className="warn small-text">尚未儲存</span>}
         </div>
         <div className="row-left wrap">
-          <Link className="button-like ghost small" to={`/s/${survey.id}`}>
+          <button className="ghost small" onClick={preview} disabled={saving} title="自動儲存並在新分頁打開">
             <Eye size={14} /> 預覽
-          </Link>
+          </button>
           <Link className="button-like ghost small" to={`/surveys/${survey.id}/results`}>
             <BarChart3 size={14} /> 結果
           </Link>
@@ -268,19 +300,27 @@ export default function SurveyEditor() {
       </div>
 
       <div className="survey-editor-cols">
-        <div className="survey-questions">
+        <div className="survey-questions" ref={sort.listRef}>
           <div className="panel survey-title-card">
-            <input
+            <EmojiInput
               className="survey-title-input"
               placeholder="問卷標題"
+              maxLength={200}
               value={draft.title}
-              onChange={(e) => set({ title: e.target.value })}
+              onValue={(title) => set({ title })}
             />
-            <textarea
+            <MentionTextarea
               rows={2}
-              placeholder="說明（選填）：這份問卷的目的、大約需要幾分鐘…"
+              members={members}
+              placeholder="說明（選填）：這份問卷的目的、大約需要幾分鐘…可以用 @ 和 #"
               value={draft.description ?? ''}
-              onChange={(e) => set({ description: e.target.value })}
+              onChange={(description) => set({ description })}
+            />
+            <ImageSlot
+              value={draft.cover}
+              folder={`surveys/${survey.id}`}
+              label="加上封面圖片"
+              onChange={(cover) => set({ cover })}
             />
           </div>
 
@@ -295,18 +335,20 @@ export default function SurveyEditor() {
             return (
               <div
                 key={q.id}
-                className={`panel q-card ${isActive ? 'active' : ''} ${q.type === 'section' ? 'section' : ''}`}
+                data-sort-item
+                className={`panel q-card ${sort.itemClass(i)} ${isActive ? 'active' : ''} ${q.type === 'section' ? 'section' : ''}`}
                 onFocusCapture={() => setActive(q.id)}
                 onClick={() => setActive(q.id)}
               >
                 <div className="q-head">
-                  <GripVertical size={16} className="muted" />
+                  <SortHandle {...sort.handleProps(i)} />
                   <span className="q-no">{q.type === 'section' ? '段落' : `Q${numbers.get(q.id)}`}</span>
-                  <input
+                  <MentionInput
                     className="q-title"
+                    members={members}
                     placeholder={q.type === 'section' ? '段落標題' : '題目'}
                     value={q.title}
-                    onChange={(e) => setQ(q.id, { title: e.target.value })}
+                    onChange={(title) => setQ(q.id, { title })}
                   />
                   <select
                     value={q.type}
@@ -320,11 +362,20 @@ export default function SurveyEditor() {
                   </select>
                 </div>
                 {(isActive || q.description) && (
-                  <input
+                  <MentionInput
                     className="q-desc"
+                    members={members}
                     placeholder="補充說明（選填）"
                     value={q.description ?? ''}
-                    onChange={(e) => setQ(q.id, { description: e.target.value })}
+                    onChange={(description) => setQ(q.id, { description })}
+                  />
+                )}
+                {(isActive || q.image) && (
+                  <ImageSlot
+                    value={q.image}
+                    folder={`surveys/${survey.id}`}
+                    label="加圖片"
+                    onChange={(image) => setQ(q.id, { image: image ?? undefined })}
                   />
                 )}
 
@@ -429,11 +480,12 @@ export default function SurveyEditor() {
             onChange={(e) => set({ closes_at: e.target.value ? new Date(e.target.value).toISOString() : null })}
           />
           <span className="prop-label">送出後顯示的訊息</span>
-          <textarea
+          <MentionTextarea
             rows={3}
+            members={members}
             placeholder="謝謝你的回饋！"
             value={draft.thank_you ?? ''}
-            onChange={(e) => set({ thank_you: e.target.value })}
+            onChange={(thank_you) => set({ thank_you })}
           />
           <hr />
           <button className="ghost small danger" onClick={del}>
@@ -445,20 +497,43 @@ export default function SurveyEditor() {
   )
 }
 
+/** 圖片欄位：沒有圖片時只顯示一顆小按鈕，不佔版面 */
+function ImageSlot({
+  value,
+  folder,
+  label,
+  onChange,
+}: {
+  value: string | null | undefined
+  folder: string
+  label: string
+  onChange: (path: string | null) => void
+}) {
+  return (
+    <div className={`image-slot ${value ? '' : 'empty'}`}>
+      <CoverPicker value={value ?? null} folder={folder} label={label} onChange={onChange} />
+    </div>
+  )
+}
+
 /** 各題型的設定區 */
 function QuestionBody({ q, onChange }: { q: Question; onChange: (p: Partial<Question>) => void }) {
+  const sort = useDragSort(q.options?.length ?? 0, (from, to) =>
+    onChange({ options: moveItem(q.options ?? [], from, to) }),
+  )
   if (isChoice(q.type)) {
     const opts = q.options ?? []
     const setOpt = (i: number, v: string) => onChange({ options: opts.map((o, j) => (j === i ? v : o)) })
     return (
-      <div className="q-options">
+      <div className="q-options" ref={sort.listRef}>
         {opts.map((o, i) => (
-          <div key={i} className="q-option">
+          <div key={i} data-sort-item className={`q-option ${sort.itemClass(i)}`}>
+            <SortHandle size={14} {...sort.handleProps(i)} />
             <span className={`q-bullet ${q.type}`}>{q.type === 'dropdown' ? `${i + 1}.` : ''}</span>
-            <input
+            <EmojiInput
               value={o}
               placeholder={`選項 ${i + 1}`}
-              onChange={(e) => setOpt(i, e.target.value)}
+              onValue={(v) => setOpt(i, v)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault()

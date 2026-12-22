@@ -5,7 +5,9 @@ import { supabase, isStaff } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { useRealtime } from '../lib/realtime'
 import { useUI } from '../lib/ui'
-import { audienceLabel, statusLabel, surveyUrl, type Survey } from '../lib/surveys'
+import MentionText from '../components/MentionText'
+import StoredImg from '../components/StoredImg'
+import { audienceLabel, previewPath, statusLabel, surveyUrl, type Survey } from '../lib/surveys'
 
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString('zh-TW', {
@@ -103,7 +105,8 @@ export default function Surveys() {
                 {s.anonymous && <small className="muted">・匿名</small>}
               </div>
               <h3>{s.title}</h3>
-              {s.description && <p className="muted survey-desc">{s.description}</p>}
+              {s.cover && <StoredImg path={s.cover} className="survey-card-cover" />}
+              {s.description && <MentionText className="muted survey-desc" text={s.description} />}
               <div className="survey-meta muted small-text">
                 <span>{qn} 題</span>
                 {staff && <span>{counts[s.id] ?? 0} 份回覆</span>}
@@ -123,7 +126,7 @@ export default function Surveys() {
                         <Copy size={14} /> 連結
                       </button>
                     )}
-                    <Link className="button-like ghost small" to={`/s/${s.id}`}>
+                    <Link className="button-like ghost small" to={previewPath(s.id)} target="_blank">
                       <Eye size={14} /> 預覽
                     </Link>
                   </>

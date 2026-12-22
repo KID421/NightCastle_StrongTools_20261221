@@ -7,17 +7,22 @@ export default function MentionText({
   text,
   members,
   className,
+  inline,
   onTagClick = (t) => openSearch(`#${t}`),
 }: {
   text: string | null | undefined
   members?: Profile[]
   className?: string
-  onTagClick?: (tag: string) => void
+  /** 放在標題、選項等行內位置 */
+  inline?: boolean
+  /** 給 null 時標籤不能點（公開頁、按鈕裡面） */
+  onTagClick?: ((tag: string) => void) | null
 }) {
   const tokens = useMemo(() => tokenize(text ?? ''), [text])
   if (!text) return null
+  const Tag = inline ? 'span' : 'div'
   return (
-    <div className={`mention-text ${className ?? ''}`}>
+    <Tag className={`mention-text ${className ?? ''}`}>
       {tokens.map((t, i) => {
         if (t.type === 'text') return <Fragment key={i}>{t.text}</Fragment>
         if (t.type === 'br') return <br key={i} />
@@ -35,12 +40,18 @@ export default function MentionText({
             </span>
           )
         }
+        if (!onTagClick)
+          return (
+            <span key={i} className="hashtag">
+              #{t.tag}
+            </span>
+          )
         return (
           <button key={i} type="button" className="hashtag" onClick={() => onTagClick(t.tag)}>
             #{t.tag}
           </button>
         )
       })}
-    </div>
+    </Tag>
   )
 }

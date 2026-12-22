@@ -5,6 +5,7 @@ import {
   CheckSquare,
   ClipboardList,
   CornerDownLeft,
+  FileQuestion,
   FileText,
   FolderKanban,
   Gamepad2,
@@ -17,6 +18,7 @@ import {
   Search,
   Ticket,
   User,
+  Vote,
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
@@ -38,6 +40,8 @@ const kindInfo: Record<string, { label: string; icon: LucideIcon }> = {
   todo: { label: '待辦', icon: ClipboardList },
   event: { label: '行程', icon: CalendarDays },
   post: { label: '文章', icon: FileText },
+  survey: { label: '問卷', icon: FileQuestion },
+  poll: { label: '投票', icon: Vote },
   registration: { label: '報名者', icon: Ticket },
   team: { label: 'Game Jam 作品', icon: Gamepad2 },
   equipment: { label: '器材', icon: Package },
@@ -101,6 +105,16 @@ const pages: (Hit & { icon: LucideIcon; keywords: string })[] = [
     path: 'equipment',
     icon: Package,
     keywords: 'equipment 借 器材',
+  },
+  { kind: 'page', id: 'polls', title: '投票', subtitle: null, path: 'polls', icon: Vote, keywords: 'poll vote 投票' },
+  {
+    kind: 'page',
+    id: 'surveys',
+    title: '問卷',
+    subtitle: null,
+    path: 'surveys',
+    icon: FileQuestion,
+    keywords: 'survey form 問卷 表單',
   },
   {
     kind: 'page',
@@ -234,7 +248,7 @@ export default function CommandPalette({
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={onKey}
-            placeholder="搜尋活動、待辦、行程、文章、器材、報名者…  輸入 # 找標籤"
+            placeholder="搜尋活動、待辦、行程、文章、問卷、器材、報名者…  輸入 # 找標籤"
             aria-label="搜尋"
           />
           <kbd>Esc</kbd>

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useEditor, EditorContent } from '@tiptap/react'
-import type { JSONContent } from '@tiptap/core'
+import { Extension, type JSONContent } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import { Slice } from '@tiptap/pm/model'
 import { Placeholder } from '@tiptap/extensions'
@@ -20,6 +20,10 @@ export interface MentionFieldProps {
   /** 最小高度（行） */
   rows?: number
   autoFocus?: boolean
+  /** 只能輸入一行（題目、選項） */
+  singleLine?: boolean
+  /** 單行時按 Enter */
+  onEnter?: () => void
   className?: string
 }
 
@@ -61,6 +65,21 @@ function toText(doc: JSONContent): string {
     .replace(/\s+$/, '')
 }
 
+/** 單行輸入：Enter 不換行（@／# 選單開著時，Enter 仍由選單處理） */
+const enterKey = (onEnter: () => void) =>
+  Extension.create({
+    name: 'singleLineEnter',
+    addKeyboardShortcuts() {
+      const run = () => {
+        if (document.querySelector('.suggest-pop:not([style*="display: none"])')) return false
+        onEnter()
+        return true
+      }
+      return { Enter: run, 'Shift-Enter': run }
+    },
+    priority: 1000,
+  })
+
 /** 可以 @ 標記夥伴、# 加標籤的說明欄位（用在待辦、行程、活動專案） */
 export default function MentionField({
   value,
@@ -70,14 +89,16 @@ export default function MentionField({
   placeholder = '輸入說明，@ 標記夥伴、# 加標籤',
   rows = 4,
   autoFocus,
+  singleLine,
+  onEnter,
   className,
 }: MentionFieldProps) {
   const membersRef = useRef(members)
   membersRef.current = members
   const tagsRef = useRef<string[]>([])
   const lastText = useRef(value)
-  const cb = useRef({ onChange, onBlur })
-  cb.current = { onChange, onBlur }
+  const cb = useRef({ onChange, onBlur, onEnter })
+  cb.current = { onChange, onBlur, onEnter }
 
   useEffect(() => {
     void loadAllTags().then((t) => (tagsRef.current = t))
@@ -118,7 +139,9 @@ export default function MentionField({
         link: false,
         trailingNode: false,
         dropcursor: false,
+        ...(singleLine ? { hardBreak: false as const } : {}),
       }),
+      ...(singleLine ? [enterKey(() => cb.current.onEnter?.())] : []),
       Placeholder.configure({ placeholder }),
       memberMention(memberItems),
       hashtag(tagItems),
@@ -131,7 +154,8 @@ export default function MentionField({
       handlePaste: (view, event) => {
         const text = event.clipboardData?.getData('text/plain')
         if (!text) return false
-        const node = view.state.schema.nodeFromJSON(toDoc(text.replace(/\r\n?/g, '\n')))
+        const clean = singleLine ? text.trim().replace(/\s*[\r\n]+\s*/g, ' ') : text.replace(/\r\n?/g, '\n')
+        const node = view.state.schema.nodeFromJSON(toDoc(clean))
         view.dispatch(view.state.tr.replaceSelection(new Slice(node.content, 1, 1)).scrollIntoView())
         return true
       },

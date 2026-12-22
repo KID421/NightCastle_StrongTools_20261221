@@ -5,6 +5,9 @@ import { supabase, type Profile } from '../../lib/supabase'
 import { useAuth } from '../../auth/AuthProvider'
 import { useRealtime } from '../../lib/realtime'
 import { useUI } from '../../lib/ui'
+import { plainText } from '../../lib/mentions'
+import MentionText from '../../components/MentionText'
+import StoredImg from '../../components/StoredImg'
 import {
   categoriesOf,
   categoryLevels,
@@ -14,6 +17,7 @@ import {
   isNumeric,
   nps,
   numStats,
+  questionTitle,
   responsesCsv,
   statusLabel,
   topTerms,
@@ -159,7 +163,7 @@ export default function SurveyResults() {
           <Filter size={15} className="muted" />
           {conds.map((c) => (
             <span key={c.qid} className="filter-chip">
-              {qOf(c.qid)?.title}：{c.value}
+              {plainText(qOf(c.qid)?.title)}：{c.value}
               <button aria-label="移除篩選" onClick={() => setConds((cs) => cs.filter((x) => x.qid !== c.qid))}>
                 <X size={13} />
               </button>
@@ -233,7 +237,7 @@ export default function SurveyResults() {
                   const a = r.answers[q.id]
                   return (
                     <div key={q.id} className="kv-pair">
-                      <dt>{q.title}</dt>
+                      <dt>{questionTitle(q)}</dt>
                       <dd className="pre">
                         {a === undefined ? (
                           <span className="muted">—</span>
@@ -328,7 +332,10 @@ function QuestionSummary({
     <header className="q-result-head">
       <span className="q-no">Q{no}</span>
       <div>
-        <h3>{q.title}</h3>
+        <h3>
+          <MentionText inline text={q.title || '（未命名題目）'} />
+        </h3>
+        {q.image && <StoredImg path={q.image} className="q-result-img" />}
         <small className="muted">
           {typeLabel(q.type)}・{answered.length} 人回答
           {rows.length > answered.length && `・${rows.length - answered.length} 人略過`}
@@ -596,7 +603,7 @@ function CrossTab({ qs, rows }: { qs: Question[]; rows: SurveyResponse[] }) {
             <select value={rowQ} onChange={(e) => setRowQ(e.target.value)}>
               {cats.map((q) => (
                 <option key={q.id} value={q.id}>
-                  {q.title}
+                  {questionTitle(q)}
                 </option>
               ))}
             </select>
@@ -607,7 +614,7 @@ function CrossTab({ qs, rows }: { qs: Question[]; rows: SurveyResponse[] }) {
             <select value={colQ} onChange={(e) => setColQ(e.target.value)}>
               {cats.map((q) => (
                 <option key={q.id} value={q.id}>
-                  {q.title}
+                  {questionTitle(q)}
                 </option>
               ))}
             </select>
@@ -675,7 +682,7 @@ function CrossTab({ qs, rows }: { qs: Question[]; rows: SurveyResponse[] }) {
             ，Cramér's V = {test.v.toFixed(2)}。
             <br />
             {test.p < 0.05
-              ? `兩題的回答「有關聯」（${test.v >= 0.5 ? '關聯強' : test.v >= 0.3 ? '關聯中等' : '關聯弱'}），不同「${rq?.title}」的人在「${cq?.title}」上的選擇明顯不同。`
+              ? `兩題的回答「有關聯」（${test.v >= 0.5 ? '關聯強' : test.v >= 0.3 ? '關聯中等' : '關聯弱'}），不同「${plainText(rq?.title)}」的人在「${plainText(cq?.title)}」上的選擇明顯不同。`
               : '兩題的回答看不出明顯關聯（差異可能只是偶然）。'}
             {test.unreliable && <span className="warn"> 樣本數偏少，結果僅供參考。</span>}
           </p>
@@ -693,7 +700,7 @@ function CrossTab({ qs, rows }: { qs: Question[]; rows: SurveyResponse[] }) {
               <select value={numQ} onChange={(e) => setNumQ(e.target.value)}>
                 {nums.map((q) => (
                   <option key={q.id} value={q.id}>
-                    {q.title}
+                    {questionTitle(q)}
                   </option>
                 ))}
               </select>
@@ -704,7 +711,7 @@ function CrossTab({ qs, rows }: { qs: Question[]; rows: SurveyResponse[] }) {
               <select value={groupQ} onChange={(e) => setGroupQ(e.target.value)}>
                 {cats.map((q) => (
                   <option key={q.id} value={q.id}>
-                    {q.title}
+                    {questionTitle(q)}
                   </option>
                 ))}
               </select>
