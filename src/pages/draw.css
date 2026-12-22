@@ -1,0 +1,110 @@
+/* 抽獎大螢幕：夜裡的城堡，窗內的燈是唯一的暖色 */
+.draw-screen { --lamp: #ffc861; --lamp-hot: #fff0c4; --stone: #1b2140; --stone-dark: #262d57; --unlit: #0c1022; position: fixed; inset: 0; overflow: hidden; display: flex; flex-direction: column; color: #f3f1ff; background: linear-gradient(#080b1c, #18204a 62%, #2b2f63); }
+.draw-moon { position: absolute; top: 9vh; right: 13vw; width: 15vh; height: 15vh; border-radius: 50%; background: #e9e6ff; box-shadow: 0 0 12vh 3vh rgba(178, 170, 255, 0.28); opacity: 0.9; }
+.draw-top { position: relative; z-index: 5; display: flex; align-items: center; justify-content: space-between; padding: 2.2vh 2.2vw 0; }
+.draw-brand { display: flex; align-items: center; gap: 0.6em; font-size: clamp(0.95rem, 1.5vw, 1.6rem); font-weight: 700; }
+.draw-brand img { width: 2em; height: 2em; border-radius: 0.5em; }
+.draw-tools { display: flex; gap: 0.25rem; transition: opacity 0.4s; }
+.draw-tools .icon-btn { color: #f3f1ff; display: inline-flex; }
+.draw-tools .icon-btn:hover { background: rgba(255, 255, 255, 0.12); }
+
+.draw-prize { position: relative; z-index: 2; display: flex; align-items: center; gap: 2.5vw; padding: 1.5vh 9vw 3vh; min-height: 25vh; animation: draw-in 0.5s var(--ease); }
+.draw-prize img { height: 21vh; max-width: 24vw; object-fit: contain; border-radius: 12px; }
+.draw-prize h1 { font-size: min(9.5vh, calc(60vw / var(--len))); font-weight: 700; line-height: 1.15; letter-spacing: 0; text-wrap: balance; }
+.draw-prize p { display: flex; flex-wrap: wrap; gap: 0 1.6em; margin: 0.4em 0 0; font-size: clamp(1rem, 2.6vh, 2rem); color: #b9bce6; }
+.draw-prize .draw-drawn { color: var(--lamp); }
+
+/* 城堡 */
+.castle { position: relative; flex: 1; min-height: 0; display: flex; align-items: stretch; }
+.castle-wall { position: relative; flex: 1; min-width: 0; display: flex; background: var(--stone); padding: 3.5vh 1.5vw 12vh; }
+.castle-wall::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 2.6vh; background: repeating-linear-gradient(90deg, var(--stone) 0 3.2vh, transparent 3.2vh 5.4vh); }
+.castle-tower { position: relative; flex: 0 0 6.5vw; margin-top: -11vh; background: var(--stone-dark); }
+.castle-tower::before { content: ''; position: absolute; left: -0.6vw; right: -0.6vw; bottom: 100%; height: 13vh; background: #3a3f7a; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.castle-tower::after { content: ''; position: absolute; top: 7vh; left: 50%; width: 1.5vw; height: 6vh; transform: translateX(-50%); border-radius: 1vw 1vw 0 0; background: var(--lamp); box-shadow: 0 0 2vh rgba(255, 190, 80, 0.4); }
+.castle-grid-box { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; }
+.castle-grid { position: absolute; display: grid; justify-content: center; }
+.castle-window { margin: 7%; border-radius: 50% 50% 4px 4px / 62% 62% 4px 4px; display: flex; align-items: flex-end; justify-content: center; padding: 0 5% 13%; min-width: 0; overflow: hidden; background: var(--unlit); color: #4a5183; font-weight: 700; line-height: 1.2; transition: background-color 0.25s, color 0.25s; }
+.castle-window span { font-size: clamp(9px, calc(var(--cell) * 0.75 / var(--len)), 28px); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.castle-window.on { background: var(--lamp); color: #3d2600; box-shadow: 0 0 calc(var(--cell) * 0.14) rgba(255, 190, 80, 0.4); }
+.castle-window.last { background: var(--lamp-hot); box-shadow: 0 0 calc(var(--cell) * 0.4) rgba(255, 205, 110, 0.85); }
+.draw-screen.asking .castle-window { animation: draw-flicker 0.5s infinite alternate; }
+.draw-empty { margin: auto; text-align: center; color: #b9bce6; font-size: clamp(1rem, 2.4vh, 1.6rem); }
+.draw-empty strong { font-size: 1.8em; color: #f3f1ff; }
+.draw-empty p { margin: 0.3em 0 0; }
+
+/* 公布 */
+.draw-reveal { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; padding: 9vh 4vw 13vh; background: rgba(8, 11, 28, 0.94); animation: draw-fade 0.5s; text-align: center; }
+.draw-reveal-prize { margin: 0; font-size: clamp(1.3rem, 4.4vh, 3.4rem); font-weight: 700; }
+.draw-names { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; row-gap: 1.5vh; }
+.draw-name { flex: 0 0 calc(100% / var(--cols)); padding: 0 1vw; min-width: 0; animation: draw-name 0.6s var(--ease) both; }
+.draw-name strong { display: block; color: var(--lamp); font-size: min(calc(76vw / var(--cols) / var(--len)), calc(38vh / var(--rows)), 24vh); line-height: 1.2; font-weight: 700; overflow-wrap: anywhere; }
+.draw-name small { display: block; font-size: max(0.9rem, min(3.2vh, calc(16vh / var(--rows)))); color: #b9bce6; }
+.draw-name em { font-style: normal; color: #b9bce6; font-size: max(0.9rem, 2vh); }
+.draw-name.gone strong { color: #6f76ac; text-decoration: line-through; text-decoration-thickness: 0.06em; }
+.draw-name button { margin-top: 0.5vh; padding: 0.2rem 0.9rem; border: 1px solid rgba(255, 255, 255, 0.35); background: transparent; color: #f3f1ff; font-size: max(0.85rem, 1.7vh); transition: opacity 0.4s; }
+.draw-name button:hover { background: rgba(255, 255, 255, 0.14); }
+.draw-embers i { position: absolute; bottom: -2vh; width: var(--s); height: var(--s); border-radius: 50%; background: var(--lamp); opacity: 0; animation: draw-ember linear infinite; }
+
+.reveal .draw-prize { visibility: hidden; }
+
+/* 得獎名單 */
+.draw-board { position: absolute; inset: 0; z-index: 3; background: #0b0f24; padding: 9vh 6vw 13vh; display: flex; flex-direction: column; animation: draw-fade 0.3s; }
+.draw-board h2 { margin: 0 0 3vh; font-size: 5.5vh; line-height: 1.2; }
+.draw-board-list { flex: 1; min-height: 0; overflow-y: auto; columns: 2; column-gap: 5vw; }
+.draw-board section { break-inside: avoid; margin-bottom: 3vh; }
+.draw-board h3 { margin: 0; font-size: 2.6vh; color: #b9bce6; font-weight: 500; }
+.draw-board p { margin: 0; font-size: 3.4vh; font-weight: 700; color: var(--lamp); line-height: 1.4; overflow-wrap: anywhere; }
+
+.draw-board p.none { color: #6f76ac; font-weight: 500; }
+
+/* 控制列 */
+.draw-controls { position: absolute; z-index: 4; left: 0; right: 0; bottom: 2.4vh; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.6rem 1.2rem; transition: opacity 0.4s; }
+.draw-controls button { background: #2a3266; color: #f3f1ff; min-height: 44px; min-width: 44px; }
+.draw-controls button:hover:not(:disabled) { background: #3a4486; }
+.draw-group { display: flex; align-items: center; gap: 0.3rem; font-variant-numeric: tabular-nums; }
+.draw-group span { min-width: 6.5em; text-align: center; font-size: 1.05rem; }
+.draw-controls .draw-go { background: var(--lamp); color: #2e1c00; font-size: 1.35rem; font-weight: 700; padding: 0.6rem 2.4rem; min-width: 12rem; }
+.draw-controls .draw-go:hover:not(:disabled) { background: var(--lamp-hot); }
+.asleep .draw-controls, .asleep .draw-tools, .asleep .draw-name button { opacity: 0; }
+.asleep { cursor: none; }
+.draw-controls:focus-within, .draw-tools:focus-within, .draw-name button:focus-visible { opacity: 1; }
+.draw-screen :focus-visible { outline-color: var(--lamp-hot); }
+.draw-problem { position: absolute; z-index: 5; left: 50%; bottom: 11vh; transform: translateX(-50%); width: max-content; max-width: 90vw; background: #5a1f28; border-radius: 10px; padding: 0.7rem 1.2rem; font-size: 1.1rem; }
+
+@keyframes draw-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes draw-fade { from { opacity: 0; } }
+@keyframes draw-name { from { opacity: 0; transform: scale(0.7); } }
+@keyframes draw-flicker { to { opacity: 0.72; } }
+@keyframes draw-ember { 10% { opacity: 0.9; } to { transform: translate(var(--drift), -105vh); opacity: 0; } }
+
+@media (max-width: 700px) {
+  .castle-tower, .draw-moon { display: none; }
+  .castle-wall { padding-bottom: 24vh; }
+  .draw-prize { padding: 3vh 5vw; min-height: 0; }
+  .draw-prize h1 { font-size: min(3rem, calc(88vw / var(--len))); }
+  .draw-board-list { columns: 1; }
+  .draw-board, .draw-reveal { padding-bottom: 24vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .draw-embers { display: none; }
+  .draw-screen *, .draw-screen { animation-duration: 0.01s !important; animation-iteration-count: 1 !important; }
+}
+
+/* 活動專案的「抽獎」分頁 */
+.draw-tab { display: flex; flex-direction: column; gap: 1rem; }
+.draw-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; }
+.draw-bar p { margin: 0; }
+.draw-bar strong { font-size: 1.15rem; }
+.draw-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.draw-rows > li { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.draw-rows > li:first-child { border-top: 0; }
+.draw-rows .grow { flex: 1; min-width: 8rem; overflow-wrap: anywhere; }
+.draw-rows .grow small { display: block; }
+.draw-rows .gone strong { text-decoration: line-through; color: var(--faint); }
+.draw-amount { width: 4.2rem; }
+.draw-tab .panel > .prop-label { display: block; margin: 1rem 0 0.35rem; }
+.draw-tab .panel-head + .prop-label { margin-top: 0.25rem; }
+.draw-tab .panel textarea, .draw-tab .panel input[type='search'] { width: 100%; }
+.draw-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; }
+.draw-chips .chip { font-size: 0.85rem; padding: 0.15rem 0.35rem 0.15rem 0.6rem; }
+.draw-chips .chip .icon-btn { padding: 0.15rem; }

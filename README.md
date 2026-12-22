@@ -46,6 +46,9 @@
 33. `0033_street_stats.sql`：夜城街道的個人紀錄（停留時間、吃過的香腸；沒執行時不會記錄）
 34. `0034_sausage_board.sql`：香腸排行榜（平台與公開官網共用；沒執行時不會顯示）
 
+### 尾牙抽獎
+先在 SQL Editor 執行 `0037_raffle.sql`，再到活動專案的「抽獎」分頁設定獎項，按「開啟大螢幕」投影。大螢幕按鍵：空白鍵或簡報筆下一頁＝抽獎／繼續，← → 換獎項，↑ ↓ 調整一次抽幾位，L 得獎名單，M 音效，F 全螢幕。
+
 ### 綠界付款（活動報名收費才需要）
 1. Supabase Dashboard → **Edge Functions** → **Deploy a new function** → **Via Editor**。
 2. 函式名稱填 `ecpay`，把 `supabase/functions/ecpay/index.ts` 的內容整個貼上，按 **Deploy**。

@@ -28,6 +28,7 @@ const SiteUpdatesPage = lazy(() => import('./pages/public/Site').then((m) => ({ 
 const MyRegistrations = lazy(() => import('./pages/public/MyRegistrations'))
 const PrivacyPage = lazy(() => import('./pages/public/Privacy'))
 const JamScreen = lazy(() => import('./pages/JamScreen'))
+const DrawScreen = lazy(() => import('./pages/DrawScreen'))
 const Equipment = lazy(() => import('./pages/Equipment'))
 const Surveys = lazy(() => import('./pages/Surveys'))
 const SurveyEditor = lazy(() => import('./pages/survey/SurveyEditor'))
@@ -149,6 +150,14 @@ export default function App() {
         element={
           <Suspense fallback={<div className="jam-screen" />}>
             <JamScreen />
+          </Suspense>
+        }
+      />
+      <Route
+        path="draw/:id"
+        element={
+          <Suspense fallback={null}>
+            <DrawScreen />
           </Suspense>
         }
       />

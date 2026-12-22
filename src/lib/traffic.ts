@@ -190,7 +190,7 @@ export function trafficPath(pathname: string, role: Role | null | undefined): st
   if (site) return site[2] ? `/site/${site[2]}/:id` : p
   if (!role) return p === '/' ? '/site' : '/login'
   if (role === 'pending') return '/pending'
-  const t = p.replace(/^\/(projects|surveys|jam)\/[^/]+/, '/$1/:id')
+  const t = p.replace(/^\/(projects|surveys|jam|draw)\/[^/]+/, '/$1/:id')
   return t in trafficPages ? t : null
 }
 
@@ -215,6 +215,7 @@ export const trafficPages: Record<string, string> = {
   '/settings': '通知設定',
   '/insights': '數據洞察',
   '/jam/:id': 'Game Jam 大螢幕',
+  '/draw/:id': '抽獎大螢幕',
   '/site': '公開官網首頁',
   '/site/event/:id': '官網活動頁',
   '/site/post/:id': '官網文章',
