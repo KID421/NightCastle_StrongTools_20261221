@@ -1669,3 +1669,52 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 .sausage-head { flex-wrap: wrap; gap: 0.5rem; }
 .sausage-note { margin: -0.5rem 0 1rem; }
 .sausage-panel { margin-top: 1rem; }
+
+/* ===== 夜幣任務與商店 ===== */
+.coins-tabs { margin-bottom: 1rem; }
+.coin-text { color: #f5c451; font-weight: 600; font-variant-numeric: tabular-nums; }
+.quest-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.quest-ways { grid-column: 1 / -1; }
+.quest-grid .panel > .small-text { margin: 0.75rem 0 0; }
+.checkin-days { list-style: none; margin: 0.5rem 0 1rem; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.4rem; }
+.checkin-days li { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; padding: 0.5rem 0.1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); color: var(--muted); }
+.checkin-days li > small { font-size: 0.7rem; white-space: nowrap; }
+.checkin-days li > span { height: 18px; line-height: 18px; }
+.checkin-days li strong { font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.checkin-days li.done { color: #f5c451; background: rgba(245, 196, 81, 0.1); }
+.checkin-days li.today { border-color: #f5c451; color: var(--text); }
+.checkin-btn { width: 100%; }
+.quest-cap { display: flex; align-items: center; gap: 0.75rem; margin: 0.25rem 0 0.5rem; }
+.quest-cap small { flex: none; font-variant-numeric: tabular-nums; }
+.quest-bar { flex: 1; height: 8px; border-radius: 4px; background: var(--panel-2); overflow: hidden; }
+.quest-bar i { display: block; height: 100%; border-radius: 4px; background: #f5c451; transition: width 0.4s var(--ease); }
+.quest-icon { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex: none; background: var(--accent-soft); color: var(--accent); }
+.quest-grid .task-list button, .quest-grid .task-list .link { flex: none; }
+.shop-section { margin-bottom: 1.5rem; }
+.shop-section > h3 { margin: 0 0 0.2rem; }
+.shop-section > .small-text { margin: 0 0 0.75rem; }
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0.75rem; }
+.shop-card { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.75rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); min-width: 0; overflow-wrap: anywhere; }
+.shop-card.on { border-color: #f5c451; }
+.shop-preview { height: 122px; display: grid; place-items: center; border-radius: 10px; margin-bottom: 0.3rem; background: linear-gradient(#14122b, #2b2050); overflow: hidden; color: var(--muted); }
+.shop-preview.photo { background: var(--panel-2); }
+.shop-preview.photo img, .shop-preview.photo .skeleton { width: 100%; height: 122px; object-fit: cover; }
+.shop-title-tag { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; max-width: 100%; padding: 0 0.5rem; }
+.shop-title-tag strong { color: #f5c451; font-size: 0.95rem; }
+.shop-title-tag span { background: #7262f5; color: #fff; font-weight: 600; font-size: 0.82rem; border-radius: 6px; padding: 1px 8px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shop-buy { margin-top: auto; width: 100%; font-size: 0.88rem; padding: 0.4rem 0.4rem; }
+.shop-off .coin-entry { opacity: 0.5; }
+.quest-settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+.quest-settings input { width: 100%; min-width: 0; }
+.me-title { color: #f5c451; border-color: rgba(245, 196, 81, 0.4); }
+@media (max-width: 860px) { .quest-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .page-head .me-coins { width: auto; border: 0; padding: 0; }
+  .coins-tabs { display: flex; }
+  .coins-tabs button { flex: 1; padding-inline: 0.3rem; }
+  .checkin-days { gap: 0.25rem; }
+  .shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+  .shop-card { padding: 0.6rem; }
+  .shop-pending { flex-wrap: wrap; }
+  .shop-pending .coin-entry { flex: 1 1 70%; }
+}

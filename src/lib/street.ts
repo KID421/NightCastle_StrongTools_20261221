@@ -1,4 +1,5 @@
 /** 夜城街道：橫向卷軸小遊戲的世界、物理與繪圖（不含 React 與連線） */
+import { drawDecor, drawSausage } from './streetLooks'
 
 export const WORLD_W = 4800
 const VIEW_H = 360
@@ -53,6 +54,15 @@ export interface Person {
   id: string
   display_name: string | null
   avatar_url: string | null
+  /** 夜幣商店買來的外觀（0039） */
+  look?: { skin?: string | null; title?: string | null }
+}
+
+/** 成員擺在街上的裝飾（0039） */
+export interface Decor {
+  code: string
+  x: number
+  label: string
 }
 
 const platforms = [
@@ -208,6 +218,9 @@ export interface Street {
   /** 街上的人、在線但沒在街上的人（都不含自己） */
   setCrowd: (walking: string[], idle: string[]) => void
   setPeople: (people: Person[]) => void
+  setDecors: (decors: Decor[]) => void
+  /** 自己現在站在哪裡 */
+  position: () => number
   resetStars: () => void
   /** 立刻送出目前位置（有人剛進來、剛連上線、切走分頁） */
   sync: () => void
@@ -222,7 +235,8 @@ export function createStreet(
   const ctx = canvas.getContext('2d')!
   const mine = spawn(300 + Math.random() * 220)
   const others = new Map<string, Body>()
-  const people = new Map<string, { name: string; img: HTMLImageElement | null; url: string | null }>()
+  const people = new Map<string, { name: string; img: HTMLImageElement | null; url: string | null; look: Person['look'] }>()
+  let decors: Decor[] = []
   const got = new Set<number>()
   let walking: string[] = []
   let idle: string[] = []
@@ -382,6 +396,21 @@ export function createStreet(
     }
   }
 
+  // 成員擺的裝飾，下面寫是誰的
+  const drawDecors = (now: number) => {
+    for (const d of decors) {
+      const x = d.x - cam
+      if (x < -80 || x > viewW + 80) continue
+      ctx.save()
+      ctx.translate(x, GROUND)
+      drawDecor(ctx, d.code, calm ? 0 : now)
+      ctx.restore()
+      ctx.font = '500 10px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
+      ctx.fillStyle = 'rgba(236, 234, 246, 0.7)'
+      ctx.fillText(d.label, x, GROUND + 15)
+    }
+  }
+
   const drawStars = (now: number) => {
     ctx.font = '20px sans-serif'
     stars.forEach(([sx, sy], i) => {
@@ -403,7 +432,7 @@ export function createStreet(
     ctx.fill()
   }
 
-  const drawSausageBody = (x: number, y: number, b: Body, now: number) => {
+  const drawSausageBody = (x: number, y: number, b: Body, now: number, skin?: string | null) => {
     const age = now - b.sausageFrom
     // 剛變身時冒一圈煙
     if (age < 450) {
@@ -424,54 +453,8 @@ export function createStreet(
     ctx.rotate(b.dir ? Math.sin(b.x / 9) * 0.07 + b.face * 0.08 : 0)
     const pop = 1 + 0.35 * Math.exp(-age / 90)
     ctx.scale(pop, pop)
-    // 兩端打結
-    ctx.fillStyle = '#a93a26'
-    ctx.beginPath()
-    for (const [ky, d] of [
-      [-59, -1],
-      [0, 1],
-    ]) {
-      ctx.moveTo(0, ky - d * 3)
-      ctx.lineTo(-6, ky + d * 7)
-      ctx.lineTo(0, ky + d * 4)
-      ctx.lineTo(6, ky + d * 7)
-    }
-    ctx.fill()
-    // 手：走路或跳躍時舉起來
-    const lift = b.dir || !b.grounded ? -10 : 5
-    ctx.strokeStyle = '#a93a26'
-    ctx.lineWidth = 5
-    ctx.lineCap = 'round'
-    ctx.beginPath()
-    ctx.moveTo(-14, -24)
-    ctx.quadraticCurveTo(-22, -22, -23, -20 + lift)
-    ctx.moveTo(14, -24)
-    ctx.quadraticCurveTo(22, -22, 23, -20 + lift)
-    ctx.stroke()
-    // 香腸
-    const skin = ctx.createLinearGradient(-17, 0, 17, 0)
-    skin.addColorStop(0.35, '#d9603f')
-    skin.addColorStop(1, '#a93a26')
-    ctx.fillStyle = skin
-    box(-17, -58, 34, 58, 17)
-    ctx.fill()
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)'
-    ctx.lineWidth = 1.5
-    ctx.stroke()
-    // 烤痕與油亮反光
-    ctx.strokeStyle = 'rgba(60, 15, 5, 0.45)'
-    ctx.lineWidth = 3
-    ctx.beginPath()
-    ctx.moveTo(-9, -17)
-    ctx.lineTo(9, -23)
-    ctx.moveTo(-9, -9)
-    ctx.lineTo(9, -15)
-    ctx.stroke()
-    ctx.strokeStyle = 'rgba(242, 160, 124, 0.8)'
-    ctx.beginPath()
-    ctx.moveTo(-12, -44)
-    ctx.quadraticCurveTo(-13, -30, -12, -18)
-    ctx.stroke()
+    // 走路或跳躍時手舉起來
+    drawSausage(ctx, skin, calm ? 0 : now, b.dir || !b.grounded ? -10 : 5)
     ctx.restore()
   }
 
@@ -577,7 +560,7 @@ export function createStreet(
     ctx.moveTo(x + 4, y - 13)
     ctx.lineTo(x + 4 - swing, y - 3)
     ctx.stroke()
-    if (sausage) drawSausageBody(x, y, b, now)
+    if (sausage) drawSausageBody(x, y, b, now, info?.look?.skin)
     else drawCape(x, y, b, id)
     // 頭：用成員頭像。香腸人的臉在香腸上，比較小
     const hy = y - 45
@@ -614,14 +597,26 @@ export function createStreet(
     ctx.fill()
     ctx.fillStyle = '#fff'
     ctx.fillText(label, x, hy - 28.5)
+    const title = info?.look?.title
+    if (title) {
+      ctx.font = '700 11px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
+      ctx.lineWidth = 3
+      ctx.lineJoin = 'round'
+      ctx.strokeStyle = 'rgba(11, 12, 19, 0.85)'
+      ctx.fillStyle = '#f5c451'
+      ctx.strokeText(title, x, hy - 46)
+      ctx.fillText(title, x, hy - 46)
+    }
+    // 有稱號時，頭上的東西往上移
+    const up = title ? 15 : 0
     if (asleep) {
       ctx.font = '15px sans-serif'
       ctx.fillText('💤', x + 21, hy - 12 + Math.sin(now / 700) * 2)
     } else if (b.emote >= 0 && now < b.emoteUntil) {
       ctx.font = '28px sans-serif'
-      ctx.fillText(EMOTES[b.emote], x, hy - 58 + Math.sin(now / 130) * 3)
+      ctx.fillText(EMOTES[b.emote], x, hy - 58 - up + Math.sin(now / 130) * 3)
     }
-    let top = hy - (now < b.emoteUntil ? 84 : 50)
+    let top = hy - up - (now < b.emoteUntil ? 84 : 50)
     if (sausage && id === me) {
       // 自己看得到還剩幾秒
       ctx.font = '700 12px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
@@ -729,6 +724,7 @@ export function createStreet(
     drawSkyline(near, 0.5, '#15142a', 'rgba(255, 214, 140, 0.4)')
     drawPlaces()
     drawGround()
+    drawDecors(now)
     drawGrills(now)
     drawStars(now)
     drawFeast(now)
@@ -798,6 +794,7 @@ export function createStreet(
         const name = p.display_name ?? '未命名'
         if (old && old.url === p.avatar_url) {
           old.name = name
+          old.look = p.look
           continue
         }
         let img: HTMLImageElement | null = null
@@ -805,9 +802,13 @@ export function createStreet(
           img = new Image()
           img.src = p.avatar_url
         }
-        people.set(p.id, { name, img, url: p.avatar_url })
+        people.set(p.id, { name, img, url: p.avatar_url, look: p.look })
       }
     },
+    setDecors(list) {
+      decors = list
+    },
+    position: () => Math.round(mine.x),
     resetStars() {
       got.clear()
       on.stars(0)

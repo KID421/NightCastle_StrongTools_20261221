@@ -16,6 +16,9 @@ let pending = { user: '', ms: 0, sausages: 0 }
 // 最近一次存檔，讓剛離開街道就打開的個人頁面等它存完再讀
 let saving: Promise<void> = Promise.resolve()
 
+/** 等剛離開街道的那次存檔完成 */
+export const streetSaved = () => saving
+
 /** 在街道頁面呼叫：計時並定期存檔。total 是 null 代表還在載入或尚未執行 0033 */
 export function useStreetRecorder(userId: string, accessToken: string | undefined) {
   const [total, setTotal] = useState<StreetStats | null>(null)

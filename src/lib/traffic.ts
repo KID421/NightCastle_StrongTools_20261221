@@ -207,6 +207,7 @@ export const trafficPages: Record<string, string> = {
   '/ledger': '記帳',
   '/equipment': '器材借用',
   '/street': '夜城街道',
+  '/coins': '夜幣任務與商店',
   '/activity': '編輯紀錄',
   '/changelog': '開發日誌',
   '/me': '個人頁面',
