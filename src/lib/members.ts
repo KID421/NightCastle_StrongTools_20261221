@@ -8,17 +8,17 @@ export const roleLabel: Record<Role, string> = {
   admin: '管理員',
 }
 
-/** 夥伴與管理員清單（給指派、@ 標記、顯示名稱用；一般成員不在內） */
-export function useMembers() {
+/** 夥伴與管理員清單（給指派、@ 標記、顯示名稱用）；withGuests：也包含一般成員 */
+export function useMembers(withGuests = false) {
   const [members, setMembers] = useState<Profile[]>([])
   useEffect(() => {
     supabase
       .from('profiles')
       .select('*')
-      .in('role', ['member', 'admin'])
+      .in('role', withGuests ? ['guest', 'member', 'admin'] : ['member', 'admin'])
       .order('display_name')
       .then(({ data }) => setMembers((data as Profile[]) ?? []))
-  }, [])
+  }, [withGuests])
   return members
 }
 

@@ -1268,6 +1268,33 @@ a.site-card:hover { transform: translateY(-3px); border-color: var(--line-2); }
 .survey-settings hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 0.4rem 0; }
 @media (max-width: 960px) { .survey-editor-cols { grid-template-columns: 1fr; } .survey-settings { position: static; } }
 
+/* 單行輸入＋表情符號、拖曳排序、圖片欄位 */
+.emoji-input { position: relative; flex: 1; min-width: 0; }
+.emoji-input input { width: 100%; padding-right: 2.3rem; }
+.emoji-input .emoji-btn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
+.q-title.mention-field, .poll-opt-edit .mention-field { min-width: 0; }
+.sort-handle { flex: none; background: transparent; color: var(--muted); padding: 0.35rem 0.15rem; cursor: grab; touch-action: none; border-radius: 6px; }
+.sort-handle:hover { background: var(--hover); color: var(--text); }
+.sort-handle:active { cursor: grabbing; }
+.sort-dragging { opacity: 0.4; }
+.sort-before, .sort-after { position: relative; }
+.sort-before::before, .sort-after::after { content: ''; position: absolute; left: 0; right: 0; height: 3px; background: var(--accent); border-radius: 2px; box-shadow: 0 0 10px var(--accent); z-index: 3; }
+.sort-before::before { top: -0.5rem; }
+.sort-after::after { bottom: -0.5rem; }
+.q-option.sort-before::before { top: -0.32rem; }
+.q-option.sort-after::after { bottom: -0.32rem; }
+@media (max-width: 640px) { .q-head { flex-wrap: wrap; } .q-head select { margin-left: auto; } .q-head .q-title { order: 1; flex: 1 0 100%; } }
+.image-slot { max-width: 420px; }
+.image-slot .cover-picker-img { background: var(--panel-2); }
+.image-slot .cover-picker-img img { object-fit: contain; }
+.image-slot.empty .cover-picker-empty { width: auto; aspect-ratio: auto !important; flex-direction: row; padding: 0.35rem 0.8rem; font-size: 0.85rem; }
+.image-slot.empty .cover-picker-empty svg { width: 15px; height: 15px; }
+.survey-card-cover { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius); }
+.survey-cover { width: 100%; max-height: 320px; object-fit: cover; border-radius: var(--radius-lg); }
+.survey-img { max-width: 100%; max-height: 460px; object-fit: contain; border-radius: var(--radius); align-self: flex-start; }
+.survey-cover.skeleton, .survey-img.skeleton { width: 100%; height: 200px; }
+.q-result-img { max-width: 220px; max-height: 140px; border-radius: 8px; margin: 0.4rem 0; display: block; }
+
 /* ===== 問卷填答頁 ===== */
 .survey-form { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 0.9rem; }
 .survey-form-head { background: var(--panel); border: 1px solid var(--line); border-top: 5px solid var(--pc, var(--accent)); border-radius: var(--radius-lg); padding: 1.3rem 1.4rem; }

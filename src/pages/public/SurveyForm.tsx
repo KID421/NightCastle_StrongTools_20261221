@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Lock, Star } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../auth/AuthProvider'
+import MentionText from '../../components/MentionText'
+import StoredImg from '../../components/StoredImg'
+import { plainText } from '../../lib/mentions'
 import { scaleValues, type Answer, type Question } from '../../lib/surveys'
 
 interface FormData {
@@ -10,6 +13,7 @@ interface FormData {
   id?: string
   title: string
   description?: string | null
+  cover?: string | null
   questions?: Question[]
   anonymous?: boolean
   audience?: string
@@ -22,6 +26,7 @@ const OTHER = '__other__'
 /** 問卷填答頁 #/s/:id（不用登入也能開；需要登入的問卷會請對方登入） */
 export default function SurveyForm() {
   const { id = '' } = useParams()
+  const [params] = useSearchParams()
   const { session } = useAuth()
   const [form, setForm] = useState<FormData | null>(null)
   const [missing, setMissing] = useState(false)
@@ -60,7 +65,10 @@ export default function SurveyForm() {
     </header>
   )
 
-  if (form.state !== 'open' && form.state !== 'draft') {
+  // 預覽（?preview=1）：已結束、已填過的問卷也能看，但不會送出
+  const preview = form.state === 'draft' || (params.has('preview') && !!form.questions)
+
+  if (!preview && form.state !== 'open' && form.state !== 'draft') {
     const msg = {
       closed: ['這份問卷已經結束', '謝謝你的關注！'],
       done: ['你已經填過這份問卷了', '謝謝你的回饋！'],
@@ -96,14 +104,13 @@ export default function SurveyForm() {
         <div className="center-card survey-state">
           <CheckCircle2 size={36} className="pos" />
           <h1>已送出</h1>
-          <p className="pre">{form.thank_you || '謝謝你的回饋！'}</p>
+          <MentionText text={form.thank_you || '謝謝你的回饋！'} onTagClick={null} />
         </div>
       </div>
     )
   }
 
   const qs = form.questions ?? []
-  const preview = form.state === 'draft'
 
   const setA = (qid: string, v: Answer) => {
     setAnswers((a) => ({ ...a, [qid]: v }))
@@ -153,7 +160,7 @@ export default function SurveyForm() {
       document.getElementById(`q-${first?.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
       return
     }
-    if (preview) return setError('這是預覽，問卷發布後才能送出')
+    if (preview) return setError('這是預覽，不會送出回答')
     setBusy(true)
     const { error } = await supabase.rpc('submit_survey', {
       p_id: id,
@@ -161,7 +168,7 @@ export default function SurveyForm() {
       p_duration: Math.round((Date.now() - started.current) / 1000),
     })
     setBusy(false)
-    if (error) return setError(error.message)
+    if (error) return setError(plainText(error.message))
     setSent(true)
     window.scrollTo({ top: 0 })
   }
@@ -177,10 +184,11 @@ export default function SurveyForm() {
     <div className="public-shell">
       {header}
       <form className="survey-form" onSubmit={submit} noValidate>
-        {preview && <div className="survey-preview-banner">預覽模式：問卷還是草稿，不能送出</div>}
+        {preview && <div className="survey-preview-banner">預覽模式：{form.state === 'draft' ? '問卷還沒發布，' : ''}回答不會送出</div>}
+        {form.cover && <StoredImg path={form.cover} className="survey-cover" />}
         <div className="survey-form-head">
           <h1>{form.title}</h1>
-          {form.description && <p className="pre muted">{form.description}</p>}
+          {form.description && <MentionText className="muted" text={form.description} onTagClick={null} />}
           <p className="small-text muted">
             {form.anonymous ? '匿名問卷，不會記錄你是誰。' : session ? '會記錄你的 Discord 名稱。' : ''}
             {form.closes_at &&
@@ -196,18 +204,23 @@ export default function SurveyForm() {
           if (q.type === 'section') {
             return (
               <div key={q.id} className="survey-section">
-                <h2>{q.title}</h2>
-                {q.description && <p className="muted pre">{q.description}</p>}
+                <h2>
+                  <MentionText inline text={q.title} onTagClick={null} />
+                </h2>
+                {q.description && <MentionText className="muted" text={q.description} onTagClick={null} />}
+                {q.image && <StoredImg path={q.image} className="survey-img" />}
               </div>
             )
           }
           return (
             <fieldset key={q.id} id={`q-${q.id}`} className={`survey-q ${errors[q.id] ? 'has-error' : ''}`}>
               <legend>
-                <span className="muted">{numbers.get(q.id)}.</span> {q.title}
+                <span className="muted">{numbers.get(q.id)}.</span>{' '}
+                <MentionText inline text={q.title || '（未命名題目）'} onTagClick={null} />
                 {q.required && <span className="neg"> *</span>}
               </legend>
-              {q.description && <p className="muted small-text pre">{q.description}</p>}
+              {q.description && <MentionText className="muted small-text" text={q.description} onTagClick={null} />}
+              {q.image && <StoredImg path={q.image} className="survey-img" />}
               <AnswerInput
                 q={q}
                 value={answers[q.id]}
