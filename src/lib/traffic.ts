@@ -1,0 +1,266 @@
+import { useEffect } from 'react'
+import { supabaseAnonKey, supabaseUrl, type Role } from './supabase'
+
+/**
+ * 流量紀錄（0032）：造訪、瀏覽、點擊、登入、停留時間。
+ * 只送「這次造訪到目前為止的累計」給 track_visit()，每分鐘最多一次加上離開時一次，不記錄點了什麼內容。
+ */
+
+type PageCount = [views: number, clicks: number, ms: number]
+interface Visit {
+  id: string
+  user: string | null
+  source: string | null
+  logins: number
+  active: number // 最後一次有動作的時間
+  day: number
+  pages: Record<string, PageCount>
+}
+
+const VISIT_KEY = 'nc_visit'
+const VISITOR_KEY = 'nc_visitor'
+const NEW_VISIT_AFTER = 30 * 60_000
+const IDLE_AFTER = 5 * 60_000 // 超過這麼久沒動作就不算停留
+const TICK = 5_000
+const FLUSH_EVERY = 60_000
+
+// 剛從 Discord 登入回來（AuthProvider 之後會把網址上的 code 清掉，所以要先記下來）
+let freshLogin = typeof window !== 'undefined' && window.location.search.includes('code=')
+
+let visit: Visit | null = null
+let page: string | null = null
+let token: string | null = null
+let lastTick = 0
+let lastFlush = 0
+let dirty = false
+let started = false
+let disabled = false
+
+const taipeiDay = (t: number) => Math.floor((t + 8 * 3600_000) / 86400_000)
+
+function visitorId() {
+  let id = localStorage.getItem(VISITOR_KEY)
+  if (!id) {
+    id = crypto.randomUUID()
+    localStorage.setItem(VISITOR_KEY, id)
+  }
+  return id
+}
+
+function device() {
+  const ua = navigator.userAgent
+  if (/iPad|Tablet/.test(ua) || (/Android/.test(ua) && !/Mobile/.test(ua)) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'tablet'
+  return /Mobi|iPhone|Android/.test(ua) ? 'mobile' : 'desktop'
+}
+
+function referrerHost() {
+  try {
+    const host = new URL(document.referrer).hostname.toLowerCase().replace(/^www\./, '')
+    return host === window.location.hostname ? null : host
+  } catch {
+    return null
+  }
+}
+
+const save = () => visit && sessionStorage.setItem(VISIT_KEY, JSON.stringify(visit))
+const stale = (v: Visit, now: number) => now - v.active > NEW_VISIT_AFTER || v.day !== taipeiDay(now)
+
+function newVisit(now: number, source: string | null): Visit {
+  return { id: crypto.randomUUID(), user: null, source, logins: 0, active: now, day: taipeiDay(now), pages: {} }
+}
+
+/** 重新整理後接續同一次造訪 */
+function restore(now: number): Visit {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(VISIT_KEY) ?? 'null') as Visit | null
+    if (v && !stale(v, now)) return v
+  } catch {
+    // 內容壞掉就當作新的造訪
+  }
+  return newVisit(now, referrerHost())
+}
+
+const countOf = (v: Visit, path: string) => (v.pages[path] ??= [0, 0, 0])
+
+/** 把上次到現在的時間加進目前頁面（分頁有顯示、而且最近有動作才算） */
+function accrue() {
+  const now = Date.now()
+  // 分頁在背景或電腦睡眠時計時器會停，所以一次最多算兩個間隔
+  const gap = Math.min(now - lastTick, TICK * 2)
+  lastTick = now
+  if (!visit || !page || document.visibilityState !== 'visible' || now - visit.active > IDLE_AFTER) return
+  countOf(visit, page)[2] += gap
+  dirty = true
+}
+
+function flush() {
+  if (!visit || !dirty || disabled || !Object.keys(visit.pages).length) return
+  dirty = false
+  lastFlush = Date.now()
+  save()
+  const pages = Object.fromEntries(Object.entries(visit.pages).map(([k, [v, c, ms]]) => [k, [v, c, Math.round(ms / 1000)]]))
+  const p = { id: visit.id, visitor: visitorId(), device: device(), source: visit.source, logins: visit.logins, pages }
+  // keepalive：關閉分頁時也送得出去
+  fetch(`${supabaseUrl}/rest/v1/rpc/track_visit`, {
+    method: 'POST',
+    keepalive: true,
+    headers: {
+      apikey: supabaseAnonKey,
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ p }),
+  })
+    .then((r) => {
+      if (r.status === 404) disabled = true // 還沒執行 0032，不要一直重試
+      else if (!r.ok) dirty = true
+    })
+    .catch(() => {
+      dirty = true
+    })
+}
+
+/** 結束目前的造訪，從目前頁面開始新的一次 */
+function rotate(now: number) {
+  flush()
+  visit = newVisit(now, null)
+  if (page) {
+    countOf(visit, page)[0] = 1
+    dirty = true
+  }
+}
+
+/** 有動作：太久沒動或跨日就開始新的造訪 */
+function touch() {
+  if (!visit) return
+  const now = Date.now()
+  if (stale(visit, now)) {
+    lastTick = now
+    rotate(now)
+  }
+  visit.active = now
+}
+
+function onClick(e: MouseEvent) {
+  if (!e.isTrusted || !visit || !page) return
+  // 只算按鈕、連結、輸入欄位，點空白處不算
+  if (!(e.target as Element).closest?.('a, button, input, select, textarea, summary, [role="button"], [contenteditable="true"]')) return
+  touch()
+  countOf(visit, page)[1] += 1
+  dirty = true
+}
+
+function start() {
+  if (started) return
+  started = true
+  const now = Date.now()
+  visit = restore(now)
+  lastTick = now
+  for (const type of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'scroll', 'touchmove'])
+    window.addEventListener(type, touch, { passive: true, capture: true })
+  window.addEventListener('click', onClick, { capture: true })
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      lastTick = Date.now()
+      return
+    }
+    // 這時已經變成 hidden，先補上最後這段時間再送出
+    if (visit && page && Date.now() - visit.active <= IDLE_AFTER) {
+      countOf(visit, page)[2] += Math.min(Date.now() - lastTick, TICK * 2)
+      dirty = true
+    }
+    lastTick = Date.now()
+    flush()
+  })
+  window.addEventListener('pagehide', flush)
+  setInterval(() => {
+    accrue()
+    if (Date.now() - lastFlush >= FLUSH_EVERY) flush()
+  }, TICK)
+}
+
+/** 網址對應到統計用的頁面名稱；代碼與編號一律去掉（票券代碼等同票券，不能記錄） */
+export function trafficPath(pathname: string, role: Role | null | undefined): string | null {
+  const p = pathname.replace(/\/+$/, '') || '/'
+  if (/^\/e\/[^/]+$/.test(p)) return '/e/:slug'
+  if (/^\/r\/[^/]+$/.test(p)) return '/r/:token'
+  if (/^\/s\/[^/]+$/.test(p)) return '/s/:id'
+  const site = /^\/site(\/(event|post)\/[^/]+|\/updates)?$/.exec(p)
+  if (site) return site[2] ? `/site/${site[2]}/:id` : p
+  if (!role) return p === '/' ? '/site' : '/login'
+  if (role === 'pending') return '/pending'
+  const t = p.replace(/^\/(projects|surveys|jam)\/[^/]+/, '/$1/:id')
+  return t in trafficPages ? t : null
+}
+
+export const trafficPages: Record<string, string> = {
+  '/': '總覽',
+  '/news': '最新消息',
+  '/polls': '投票',
+  '/surveys': '問卷',
+  '/surveys/:id': '問卷編輯',
+  '/surveys/:id/results': '問卷結果',
+  '/projects': '活動專案',
+  '/projects/:id': '活動專案內頁',
+  '/todos': '待辦',
+  '/calendar': '行事曆',
+  '/ledger': '記帳',
+  '/equipment': '器材借用',
+  '/street': '夜城街道',
+  '/activity': '編輯紀錄',
+  '/changelog': '開發日誌',
+  '/me': '個人頁面',
+  '/members': '成員管理',
+  '/settings': '通知設定',
+  '/insights': '數據洞察',
+  '/jam/:id': 'Game Jam 大螢幕',
+  '/site': '公開官網首頁',
+  '/site/event/:id': '官網活動頁',
+  '/site/post/:id': '官網文章',
+  '/site/updates': '官網更新公告',
+  '/e/:slug': '活動報名頁',
+  '/r/:token': '報名票券',
+  '/s/:id': '問卷填答頁',
+  '/login': '登入頁',
+  '/pending': '等待審核頁',
+}
+
+/** 在 App 最上層呼叫；path 是 null 代表還在載入 */
+export function useTraffic(path: string | null, userId: string | null, accessToken: string | null) {
+  // 開發環境與自動化瀏覽器不列入統計
+  const on = import.meta.env.PROD && !navigator.webdriver
+
+  useEffect(() => {
+    if (!on) return
+    token = accessToken
+    if (!userId) return
+    start()
+    if (!visit) return
+    if (visit.user && visit.user !== userId) rotate(Date.now())
+    visit.user = userId
+    if (freshLogin) {
+      freshLogin = false
+      visit.logins += 1
+      dirty = true
+    }
+    save()
+  }, [on, userId, accessToken])
+
+  useEffect(() => {
+    if (!on || !path) return
+    // 停半秒才算瀏覽，自動轉址經過的頁面不列入
+    const t = setTimeout(() => {
+      start()
+      accrue() // 先把時間算給前一頁
+      page = null // 若剛好要開始新的造訪，不要把前一頁也算進去
+      touch()
+      page = path
+      countOf(visit!, path)[0] += 1
+      dirty = true
+      save()
+      // 剛進站先送一次，之後每分鐘一次
+      if (!lastFlush) flush()
+    }, 500)
+    return () => clearTimeout(t)
+  }, [on, path])
+}

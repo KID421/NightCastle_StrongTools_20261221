@@ -13,6 +13,7 @@ import Projects from './pages/Projects'
 import ProjectDetail from './pages/ProjectDetail'
 import Settings from './pages/Settings'
 import { lazy, Suspense, useEffect } from 'react'
+import { trafficPath, useTraffic } from './lib/traffic'
 
 // 最新消息含編輯器，點進去才載入
 const News = lazy(() => import('./pages/News'))
@@ -35,6 +36,7 @@ const Changelog = lazy(() => import('./pages/Changelog'))
 const Activity = lazy(() => import('./pages/Activity'))
 const Street = lazy(() => import('./pages/Street'))
 const Me = lazy(() => import('./pages/Me'))
+const Insights = lazy(() => import('./pages/Insights'))
 
 const lazyPage = (el: React.ReactNode) => (
   <Suspense fallback={<div className="skeleton" style={{ height: 260 }} />}>{el}</Suspense>
@@ -54,6 +56,14 @@ export default function App() {
       navigate(back, { replace: true })
     }
   }, [profile, navigate])
+
+  // 流量統計：公開頁面不用等登入狀態，其他頁面等知道身份後才算
+  const known = /^\/(e|r|s|site)(\/|$)/.test(location.pathname) || (!loading && (!session || !!profile))
+  useTraffic(
+    isConfigured && known ? trafficPath(location.pathname, session ? profile?.role : null) : null,
+    session?.user.id ?? null,
+    session?.access_token ?? null,
+  )
 
   if (!isConfigured) {
     return (
@@ -170,6 +180,7 @@ export default function App() {
         <Route path="changelog" element={lazyPage(<Changelog />)} />
         <Route path="me" element={lazyPage(<Me />)} />
         <Route path="members" element={profile.role === 'admin' ? <Members /> : <Navigate to="/" replace />} />
+        <Route path="insights" element={profile.role === 'admin' ? lazyPage(<Insights />) : <Navigate to="/" replace />} />
         <Route path="settings" element={profile.role === 'admin' ? <Settings /> : <Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
