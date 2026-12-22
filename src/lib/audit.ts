@@ -26,12 +26,18 @@ export const auditTables: Record<string, string> = {
   polls: '投票',
   jam_themes: 'Game Jam 主題',
   jam_teams: 'Game Jam 隊伍',
+  raffle_prizes: '抽獎獎項',
+  raffle_winners: '中獎紀錄',
+  raffle_guests: '抽獎手動名單',
+  raffle_exclusions: '不參加抽獎',
+  raffle_settings: '抽獎設定',
   equipment: '器材',
   equipment_loans: '器材借用',
   street_sounds: '街道語音',
   shop_items: '夜幣商店商品',
   shop_orders: '周邊兌換',
   quest_settings: '夜幣任務設定',
+  street_events: '街道活動',
   ...financeTables,
   profiles: '成員',
   app_settings: '平台設定',
@@ -168,6 +174,8 @@ const fieldLabels: Record<string, string> = {
   site_url: '網站網址',
   webhook_url: 'Webhook 網址',
   path: '語音檔',
+  costume: '全街變裝',
+  goal: '巨大香腸翻面次數',
   channel_ids: '公告頻道',
   events_public: '官網顯示活動',
   posts_public: '公告公開到官網',
@@ -186,6 +194,11 @@ const fieldLabels: Record<string, string> = {
   sausage: '香腸任務獎勵',
   sausage_goal: '香腸任務根數',
   daily_cap: '每天上限',
+  quantity: '數量',
+  sponsor: '贊助',
+  allow_repeat: '中過獎的人也能抽',
+  name_style: '大螢幕名字',
+  claimed_at: '領獎',
 }
 
 const statusLabels: Record<string, Record<string, string>> = {
@@ -201,11 +214,13 @@ const statusLabels: Record<string, Record<string, string>> = {
   },
   invoices: { pending: '待開立', issued: '已開立', failed: '開立失敗', void: '已作廢' },
   surveys: { draft: '草稿', open: '開放中', closed: '已關閉' },
+  raffle_winners: { won: '中獎', forfeited: '不在場' },
   equipment: { available: '可借用', maintenance: '送修中', retired: '已報廢' },
   shop_orders: { owned: '已擁有', pending: '待領取', done: '已領取', cancelled: '已取消' },
   equipment_loans: { reserved: '已預約', out: '已借出', returned: '已歸還', cancelled: '已取消' },
 }
 const enumLabels: Record<string, Record<string, string>> = {
+  costume: { none: '不變裝', party: '派對帽', santa: '聖誕帽', sausage: '全街香腸人' },
   role: { pending: '待審核', guest: '一般成員', member: '夥伴', admin: '管理員' },
   default_role: { pending: '待審核', guest: '一般成員' },
   priority: { '0': '無', '1': '低', '2': '中', '3': '高' },
@@ -213,6 +228,7 @@ const enumLabels: Record<string, Record<string, string>> = {
   show_results: { always: '隨時', voted: '投票後', closed: '截止後' },
   refund_method: { card: '綠界刷退', transfer: '匯款', cash: '現金', other: '其他' },
   refund_status: { pending: '待匯回', done: '已匯回' },
+  name_style: { discord: 'Discord 名稱', masked: '姓名隱藏中間字', full: '完整姓名' },
 }
 
 const peopleFields = new Set(['assignee_ids', 'lead_ids', 'member_ids', 'keeper_id', 'borrower_id'])
@@ -320,6 +336,10 @@ export function describeRecord(e: AuditEntry, ctx: AuditContext) {
     case 'discord_sync':
     case 'quest_settings':
       return ''
+    case 'raffle_settings': {
+      const name = ctx.projects?.find((p) => p.id === r.project_id)?.name
+      return name ? `（${name}）` : ''
+    }
     default: {
       const project = ctx.projects?.find((p) => p.id === r.project_id)?.name
       return `「${e.label ?? '未命名'}」${project ? `（${project}）` : ''}`
@@ -353,6 +373,12 @@ export function auditPath(e: AuditEntry): string | null {
     case 'jam_themes':
     case 'jam_teams':
       return inProject('?tab=jam')
+    case 'raffle_prizes':
+    case 'raffle_winners':
+    case 'raffle_guests':
+    case 'raffle_exclusions':
+    case 'raffle_settings':
+      return inProject('?tab=draw')
     case 'surveys':
       return `/surveys/${id}`
     case 'polls':
@@ -360,6 +386,7 @@ export function auditPath(e: AuditEntry): string | null {
     case 'equipment':
       return `/equipment?item=${id}`
     case 'street_sounds':
+    case 'street_events':
       return '/street'
     case 'shop_items':
     case 'shop_orders':
@@ -400,6 +427,7 @@ export function describeChanges(e: AuditEntry, ctx: AuditContext): AuditChange[]
         return { field: '還款狀態', from: o[f] ? '已還款' : '待還款', to: n[f] ? '已還款' : '待還款' }
       const field = fieldLabels[f] ?? f
       if (richFields.has(f) || o[f] === '__long__' || n[f] === '__long__') return { field, to: '已更新' }
+      if (f === 'claimed_at') return { field, to: n[f] ? '已領獎' : '取消領獎' }
       if (f === 'checked_in_at') return { field, to: n[f] ? '已報到' : '取消報到' }
       return { field, from: fmt(f, o[f], e.table_name, ctx), to: fmt(f, n[f], e.table_name, ctx) }
     })

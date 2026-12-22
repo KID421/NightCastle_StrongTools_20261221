@@ -1,5 +1,6 @@
 /** 夜城街道：橫向卷軸小遊戲的世界、物理與繪圖（不含 React 與連線） */
 import { drawDecor, drawSausage } from './streetLooks'
+import { drawBanner, drawGiant, drawHat, drawMood, GIANT_X, TURN_GAP, type LiveEvent } from './streetEvent'
 
 export const WORLD_W = 4800
 const VIEW_H = 360
@@ -215,6 +216,10 @@ export interface Street {
   shout: (id: string, name: string, combo: number) => void
   /** 香腸時刻：街上所有人一起變成香腸人 */
   feast: () => void
+  /** 進行中的限時活動，沒有就給 null */
+  setEvent: (e: LiveEvent | null) => void
+  /** 站在巨大香腸旁邊時翻一下 */
+  roast: () => void
   /** 街上的人、在線但沒在街上的人（都不含自己） */
   setCrowd: (walking: string[], idle: string[]) => void
   setPeople: (people: Person[]) => void
@@ -230,7 +235,7 @@ export interface Street {
 export function createStreet(
   canvas: HTMLCanvasElement,
   me: string,
-  on: { move: (m: MoveState) => void; stars: (count: number) => void; eat: () => void },
+  on: { move: (m: MoveState) => void; stars: (count: number) => void; eat: () => void; near: (near: boolean) => void; roast: () => void },
 ): Street {
   const ctx = canvas.getContext('2d')!
   const mine = spawn(300 + Math.random() * 220)
@@ -242,6 +247,9 @@ export function createStreet(
   let idle: string[] = []
   const readyAt = snacks.map(() => 0) // 每根香腸什麼時候烤好
   let feastUntil = 0
+  let event: LiveEvent | null = null
+  let atGiant = false // 在巨大香腸旁邊
+  let turnedAt = -9999
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   let jumpUntil = 0
   let dirty = false
@@ -514,6 +522,8 @@ export function createStreet(
   }
 
   // 香腸時刻：天色變暖、天上掉香腸、倒數
+  const liveEvent = (now: number) => (event && now < event.until ? event : null)
+
   const drawFeast = (now: number) => {
     if (now >= feastUntil) return
     ctx.fillStyle = 'rgba(255, 110, 40, 0.15)'
@@ -540,7 +550,8 @@ export function createStreet(
     const x = b.x + b.ox - cam
     const y = b.y + b.oy
     if (x < -60 || x > viewW + 60) return
-    const sausage = isSausage(b, now) || (asleep && now < feastUntil)
+    const costume = liveEvent(now)?.costume ?? 'none'
+    const sausage = isSausage(b, now) || costume === 'sausage' || (asleep && now < feastUntil)
     const info = people.get(id)
     const name = info?.name ?? '…'
     ctx.save()
@@ -586,8 +597,10 @@ export function createStreet(
     ctx.beginPath()
     ctx.arc(fx, fy, fr, 0, 7)
     ctx.stroke()
-    // 香腸人比較高，名字往上移
-    if (sausage) ctx.translate(0, -9)
+    drawHat(ctx, costume, fx, fy, fr, b.face)
+    // 香腸人比較高、帽子也佔位置，名字往上移
+    const hat = costume === 'party' || costume === 'santa'
+    if (sausage || hat) ctx.translate(0, hat ? -17 : -9)
     // 名字
     const label = [...name].length > 12 ? [...name].slice(0, 11).join('') + '…' : name
     ctx.font = '600 12px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
@@ -617,7 +630,7 @@ export function createStreet(
       ctx.fillText(EMOTES[b.emote], x, hy - 58 - up + Math.sin(now / 130) * 3)
     }
     let top = hy - up - (now < b.emoteUntil ? 84 : 50)
-    if (sausage && id === me) {
+    if (id === me && isSausage(b, now)) {
       // 自己看得到還剩幾秒
       ctx.font = '700 12px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
       ctx.lineWidth = 4
@@ -673,6 +686,10 @@ export function createStreet(
       ctx.fill()
     }
     for (const id of walking) dot(other(id), coatOf(id), 3)
+    if (event?.goal && liveEvent(performance.now())) {
+      ctx.font = '11px sans-serif'
+      ctx.fillText('🌭', x0 + (GIANT_X / WORLD_W) * w, 17.5)
+    }
     dot(mine, '#fff', 4)
   }
 
@@ -713,6 +730,10 @@ export function createStreet(
       on.eat()
     })
 
+    const live = liveEvent(now)
+    const close = !!live && live.total < live.goal && Math.abs(mine.x - GIANT_X) < 105 && mine.y > GROUND - 60
+    if (close !== atGiant) on.near((atGiant = close))
+
     if (dirty ? now - lastSend > SEND_GAP : mine.dir !== 0 && now - lastSend > RESYNC) send(now)
 
     const target = clamp(mine.x - viewW / 2, 0, WORLD_W - viewW)
@@ -726,13 +747,17 @@ export function createStreet(
     drawGround()
     drawDecors(now)
     drawGrills(now)
+    if (live && live.goal > 0 && Math.abs(GIANT_X - cam - viewW / 2) < viewW / 2 + 110)
+      drawGiant(ctx, live, GIANT_X - cam, GROUND, now, turnedAt)
     drawStars(now)
     drawFeast(now)
+    if (live && !calm) drawMood(ctx, live.costume, now, viewW, GROUND)
     // 在線但沒進遊戲的人，在廣場旁打瞌睡
     idle.forEach((id, i) => drawPerson(id, spawn(600 + ((i * 74) % (WORLD_W - 700))), now, true))
     for (const id of walking) drawPerson(id, other(id), now)
     drawPerson(me, mine, now)
     drawMap()
+    if (live) drawBanner(ctx, live, now, viewW / 2)
     drawFeastTitle(now)
   }
   raf = requestAnimationFrame(frame)
@@ -782,6 +807,15 @@ export function createStreet(
       feastUntil = Math.max(feastUntil, now) + FEAST_MS
       addSausage(mine, FEAST_MS, now)
       for (const id of walking) addSausage(other(id), FEAST_MS, now)
+    },
+    setEvent(e) {
+      event = e
+    },
+    roast() {
+      const now = performance.now()
+      if (!atGiant || now - turnedAt < TURN_GAP) return
+      turnedAt = now
+      on.roast()
     },
     setCrowd(w, i) {
       walking = w

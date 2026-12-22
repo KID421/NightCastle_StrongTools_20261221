@@ -3,6 +3,7 @@ import GuildSettings from './settings/GuildSettings'
 import DiscordSyncSettings from './settings/DiscordSyncSettings'
 import SiteSettings from './settings/SiteSettings'
 import SoundSettings from './settings/SoundSettings'
+import StreetEventSettings from './settings/StreetEventSettings'
 import InvoiceSettings from './settings/InvoiceSettings'
 import { Bell, CheckCircle2, Eye, EyeOff, Send, Sun, XCircle } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -248,6 +249,7 @@ export default function Settings() {
       <DiscordSyncSettings />
       <SiteSettings />
       <SoundSettings />
+      <StreetEventSettings />
       <InvoiceSettings />
     </section>
   )
