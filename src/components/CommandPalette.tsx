@@ -19,6 +19,7 @@ import {
   Ticket,
   User,
   Vote,
+  CircleUserRound,
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
@@ -115,6 +116,15 @@ const pages: (Hit & { icon: LucideIcon; keywords: string })[] = [
     path: 'surveys',
     icon: FileQuestion,
     keywords: 'survey form 問卷 表單',
+  },
+  {
+    kind: 'page',
+    id: 'me',
+    title: '個人頁面',
+    subtitle: '我的資訊與夜幣',
+    path: 'me',
+    icon: CircleUserRound,
+    keywords: 'me profile 我 夜幣 coin 個人',
   },
   {
     kind: 'page',
