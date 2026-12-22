@@ -146,6 +146,7 @@ export function TrendChart({ kind, labels, longLabels, series, format, time = fa
         <svg
           width={width}
           height={height}
+          viewBox={`0 0 ${width} ${height}`}
           role="img"
           aria-label={`${name}。用左右鍵查看每個時間點`}
           tabIndex={0}
