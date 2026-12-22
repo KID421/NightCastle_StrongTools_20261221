@@ -10,6 +10,42 @@ export const regStatuses: Record<RegStatus | 'expired', { label: string; tone: s
   expired: { label: '付款逾時', tone: 'muted' },
 }
 
+/** registration_ticket() 回傳的票券資料 */
+export interface TicketData {
+  name: string
+  ticket: string
+  amount: number
+  status: keyof typeof regStatuses
+  paid_at: string | null
+  checked_in_at: string | null
+  event: string
+  slug: string | null
+  starts_on: string | null
+  ends_on: string | null
+  location: string | null
+  color: string
+  discount?: number
+  pay_before?: string | null
+  promoted?: boolean
+  waitlist_position?: number | null
+  refunded_at?: string | null
+  refund_amount?: number | null
+  refund_policy?: string | null
+  /** 0022 */
+  pay_info?: PayInfo | null
+  refund_status?: 'pending' | 'done' | null
+  invoice_info?: InvoiceInfo | null
+  invoice?: { no: string; date: string; status: 'issued' | 'void'; random: string | null; allowance: number } | null
+  invoice_enabled?: boolean
+}
+
+/** 給報名者看的狀態文字 */
+export function ticketBadge(t: Pick<TicketData, 'status' | 'pay_info' | 'refund_status'>) {
+  if (t.status === 'pending' && t.pay_info) return { label: '待繳費', tone: 'warn' }
+  if (t.status === 'refunded' && t.refund_status === 'pending') return { label: '退費處理中', tone: 'warn' }
+  return regStatuses[t.status]
+}
+
 /** 付款期限：一般報名 30 分鐘；從候補遞補的人看 hold_until */
 export const payBefore = (r: { created_at: string; hold_until?: string | null }) =>
   r.hold_until ? new Date(r.hold_until).getTime() : new Date(r.created_at).getTime() + 30 * 60_000

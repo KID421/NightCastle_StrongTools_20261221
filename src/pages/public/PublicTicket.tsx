@@ -1,46 +1,28 @@
-import { Fragment, useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import QRCode from 'qrcode'
-import { CalendarDays, CheckCircle2, Clock, MapPin, UserCheck } from 'lucide-react'
-import { supabase, type InvoiceInfo, type PayInfo } from '../../lib/supabase'
+import { CalendarDays, CheckCircle2, Clock, MapPin, Ticket, UserCheck } from 'lucide-react'
+import { isStaff, supabase, type InvoiceInfo } from '../../lib/supabase'
 import { colorHex } from '../../lib/colors'
 import { projectDates } from '../../lib/projects'
-import { goToPayment, invoiceError, invoiceLabel, payInfoRows, regStatuses, ticketUrl } from '../../lib/registration'
+import {
+  goToPayment,
+  invoiceError,
+  invoiceLabel,
+  ticketBadge,
+  ticketUrl,
+  type TicketData,
+} from '../../lib/registration'
+import { deviceTickets, saveDeviceTicket } from '../../lib/myRegs'
+import PayInfoList from '../../components/PayInfoList'
 import InvoiceFields from '../../components/InvoiceFields'
 import { twd } from '../../lib/date'
 import { useAuth } from '../../auth/AuthProvider'
 
-interface TicketData {
-  name: string
-  ticket: string
-  amount: number
-  status: keyof typeof regStatuses
-  paid_at: string | null
-  checked_in_at: string | null
-  event: string
-  slug: string | null
-  starts_on: string | null
-  ends_on: string | null
-  location: string | null
-  color: string
-  discount?: number
-  pay_before?: string | null
-  promoted?: boolean
-  waitlist_position?: number | null
-  refunded_at?: string | null
-  refund_amount?: number | null
-  refund_policy?: string | null
-  /** 0022 */
-  pay_info?: PayInfo | null
-  refund_status?: 'pending' | 'done' | null
-  invoice_info?: InvoiceInfo | null
-  invoice?: { no: string; date: string; status: 'issued' | 'void'; random: string | null; allowance: number } | null
-  invoice_enabled?: boolean
-}
-
 export default function PublicTicket() {
   const { token = '' } = useParams()
-  const { profile } = useAuth()
+  const { session, profile } = useAuth()
+  const [saved, setSaved] = useState(() => deviceTickets().includes(token))
   const [t, setT] = useState<TicketData | null>(null)
   const [missing, setMissing] = useState(false)
   const [qr, setQr] = useState('')
@@ -89,13 +71,8 @@ export default function PublicTicket() {
   }
   if (!t) return <div className="public-shell" />
 
-  const st =
-    t.status === 'pending' && t.pay_info
-      ? { label: '待繳費', tone: 'warn' }
-      : t.status === 'refunded' && t.refund_status === 'pending'
-        ? { label: '退費處理中', tone: 'warn' }
-        : regStatuses[t.status]
-  const payRows = t.status === 'pending' && t.pay_info ? payInfoRows(t.pay_info) : []
+  const st = ticketBadge(t)
+  const hasPayInfo = t.status === 'pending' && Boolean(t.pay_info)
   const canEditInvoice =
     t.amount > 0 && t.invoice_enabled !== false && (t.status === 'pending' || t.status === 'waitlist')
   const saveInvoice = async () => {
@@ -121,6 +98,16 @@ export default function PublicTicket() {
     }
   }
 
+  // 登入時存到帳號，沒登入時存在這台裝置
+  const keep = async () => {
+    setError(null)
+    if (session) {
+      const { error } = await supabase.rpc('claim_registration', { p_token: token })
+      if (error) return setError(error.message)
+    } else saveDeviceTicket(token)
+    setSaved(true)
+  }
+
   const checkIn = async () => {
     const { data, error } = await supabase.rpc('check_in', { p_token: token })
     if (error) return setCheckMsg(error.message)
@@ -134,6 +121,9 @@ export default function PublicTicket() {
       <header className="public-brand">
         <img className="brand-mark" src="./icons/logo-64.png" alt="" />
         夜城活動票券
+        <Link to="/my" className="public-brand-link">
+          <Ticket size={15} /> 我的報名
+        </Link>
       </header>
 
       <div className="ticket-card">
@@ -252,39 +242,16 @@ export default function PublicTicket() {
             </>
           )}
 
-          {payRows.length > 0 && (
+          {hasPayInfo && (
             <div className="ticket-pending pay-info">
               <p>
                 <Clock size={16} /> 請在期限內完成繳費，入帳後這頁會自動變成票券（可能需要幾分鐘）。
               </p>
-              <dl>
-                {payRows.map(([k, v]) => (
-                  <Fragment key={k}>
-                    <dt>{k}</dt>
-                    <dd>
-                      {k === '虛擬帳號' || k === '繳費代碼' ? <strong className="mono">{v}</strong> : v}
-                      {(k === '虛擬帳號' || k === '繳費代碼') && (
-                        <button
-                          type="button"
-                          className="link-button small-text"
-                          onClick={() => navigator.clipboard.writeText(v)}
-                        >
-                          複製
-                        </button>
-                      )}
-                    </dd>
-                  </Fragment>
-                ))}
-              </dl>
-              {t.pay_info?.PaymentNo && (
-                <p className="muted small-text">
-                  到 7-11 ibon、全家 FamiPort、萊爾富 Life-ET 或 OK 超商機台輸入代碼列印繳費單。
-                </p>
-              )}
+              <PayInfoList info={t.pay_info!} />
             </div>
           )}
 
-          {t.status === 'pending' && payRows.length === 0 && (
+          {t.status === 'pending' && !hasPayInfo && (
             <div className="ticket-pending">
               <p>
                 <Clock size={16} />{' '}
@@ -321,6 +288,21 @@ export default function PublicTicket() {
               <summary>退費規定</summary>
               <p>{t.refund_policy}</p>
             </details>
+          )}
+
+          {/* 夥伴常從名單打開別人的票，不顯示，避免誤加到自己的帳號 */}
+          {!isStaff(profile?.role) && (
+            <p className="center small-text">
+              {saved ? (
+                <span className="muted">
+                  可以在 <Link to="/my" className="link">我的報名</Link> 找到這張票
+                </span>
+              ) : (
+                <button type="button" className="link-button small-text" onClick={keep}>
+                  加到我的報名
+                </button>
+              )}
+            </p>
           )}
 
           {isMember && valid && (
