@@ -169,6 +169,9 @@ export function SiteShell({
         <MemberLink to="/street" className="site-nav-link">
           <Gamepad2 size={16} /> 遊戲
         </MemberLink>
+        <Link to="/my" className="site-nav-link">
+          <Ticket size={16} /> 我的報名
+        </Link>
         <Link to="/site/updates" className="site-nav-link">
           <Megaphone size={16} /> 更新
         </Link>
