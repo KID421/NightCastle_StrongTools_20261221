@@ -19,6 +19,7 @@ import { useStreetStats } from '../lib/streetStats'
 import { dueState, duration, relativeDue, shortDate, twd } from '../lib/date'
 import { roleLabel } from '../lib/members'
 import Avatar from '../components/Avatar'
+import BadgeWall from '../components/BadgeWall'
 import CoinHistory from '../components/CoinHistory'
 
 interface MyLoan {
@@ -151,6 +152,8 @@ export default function Me() {
           value={street && `${street.sausages.toLocaleString('zh-TW')} 根`}
         />
       </div>
+
+      <BadgeWall />
 
       <div className="dash">
         <div className="panel">
