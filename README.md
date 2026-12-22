@@ -55,13 +55,13 @@
 6. 電子發票（付款成功自動開立、退費作廢或折讓）：沒設定時用綠界公開的發票測試帳號。正式開立要另外申請綠界電子發票服務，並新增 `ECPAY_INVOICE_MERCHANT_ID`、`ECPAY_INVOICE_HASH_KEY`、`ECPAY_INVOICE_HASH_IV`、`ECPAY_INVOICE_STAGE` = `0`。設定頁可關閉自動開立。
 7. 信用卡退費在報名名單按「退費」→「綠界刷退」；ATM／超商付款請自行匯回，在同一處記錄「待匯回／已匯回」。
 
-### Discord 同步（活動、公告、人數）
-先在 SQL Editor 執行 `0035_discord_sync.sql`（在 0034 之後），再設定機器人：
+### Discord 同步（活動、人數）
+先在 SQL Editor 依序執行 `0035_discord_sync.sql`、`0036_discord_daily.sql`，再設定機器人：
 
-1. [Discord Developer Portal](https://discord.com/developers/applications) 打開登入用的同一個 Application → **Bot**：按 **Reset Token** 複製 Token；打開 **Message Content Intent**（讀公告內容需要）。
+1. [Discord Developer Portal](https://discord.com/developers/applications) 打開登入用的同一個 Application → **Bot**：按 **Reset Token** 複製 Token。三個 Privileged Gateway Intents 都不用打開。
 2. Supabase **Edge Functions → Secrets** 新增 `DISCORD_BOT_TOKEN`。Token 不要貼到網站、程式碼或聊天室。
 3. **Edge Functions → Deploy a new function → Via Editor**，名稱填 `discord-sync`，貼上 `supabase/functions/discord-sync/index.ts` → **Deploy**，再把 **Verify JWT** 關掉（函式自己檢查身分）。
-4. 網站「通知設定」→「Discord 同步」：按「檢查連線」→「邀請機器人」→ 再檢查一次 → 勾選公告頻道 → 打開同步 → 儲存。
+4. 網站「通知設定」→「Discord 同步」：按「檢查連線」→「邀請機器人」→ 再檢查一次 → 打開同步 → 儲存。
 5. Developer Portal 的 **General Information → Privacy Policy URL** 填 `https://kid421.github.io/NightCastle_StrongTools_20261221/#/site/privacy`。
 
 ### 2. Discord 登入
@@ -115,7 +115,8 @@
 - **夜城街道手機版**：自動橫向滿版（直拿時畫面轉 90 度，鎖定直向也能玩），虛擬搖桿走路、半透明圓角按鈕跳躍；Android 可全螢幕；按「離開」回到一般頁面
 - **夜城街道語音**：按一下語音按鈕，街上的人都聽得到；2 秒內連續按會累積連擊次數並顯示在頭上；可調音量或靜音；管理員在「通知設定」新增、改名、排序、調音量、停用、換檔、刪除語音
 - **版本號與開發日誌**：側邊欄最下方顯示目前版本，點開 `#/changelog` 看每一版的更新內容；有新版本時出現小圓點
-- **Discord 同步**：每 5 分鐘讀取夜城 Discord 的活動（行事曆、官網）、指定公告頻道的貼文（最新消息、官網）與人數（官網、數據洞察）；在 Discord 編輯或刪除公告，平台也會跟著更新；非公開頻道的內容不會自動出現在官網
+- **Discord 同步**：每天晚上 8 點讀取夜城 Discord 的活動（行事曆、官網）與人數（官網、數據洞察），管理員可以隨時「立即同步」；不讀取任何訊息，活動結束 90 天後刪除
+  - 不做的事（Discord 開發者政策與條款有疑慮）：自動轉貼訊息或公告、備份聊天、分析個人發言、用訊息訓練 AI
 - **隱私權政策**：`#/site/privacy`，官網頁尾有連結；蒐集的資料有變動時要一起更新
 - **數據洞察**：`#/insights`（只有管理員），版面參考 Discord 伺服器洞察：訪客、造訪、瀏覽、點擊、登入、平均停留時間的趨勢與前期比較，熱門頁面、上線時段熱力圖、訪客身份、第一次來與回訪、裝置、來源、每位成員的使用狀況；可選日期與對象、匯出 CSV。閒置 30 分鐘或跨日算新的一次造訪；切走分頁或閒置超過 5 分鐘不算停留；不記錄 IP、點擊內容與票券代碼；資料保留一年，一天最多記 5000 次造訪
 - **編輯紀錄**：`#/activity` 列出全站誰在什麼時候新增、修改、刪除了什麼（修改會顯示舊值 → 新值），可依人、項目、動作、日期篩選或搜尋名稱；同一人 10 分鐘內連續改同一欄位會併成一筆（記帳不合併）；不記錄投票選擇、問卷回覆、評分、報名者聯絡方式與 Webhook 網址

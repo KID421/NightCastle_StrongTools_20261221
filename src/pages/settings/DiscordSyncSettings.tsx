@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { CheckCircle2, Lock, RefreshCw, TriangleAlert, UserPlus, XCircle } from 'lucide-react'
+import { CheckCircle2, RefreshCw, TriangleAlert, UserPlus, XCircle } from 'lucide-react'
 import { supabase, supabaseAnonKey, supabaseUrl } from '../../lib/supabase'
 import { formatDateTime } from '../../lib/date'
 import { useUI } from '../../lib/ui'
 
 interface SyncSettings {
   enabled: boolean
-  channel_ids: string[]
   events_public: boolean
-  posts_public: boolean
   counts_public: boolean
 }
 
@@ -16,8 +14,6 @@ interface SyncState {
   app_id: string | null
   bot_name: string | null
   guild_name: string | null
-  can_read_messages: boolean
-  channels: { id: string; name: string; news: boolean; private: boolean }[]
   members: number | null
   online: number | null
   last_run_at: string | null
@@ -26,18 +22,17 @@ interface SyncState {
   warnings: string[]
 }
 
-// 檢視頻道＋讀取訊息歷史，機器人只需要這兩個權限
-const PERMISSIONS = 1024 + 65536
+// 檢視頻道：判斷活動辦在公開還是非公開頻道，機器人只需要這個權限
+const PERMISSIONS = 1024
 const STATE_COLUMNS =
-  'app_id, bot_name, guild_name, can_read_messages, channels, members, online, last_run_at, last_ok_at, error, warnings'
+  'app_id, bot_name, guild_name, members, online, last_run_at, last_ok_at, error, warnings'
 
-const toggles: { key: 'events_public' | 'posts_public' | 'counts_public'; label: string; hint: string }[] = [
+const toggles: { key: 'events_public' | 'counts_public'; label: string; hint: string }[] = [
   { key: 'events_public', label: '官網顯示 Discord 活動', hint: '辦在非公開頻道的活動不會顯示；單一活動可以在行事曆點開後隱藏' },
-  { key: 'posts_public', label: '公告自動公開到官網', hint: '只影響之後匯入的公告；非公開頻道的公告不會自動公開' },
-  { key: 'counts_public', label: '官網顯示成員與在線人數', hint: 'Discord 提供的約略人數' },
+  { key: 'counts_public', label: '官網顯示成員人數', hint: 'Discord 提供的約略人數' },
 ]
 
-async function callSync(): Promise<{ enabled: boolean; events: number; posts: number; more: boolean }> {
+async function callSync(): Promise<{ enabled: boolean; events: number }> {
   const { data: s } = await supabase.auth.getSession()
   let res: Response
   try {
@@ -59,7 +54,7 @@ async function callSync(): Promise<{ enabled: boolean; events: number; posts: nu
   return data
 }
 
-/** 從夜城 Discord 同步活動、公告、人數（0035） */
+/** 從夜城 Discord 同步活動與人數（0035、0036） */
 export default function DiscordSyncSettings() {
   const { toast } = useUI()
   const [s, setS] = useState<SyncSettings | null>(null)
@@ -76,7 +71,7 @@ export default function DiscordSyncSettings() {
   useEffect(() => {
     void supabase
       .from('discord_sync')
-      .select('enabled, channel_ids, events_public, posts_public, counts_public')
+      .select('enabled, events_public, counts_public')
       .maybeSingle()
       .then(({ data, error }) => {
         if (error || !data) setMissing(true)
@@ -93,7 +88,7 @@ export default function DiscordSyncSettings() {
       toast(
         !r.enabled
           ? '連線正常'
-          : `同步完成：${r.events} 個活動，更新 ${r.posts} 則公告${r.more ? '，其餘的 5 分鐘內會接著匯入' : ''}`,
+          : `同步完成，目前有 ${r.events} 個活動`,
       )
     } catch (e) {
       setError((e as Error).message)
@@ -122,7 +117,7 @@ export default function DiscordSyncSettings() {
       </span>
       <div className="settings-text">
         <strong>Discord 同步</strong>
-        <small className="muted">每 5 分鐘從夜城 Discord 讀取活動、公告和人數，更新到行事曆、最新消息與官網</small>
+        <small className="muted">每天晚上 8 點讀取夜城 Discord 的活動和人數，更新到行事曆與官網。不讀取任何訊息</small>
       </div>
       {s && (
         <label className="switch">
@@ -153,8 +148,6 @@ export default function DiscordSyncSettings() {
   const invite = state?.app_id
     ? `https://discord.com/oauth2/authorize?client_id=${state.app_id}&scope=bot&permissions=${PERMISSIONS}`
     : null
-  const toggleChannel = (id: string, on: boolean) =>
-    setS({ ...s, channel_ids: on ? [...s.channel_ids, id] : s.channel_ids.filter((x) => x !== id) })
 
   return (
     <div className="panel settings-block">
@@ -202,45 +195,13 @@ export default function DiscordSyncSettings() {
             </a>
             ，打開夜城登入用的那個應用程式，選左側「Bot」。
           </li>
-          <li>按「Reset Token」並複製 Token。同一頁往下，打開「Message Content Intent」並儲存。</li>
+          <li>按「Reset Token」並複製 Token。同一頁的三個 Privileged Gateway Intents 都不用打開。</li>
           <li>到 Supabase 的 Edge Functions → Secrets，新增 DISCORD_BOT_TOKEN，值貼上 Token。Token 等於機器人的密碼，不要貼到其他地方。</li>
           <li>在 Edge Functions 新增名為 discord-sync 的函式，貼上程式後部署，再把 Verify JWT 關掉。</li>
           <li>確認上方「夜城 Discord 伺服器」已填伺服器 ID，按「檢查連線」，再按「邀請機器人」加入夜城，最後再檢查一次。</li>
-          <li>勾選公告頻道，打開右上角的開關，按「儲存同步設定」。</li>
+          <li>打開右上角的開關，按「儲存同步設定」。臨時新增或取消活動時，可以按「立即同步」馬上更新。</li>
         </ol>
       </details>
-
-      {state && state.channels.length > 0 && (
-        <>
-          <span className="prop-label">公告頻道</span>
-          {!state.can_read_messages && (
-            <p className="warn-text small-text dc-status">
-              <TriangleAlert size={15} /> 還讀不到公告內容，請在 Developer Portal 的 Bot 頁打開「Message Content Intent」。
-            </p>
-          )}
-          <div className="dc-channels">
-            {state.channels.map((c) => (
-              <label key={c.id} className="check">
-                <input
-                  type="checkbox"
-                  checked={s.channel_ids.includes(c.id)}
-                  onChange={(e) => toggleChannel(c.id, e.target.checked)}
-                />
-                #{c.name}
-                {c.news && <span className="tag info">公告</span>}
-                {c.private && (
-                  <span className="tag warn" title="不是所有成員都看得到這個頻道">
-                    <Lock size={11} /> 非公開
-                  </span>
-                )}
-              </label>
-            ))}
-          </div>
-          <p className="muted small-text">
-            勾選的頻道會先匯入最近 20 則，之後的新貼文自動變成「最新消息」，登入的成員都看得到。在 Discord 編輯或刪除，平台也會跟著更新。沒勾的頻道不會讀取。
-          </p>
-        </>
-      )}
 
       {toggles.map((t) => (
         <label key={t.key} className="settings-row clickable">

@@ -199,10 +199,6 @@ export interface ProjectPost {
   cover: string | null
   /** 公開到官網（0019） */
   is_public?: boolean
-  /** 從 Discord 公告頻道同步進來的（0035） */
-  source?: 'discord' | null
-  source_url?: string | null
-  source_author?: string | null
   happened_on: string
   author_id: string | null
   created_at: string

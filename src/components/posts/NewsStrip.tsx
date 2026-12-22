@@ -16,7 +16,7 @@ export default function NewsStrip() {
   const load = useCallback(async () => {
     const { data } = await supabase
       .from('project_posts')
-      .select('*')
+      .select('id, title, body, pinned, tags, happened_on, author_id, created_at')
       .is('project_id', null)
       .order('pinned', { ascending: false })
       .order('happened_on', { ascending: false })
@@ -54,7 +54,7 @@ export default function NewsStrip() {
                 </span>
                 <span className="news-excerpt muted">{excerpt(n.body, 60)}</span>
                 <span className="news-meta muted small-text">
-                  <Avatar profile={author} size={16} /> {author?.display_name ?? n.source_author ?? ''} · {shortDate(n.happened_on)}
+                  <Avatar profile={author} size={16} /> {author?.display_name ?? ''} · {shortDate(n.happened_on)}
                 </span>
               </Link>
             </li>

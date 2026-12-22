@@ -64,10 +64,10 @@ export default function DiscordTab({ from, to }: { from: string; to: string }) {
       {chart(
         'members',
         '伺服器成員',
-        known.length > 1 ? `${slotLabel(known[0].day, false)} 到現在${diff === 0 ? '人數持平' : diff > 0 ? `增加 ${num(diff)} 人` : `減少 ${num(-diff)} 人`}` : '每天最後一次讀到的人數',
+        known.length > 1 ? `${slotLabel(known[0].day, false)} 到現在${diff === 0 ? '人數持平' : diff > 0 ? `增加 ${num(diff)} 人` : `減少 ${num(-diff)} 人`}` : '每天讀到的人數',
         'var(--accent)',
       )}
-      {chart('online', '同時在線最高人數', '每天在線人數的最高點', '#00a888')}
+      {chart('online', '在線人數', '每天同步時的在線人數，平常是晚上 8 點', '#00a888')}
       <p className="muted ins-foot">
         人數是 Discord 提供的約略值，從 {new Date(data!.since!).toLocaleDateString('zh-TW')} 開始記錄，之前的數字無法補回。
       </p>
