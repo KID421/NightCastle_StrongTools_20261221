@@ -18,6 +18,11 @@ import { useUI } from '../../lib/ui'
 import Drawer from '../../components/Drawer'
 import CoverPicker from '../../components/CoverPicker'
 import SortHandle from '../../components/SortHandle'
+import Avatar from '../../components/Avatar'
+import MemberPicker from '../../components/MemberPicker'
+import MentionTextarea from '../../components/MentionTextarea'
+import { useMembers } from '../../lib/members'
+import { tokenize } from '../../lib/mentions'
 import '../draw.css'
 
 type Person = Pick<Registration, 'id' | 'name' | 'discord' | 'ticket_name' | 'checked_in_at'>
@@ -25,8 +30,27 @@ interface Named {
   id: string
   name: string
 }
+interface Guest extends Named {
+  /** 平台成員（0044）；手打的名字沒有 */
+  member_id?: string | null
+}
 interface Exclusion extends Named {
   registration_id: string
+}
+
+/** 輸入框內容 → 手打的名字與 @ 標記的成員 */
+function parseNames(text: string) {
+  const members = new Set<string>()
+  let rest = ''
+  for (const t of tokenize(text)) {
+    if (t.type === 'mention') {
+      members.add(t.id)
+      rest += '\n' // 標記前後的文字是不同的名字
+    } else if (t.type === 'br') rest += '\n'
+    else rest += t.type === 'text' ? t.text : t.type === 'tag' ? `#${t.tag}` : t.url
+  }
+  const names = rest.split(/[\n,，、]/).map((n) => n.trim())
+  return { names: [...new Set(names.filter(Boolean))], members: [...members] }
 }
 
 const time = (iso: string) =>
@@ -37,12 +61,15 @@ export default function DrawTab({ project, isAdmin }: { project: Project; isAdmi
   const { data, error, reload, saveSettings } = useRaffle(project.id)
   const [tickets, setTickets] = useState<Pick<TicketType, 'id' | 'name'>[]>([])
   const [people, setPeople] = useState<Person[]>([])
-  const [guests, setGuests] = useState<Named[]>([])
+  const [guests, setGuests] = useState<Guest[]>([])
   const [excluded, setExcluded] = useState<Exclusion[]>([])
   const [editing, setEditing] = useState<Partial<RafflePrize> | null>(null)
   const [counts, setCounts] = useState<Record<string, number>>({})
   const [busy, setBusy] = useState(false)
-  const [names, setNames] = useState('')
+  const [text, setText] = useState('')
+  const [fieldKey, setFieldKey] = useState(0) // 換 key 清空輸入框
+  const [picked, setPicked] = useState<string[]>([])
+  const members = useMembers(true)
   const [query, setQuery] = useState('')
 
   const loadPeople = useCallback(async () => {
@@ -54,12 +81,12 @@ export default function DrawTab({ project, isAdmin }: { project: Project; isAdmi
         .eq('project_id', project.id)
         .in('status', ['paid', 'free'])
         .order('name'),
-      supabase.from('raffle_guests').select('id,name').eq('project_id', project.id).order('created_at'),
+      supabase.from('raffle_guests').select('*').eq('project_id', project.id).order('created_at'),
       supabase.from('raffle_exclusions').select('id,name,registration_id').eq('project_id', project.id).order('created_at'),
     ])
     setTickets(t.data ?? [])
     setPeople((r.data as Person[]) ?? [])
-    setGuests(g.data ?? [])
+    setGuests((g.data as Guest[]) ?? [])
     setExcluded((x.data as Exclusion[]) ?? [])
   }, [project.id])
   useEffect(() => {
@@ -141,24 +168,42 @@ export default function DrawTab({ project, isAdmin }: { project: Project; isAdmi
     refresh()
   }
 
-  const addGuests = async () => {
-    const list = [...new Set(names.split(/[\n,，、]/).map((n) => n.trim()).filter(Boolean))]
-    if (!list.length) return
-    const long = list.find((n) => [...n].length > 50)
-    if (long) return toast(`「${long.slice(0, 12)}…」太長，每個名字最多 50 字`, 'error')
-    const ok = await run(
-      supabase.from('raffle_guests').upsert(
-        list.map((name) => ({ project_id: project.id, name })),
-        { onConflict: 'project_id,name', ignoreDuplicates: true },
-      ),
-      `已加入 ${list.length} 個名字`,
-    )
-    if (ok) setNames('')
+  const add = async (names: string[], members: string[]) => {
+    const long = names.find((n) => [...n].length > 50)
+    if (long) {
+      toast(`「${[...long].slice(0, 12).join('')}…」太長，每個名字最多 50 字`, 'error')
+      return false
+    }
+    const { data, error } = await supabase.rpc('raffle_add', {
+      p_project: project.id,
+      p_names: names,
+      p_members: members,
+    })
+    refresh()
+    if (error) {
+      toast(error.code === 'PGRST202' ? '請管理員先在 Supabase 執行 0044_raffle_members' : error.message, 'error')
+      return false
+    }
+    toast(data ? `已加入 ${data} 位` : '這些人都已經在名單上', data ? 'success' : 'info')
+    return true
+  }
+
+  const addTyped = async () => {
+    const { names, members } = parseNames(text)
+    if (!names.length && !members.length) return
+    if (await add(names, members)) {
+      setText('')
+      setFieldKey((k) => k + 1)
+    }
+  }
+
+  const addPicked = async () => {
+    if (await add([], picked)) setPicked([])
   }
 
   const clearGuests = async () => {
     const ok = await confirm({
-      title: `移除手動加入的 ${guests.length} 個名字？`,
+      title: `移除加入的 ${guests.length} 位？`,
       body: '已經抽出的中獎紀錄會保留。',
       danger: true,
       okLabel: '移除',
@@ -244,7 +289,7 @@ export default function DrawTab({ project, isAdmin }: { project: Project; isAdmi
         <div>
           <strong>{current ? `${pool.length} 人可以抽「${current.name}」` : `${pool.length} 人可以抽`}</strong>
           <p className="muted small-text">
-            報到 {checked} 人・手動加入 {guests.length} 人・已抽出 {won.length} / {total} 份
+            報到 {checked} 人・另外加入 {guests.length} 人・已抽出 {won.length} / {total} 份
           </p>
         </div>
         <a
@@ -418,18 +463,32 @@ export default function DrawTab({ project, isAdmin }: { project: Project; isAdmi
               </div>
             )}
 
-            <label className="prop-label" htmlFor="draw-names">
-              手動加入名字（沒有在平台報名的來賓）
-            </label>
-            <textarea
-              id="draw-names"
+            <span className="prop-label">從平台成員挑選加入</span>
+            <div className="draw-pick">
+              <MemberPicker
+                members={members.filter((m) => !guests.some((g) => g.member_id === m.id))}
+                value={picked}
+                onChange={setPicked}
+                placeholder="選擇成員"
+                noun="成員"
+                ranked={false}
+              />
+              <button className="small" disabled={!picked.length} onClick={addPicked}>
+                <Plus size={14} /> 加入{picked.length > 0 && ` ${picked.length} 位`}
+              </button>
+            </div>
+
+            <span className="prop-label">輸入名字，或用 @ 標記成員</span>
+            <MentionTextarea
+              key={fieldKey}
+              members={members}
+              value={text}
+              onChange={setText}
               rows={3}
-              placeholder="一行一個名字，可以直接貼上整份名單"
-              value={names}
-              onChange={(e) => setNames(e.target.value)}
+              placeholder="@ 標記成員；其他來賓一行一個名字，可以貼上整份名單"
             />
-            <div className="row-left">
-              <button className="small" disabled={!names.trim()} onClick={addGuests}>
+            <div className="row-left draw-add">
+              <button className="small" disabled={!text.trim()} onClick={addTyped}>
                 <Plus size={14} /> 加入名單
               </button>
               {guests.length > 0 && (
@@ -438,12 +497,13 @@ export default function DrawTab({ project, isAdmin }: { project: Project; isAdmi
                 </button>
               )}
             </div>
-            <p className="muted small-text hint">和已報到的人同名時只算一次，避免有人多一次機會。</p>
+            <p className="muted small-text hint">加入的人不用報到就能抽。如果同一個人也有報到，只算一次。</p>
             {guests.length > 0 && (
               <div className="draw-chips">
                 {guests.map((g) => (
                   <span key={g.id} className="chip">
-                    {g.name}
+                    {g.member_id && <Avatar profile={members.find((m) => m.id === g.member_id)} size={18} />}
+                    {members.find((m) => m.id === g.member_id)?.display_name ?? g.name}
                     <button
                       className="icon-btn"
                       aria-label={`移除 ${g.name}`}
