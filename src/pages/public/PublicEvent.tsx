@@ -4,9 +4,10 @@ import { CalendarDays, Clock, MapPin, Ticket } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { colorHex } from '../../lib/colors'
 import { projectDates } from '../../lib/projects'
-import { goToPayment } from '../../lib/registration'
+import { goToPayment, invoiceError } from '../../lib/registration'
+import InvoiceFields from '../../components/InvoiceFields'
 import { twd } from '../../lib/date'
-import type { RegQuestion } from '../../lib/supabase'
+import type { InvoiceInfo, RegQuestion } from '../../lib/supabase'
 
 interface PublicTicket {
   id: string
@@ -33,6 +34,8 @@ interface PublicEventData {
   questions?: RegQuestion[]
   refund_policy?: string | null
   has_codes?: boolean
+  offline_pay?: boolean
+  invoice?: boolean
 }
 
 const fmt = (iso: string) =>
@@ -54,6 +57,7 @@ export default function PublicEvent() {
   const [agree, setAgree] = useState(false)
   const [agreeRefund, setAgreeRefund] = useState(false)
   const [answers, setAnswers] = useState<Record<string, string>>({})
+  const [invoice, setInvoice] = useState<InvoiceInfo>({ type: 'member' })
   const [code, setCode] = useState('')
   const [codeInfo, setCodeInfo] = useState<{ code: string; ticket: string; discount: number; amount: number } | null>(
     null,
@@ -112,6 +116,11 @@ export default function PublicEvent() {
     for (const q of ev.questions ?? []) {
       if (q.required && !answers[q.id]?.trim()) return setError(`請回答「${q.label}」`)
     }
+    const needInvoice = ev.invoice !== false && chosen.price > 0
+    if (needInvoice) {
+      const invErr = invoiceError(invoice)
+      if (invErr) return setError(invErr)
+    }
     if (ev.refund_policy && !agreeRefund) return setError('請勾選同意退費規定')
     if (!agree) return setError('請勾選同意個人資料使用說明')
     setBusy(true)
@@ -132,6 +141,17 @@ export default function PublicEvent() {
       return setError(error.message)
     }
     const r = data as { token: string; status: string }
+    if (needInvoice) {
+      const { error: invError } = await supabase.rpc('set_registration_invoice', {
+        p_token: r.token,
+        p_invoice: invoice,
+      })
+      if (invError) {
+        setBusy(false)
+        setError(`${invError.message}（報名已保留，可在票券頁修改發票資訊）`)
+        return navigate(`/r/${r.token}`)
+      }
+    }
     if (r.status === 'free' || r.status === 'waitlist') return navigate(`/r/${r.token}`)
     try {
       await goToPayment(r.token)
@@ -343,6 +363,13 @@ export default function PublicEvent() {
               </div>
             )}
 
+            {ev.invoice !== false && chosen && chosen.price > 0 && (
+              <>
+                <h3>發票</h3>
+                <InvoiceFields value={invoice} onChange={setInvoice} />
+              </>
+            )}
+
             {ev.refund_policy && (
               <div className="refund-policy">
                 <strong>退費規定</strong>
@@ -375,7 +402,9 @@ export default function PublicEvent() {
             )}
             {chosen && price > 0 && !joiningWaitlist && (
               <p className="muted small-text center">
-                付款由綠界科技處理，可用信用卡、網路 ATM、行動支付等方式。名額保留 30 分鐘。
+                {ev.offline_pay
+                  ? '付款由綠界科技處理，可用信用卡、ATM 轉帳、超商代碼、行動支付等方式。選 ATM 或超商的話，名額會保留到繳費期限。'
+                  : '付款由綠界科技處理，可用信用卡、網路 ATM、行動支付等方式。名額保留 30 分鐘。'}
               </p>
             )}
           </form>

@@ -1,4 +1,4 @@
-import { supabaseAnonKey, supabaseUrl, type RegStatus } from './supabase'
+import { supabase, supabaseAnonKey, supabaseUrl, type InvoiceInfo, type PayInfo, type RegStatus } from './supabase'
 
 export const regStatuses: Record<RegStatus | 'expired', { label: string; tone: string }> = {
   pending: { label: '待付款', tone: 'warn' },
@@ -17,6 +17,21 @@ export const payBefore = (r: { created_at: string; hold_until?: string | null })
 /** 超過付款期限沒付款的報名視為逾時（名額會釋出） */
 export const isExpired = (r: { status: string; created_at: string; hold_until?: string | null }) =>
   r.status === 'pending' && Date.now() > payBefore(r)
+
+/** 名單上顯示的狀態（加上待匯回、ATM／超商待繳費） */
+export function regBadge(r: {
+  status: RegStatus
+  created_at: string
+  hold_until?: string | null
+  pay_info?: PayInfo | null
+  refund_status?: string | null
+}) {
+  if (r.status === 'refunded' && r.refund_status === 'pending') return { label: '待匯回退款', tone: 'warn' }
+  if (isExpired(r)) return regStatuses.expired
+  if (r.status === 'pending' && r.pay_info)
+    return { label: r.pay_info.vAccount ? '待 ATM 繳費' : '待超商繳費', tone: 'warn' }
+  return regStatuses[r.status]
+}
 
 /** 網站上公開報名頁與票券頁的網址 */
 export const siteBase = () => `${location.origin}${location.pathname}`
@@ -40,7 +55,15 @@ export async function goToPayment(token: string) {
     throw new Error('連不到付款服務，請確認已部署 ecpay Edge Function')
   }
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data.error ?? `付款服務錯誤（${res.status}），請確認已部署 ecpay Edge Function`)
+  if (!res.ok) {
+    // 已經取得 ATM 帳號／超商代碼：回票券頁看繳費資訊
+    if (data.pay_info) {
+      location.hash = `#/r/${token}`
+      location.reload()
+      return
+    }
+    throw new Error(data.error ?? `付款服務錯誤（${res.status}），請確認已部署 ecpay Edge Function`)
+  }
   const form = document.createElement('form')
   form.method = 'POST'
   form.action = data.action
@@ -54,3 +77,88 @@ export async function goToPayment(token: string) {
   document.body.appendChild(form)
   form.submit()
 }
+
+/** 管理員呼叫 ecpay Edge Function（刷退、補開／作廢／折讓發票），會帶上登入憑證 */
+export async function ecpayAdmin<T = Record<string, unknown>>(
+  action: string,
+  body: Record<string, unknown>,
+): Promise<T> {
+  const { data: s } = await supabase.auth.getSession()
+  let res: Response
+  try {
+    res = await fetch(`${supabaseUrl}/functions/v1/ecpay?action=${action}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: supabaseAnonKey,
+        Authorization: `Bearer ${s.session?.access_token ?? ''}`,
+      },
+      body: JSON.stringify(body),
+    })
+  } catch {
+    throw new Error('連不到付款服務，請確認已部署最新版 ecpay Edge Function')
+  }
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.error ?? `付款服務錯誤（${res.status}）`)
+  return data as T
+}
+
+/** 發票類型 */
+export const invoiceTypes: { value: InvoiceInfo['type']; label: string; hint: string }[] = [
+  { value: 'member', label: '電子發票（寄到 Email）', hint: '存在綠界會員載具，中獎會通知你' },
+  { value: 'mobile', label: '手機條碼載具', hint: '「/」開頭共 8 碼' },
+  { value: 'cdc', label: '自然人憑證', hint: '2 個英文字母加 14 個數字' },
+  { value: 'donate', label: '捐贈發票', hint: '填受贈單位的愛心碼' },
+  { value: 'company', label: '公司報帳（統一編號）', hint: '會開立紙本證明聯寄送' },
+]
+
+export function invoiceLabel(i: InvoiceInfo | null | undefined) {
+  if (!i || i.type === 'member') return '電子發票（Email）'
+  if (i.type === 'mobile') return `手機條碼 ${i.carrier}`
+  if (i.type === 'cdc') return `自然人憑證 ${i.carrier}`
+  if (i.type === 'donate') return `捐贈（愛心碼 ${i.love_code}）`
+  if (i.type === 'company') return `統編 ${i.tax_id}・${i.title}`
+  return ''
+}
+
+/** 統一編號檢查（財政部新制：加權和可被 5 整除） */
+export function validTaxId(v: string) {
+  if (!/^\d{8}$/.test(v)) return false
+  const w = [1, 2, 1, 2, 1, 2, 4, 1]
+  let sum = 0
+  for (let i = 0; i < 8; i++) {
+    const x = Number(v[i]) * w[i]
+    sum += Math.floor(x / 10) + (x % 10)
+  }
+  return sum % 5 === 0 || (v[6] === '7' && (sum + 1) % 5 === 0)
+}
+
+/** 前端先檢查發票資訊，回傳錯誤訊息或 null */
+export function invoiceError(i: InvoiceInfo): string | null {
+  if (i.type === 'mobile' && !/^\/[0-9A-Z.+-]{7}$/.test(i.carrier.trim().toUpperCase()))
+    return '手機條碼格式是「/」加 7 碼英數字'
+  if (i.type === 'cdc' && !/^[A-Z]{2}\d{14}$/.test(i.carrier.trim().toUpperCase()))
+    return '自然人憑證條碼是 2 個英文字母加 14 個數字'
+  if (i.type === 'donate' && !/^\d{3,7}$/.test(i.love_code.trim())) return '愛心碼是 3 到 7 位數字'
+  if (i.type === 'company') {
+    if (!validTaxId(i.tax_id.trim())) return '統一編號不正確'
+    if (!i.title.trim()) return '請填寫公司抬頭'
+    if (!i.address.trim()) return '請填寫發票寄送地址'
+  }
+  return null
+}
+
+/** ATM／超商繳費資訊的顯示文字 */
+export function payInfoRows(p: PayInfo): [string, string][] {
+  const rows: [string, string][] = []
+  if (p.vAccount) {
+    rows.push(['付款方式', 'ATM 轉帳'], ['銀行代碼', p.BankCode ?? ''], ['虛擬帳號', p.vAccount])
+  } else if (p.PaymentNo) {
+    rows.push(['付款方式', '超商代碼繳費'], ['繳費代碼', p.PaymentNo])
+  }
+  if (p.TradeAmt) rows.push(['金額', `NT$ ${Number(p.TradeAmt).toLocaleString()}`])
+  if (p.ExpireDate) rows.push(['繳費期限', p.vAccount ? `${p.ExpireDate} 23:59` : p.ExpireDate])
+  return rows
+}
+
+export const refundMethods = { card: '綠界刷退', transfer: '轉帳匯回', cash: '現金', other: '其他' } as const

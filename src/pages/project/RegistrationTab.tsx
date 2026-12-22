@@ -25,14 +25,15 @@ import {
   type RegStatus,
   type TicketType,
 } from '../../lib/supabase'
-import { eventUrl, isExpired, regStatuses, ticketUrl } from '../../lib/registration'
+import { eventUrl, isExpired, regBadge, ticketUrl, invoiceLabel, refundMethods } from '../../lib/registration'
 import { useRealtime } from '../../lib/realtime'
 import { twd } from '../../lib/date'
 import { useUI } from '../../lib/ui'
 import Drawer from '../../components/Drawer'
 import CheckInScanner from '../../components/CheckInScanner'
+import RegPayment from './RegPayment'
 
-type Filter = 'valid' | 'pending' | 'waitlist' | 'checked' | 'all'
+type Filter = 'valid' | 'pending' | 'waitlist' | 'checked' | 'refund' | 'all'
 
 const toLocalInput = (iso: string | null) => {
   if (!iso) return ''
@@ -92,7 +93,8 @@ export default function RegistrationTab({
   const [codes, setCodes] = useState<DiscountCode[]>([])
   const [codeUses, setCodeUses] = useState<Record<string, number>>({})
   const [editingCode, setEditingCode] = useState<Partial<DiscountCode> | null>(null)
-  const [refunding, setRefunding] = useState<{ amount: string; note: string } | null>(null)
+  const [offlinePay, setOfflinePay] = useState(project.reg_offline_pay ?? false)
+  const [offlineDays, setOfflineDays] = useState(project.reg_offline_days ?? 2)
   const dirty =
     enabled !== project.reg_enabled ||
     slug !== (project.reg_slug ?? '') ||
@@ -101,6 +103,8 @@ export default function RegistrationTab({
     accountId !== (project.reg_account_id ?? '') ||
     waitlist !== (project.reg_waitlist ?? false) ||
     refundPolicy !== (project.reg_refund_policy ?? '') ||
+    offlinePay !== (project.reg_offline_pay ?? false) ||
+    offlineDays !== (project.reg_offline_days ?? 2) ||
     JSON.stringify(questions) !== JSON.stringify(project.reg_questions ?? [])
 
   const load = useCallback(async () => {
@@ -144,6 +148,8 @@ export default function RegistrationTab({
   const checked = valid.filter((r) => r.checked_in_at).length
   const pendingCount = regs.filter((r) => r.status === 'pending' && !isExpired(r)).length
   const waitCount = regs.filter((r) => r.status === 'waitlist').length
+  const refundCount = regs.filter((r) => r.status === 'refunded').length
+  const refundPending = regs.filter((r) => r.refund_status === 'pending').length
   const soldBy = (id: string) => valid.filter((r) => r.ticket_type_id === id).length
 
   const shown = useMemo(() => {
@@ -153,6 +159,7 @@ export default function RegistrationTab({
       if (filter === 'pending' && !(r.status === 'pending' && !isExpired(r))) return false
       if (filter === 'waitlist' && r.status !== 'waitlist') return false
       if (filter === 'checked' && !r.checked_in_at) return false
+      if (filter === 'refund' && r.status !== 'refunded') return false
       if (q && !`${r.name} ${r.email} ${r.phone ?? ''} ${r.discord ?? ''}`.toLowerCase().includes(q)) return false
       return true
     })
@@ -183,6 +190,8 @@ export default function RegistrationTab({
         reg_waitlist: waitlist,
         reg_refund_policy: refundPolicy.trim() || null,
         reg_questions: qs,
+        reg_offline_pay: offlinePay,
+        reg_offline_days: offlineDays,
       })
       .eq('id', project.id)
     if (error) return toast(error.code === '23505' ? '這個網址代稱已經被其他活動使用' : error.message, 'error')
@@ -218,23 +227,6 @@ export default function RegistrationTab({
       await navigator.clipboard.writeText(ticketUrl(res.token)).catch(() => undefined)
       toast(`已遞補 ${r.name}，票券連結已複製，請傳給對方付款`)
     } else toast(`已遞補 ${r.name}`)
-    setOpenReg(null)
-    void load()
-  }
-
-  const refund = async (r: Registration) => {
-    if (!refunding) return
-    const amount = Number(refunding.amount)
-    if (!Number.isFinite(amount) || amount < 0 || amount > r.amount)
-      return toast(`退費金額要在 0 到 ${r.amount} 之間`, 'error')
-    const { error } = await supabase.rpc('refund_registration', {
-      p_id: r.id,
-      p_amount: Math.round(amount),
-      p_note: refunding.note || null,
-    })
-    if (error) return toast(error.message, 'error')
-    toast(amount ? `已登記退費 ${twd(amount)}，並記入支出` : '已標記為退款')
-    setRefunding(null)
     setOpenReg(null)
     void load()
   }
@@ -276,6 +268,9 @@ export default function RegistrationTab({
         '折扣碼',
         '折抵',
         '退費金額',
+        '退費方式',
+        '退費狀態',
+        '發票',
         ...(project.reg_questions ?? []).map((q) => q.label),
       ].join(','),
       ...shown.map((r) =>
@@ -287,7 +282,7 @@ export default function RegistrationTab({
           r.discord ?? '',
           r.ticket_name,
           String(r.amount),
-          regStatuses[isExpired(r) ? 'expired' : r.status].label,
+          regBadge(r).label,
           r.paid_at ? new Date(r.paid_at).toLocaleString('zh-TW', { hour12: false }) : '',
           r.checked_in_at ? new Date(r.checked_in_at).toLocaleString('zh-TW', { hour12: false }) : '',
           r.note ?? '',
@@ -295,6 +290,9 @@ export default function RegistrationTab({
           r.discount_code ?? '',
           r.discount_amount ? String(r.discount_amount) : '',
           r.refund_amount != null ? String(r.refund_amount) : '',
+          r.refund_method ? refundMethods[r.refund_method] : '',
+          r.refund_status === 'pending' ? '待匯回' : r.refund_status === 'done' ? '已退款' : '',
+          r.amount ? invoiceLabel(r.invoice) : '',
           ...(project.reg_questions ?? []).map((q) => r.answers?.[q.id] ?? ''),
         ]
           .map(esc)
@@ -394,6 +392,30 @@ export default function RegistrationTab({
               <span />
             </label>
           </div>
+          <div className="settings-row">
+            <div className="settings-text">
+              <strong>開放 ATM 轉帳與超商代碼</strong>
+              <small className="muted">
+                沒有信用卡的人也能報名，名額會保留到繳費期限。退費要由你自己匯回（平台會記錄）。
+              </small>
+            </div>
+            <label className="switch">
+              <input type="checkbox" checked={offlinePay} onChange={(e) => setOfflinePay(e.target.checked)} />
+              <span />
+            </label>
+          </div>
+          {offlinePay && (
+            <div className="props">
+              <span className="prop-label">繳費期限</span>
+              <select value={offlineDays} onChange={(e) => setOfflineDays(Number(e.target.value))}>
+                {[1, 2, 3, 5, 7].map((d) => (
+                  <option key={d} value={d}>
+                    取號後 {d} 天內
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <span className="prop-label">報名問題（姓名、Email、手機、Discord 以外想問的）</span>
           <QuestionsEditor value={questions} onChange={setQuestions} />
           <span className="prop-label">退費規定（顯示在報名頁，報名者要勾選同意）</span>
@@ -510,6 +532,14 @@ export default function RegistrationTab({
               ['pending', `付款中 ${pendingCount}`],
               ...(waitCount || project.reg_waitlist ? [['waitlist', `候補 ${waitCount}`] as const] : []),
               ['checked', `已報到 ${checked}`],
+              ...(refundCount
+                ? [
+                    [
+                      'refund',
+                      refundPending ? `退費 ${refundCount}（${refundPending} 待匯回）` : `退費 ${refundCount}`,
+                    ] as const,
+                  ]
+                : []),
               ['all', '全部'],
             ] as const
           ).map(([k, label]) => (
@@ -550,7 +580,7 @@ export default function RegistrationTab({
               </tr>
             )}
             {shown.map((r) => {
-              const st = regStatuses[isExpired(r) ? 'expired' : r.status]
+              const st = regBadge(r)
               const ok = r.status === 'paid' || r.status === 'free'
               return (
                 <tr key={r.id} className="clickable" onClick={() => setOpenReg(r)}>
@@ -613,18 +643,10 @@ export default function RegistrationTab({
       )}
 
       {openReg && (
-        <Drawer
-          title="報名資料"
-          onClose={() => {
-            setOpenReg(null)
-            setRefunding(null)
-          }}
-        >
+        <Drawer title="報名資料" onClose={() => setOpenReg(null)}>
           <div className="reg-detail">
             <h2>{openReg.name}</h2>
-            <span className={`tag ${regStatuses[isExpired(openReg) ? 'expired' : openReg.status].tone}`}>
-              {regStatuses[isExpired(openReg) ? 'expired' : openReg.status].label}
-            </span>
+            <span className={`tag ${regBadge(openReg).tone}`}>{regBadge(openReg).label}</span>
             <dl className="kv">
               <dt>票種</dt>
               <dd>
@@ -657,16 +679,9 @@ export default function RegistrationTab({
               {openReg.hold_until && openReg.status === 'pending' && (
                 <>
                   <dt>付款期限</dt>
-                  <dd>{new Date(openReg.hold_until).toLocaleString('zh-TW', { hour12: false })}（候補遞補）</dd>
-                </>
-              )}
-              {openReg.refunded_at && (
-                <>
-                  <dt>退費</dt>
                   <dd>
-                    {twd(openReg.refund_amount ?? 0)} ·{' '}
-                    {new Date(openReg.refunded_at).toLocaleString('zh-TW', { hour12: false })}
-                    {openReg.refund_note && `・${openReg.refund_note}`}
+                    {new Date(openReg.hold_until).toLocaleString('zh-TW', { hour12: false })}
+                    {openReg.pay_info ? '（ATM／超商）' : '（候補遞補）'}
                   </dd>
                 </>
               )}
@@ -708,45 +723,17 @@ export default function RegistrationTab({
                   取消報名
                 </button>
               )}
-              {isAdmin && openReg.status === 'paid' && !refunding && (
-                <button
-                  className="ghost small danger"
-                  onClick={() => setRefunding({ amount: String(openReg.amount), note: '' })}
-                >
-                  退費
-                </button>
-              )}
             </div>
-            {refunding && (
-              <div className="refund-box">
-                <strong>登記退費</strong>
-                <p className="muted small-text">
-                  實際退款請到綠界廠商後台操作（信用卡可線上退刷）。這裡會把報名標記為已退款，並自動記一筆「報名退費」支出。
-                </p>
-                <div className="props">
-                  <span className="prop-label">退費金額</span>
-                  <input
-                    inputMode="numeric"
-                    value={refunding.amount}
-                    onChange={(e) => setRefunding({ ...refunding, amount: e.target.value.replace(/[^\d]/g, '') })}
-                  />
-                  <span className="prop-label">原因</span>
-                  <input
-                    placeholder="例：活動 14 天前取消，全額退費"
-                    value={refunding.note}
-                    onChange={(e) => setRefunding({ ...refunding, note: e.target.value })}
-                  />
-                </div>
-                <div className="row-left">
-                  <button className="danger-solid" onClick={() => refund(openReg)}>
-                    確認退費
-                  </button>
-                  <button className="ghost" onClick={() => setRefunding(null)}>
-                    取消
-                  </button>
-                </div>
-              </div>
-            )}
+            <RegPayment
+              key={openReg.id}
+              reg={openReg}
+              accounts={accounts}
+              isAdmin={isAdmin}
+              onChanged={() => {
+                setOpenReg(null)
+                void load()
+              }}
+            />
           </div>
         </Drawer>
       )}
