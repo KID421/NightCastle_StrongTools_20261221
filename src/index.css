@@ -1642,3 +1642,14 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
   .ins-table-wrap th, .ins-table-wrap td { padding-inline: 0.7rem; }
   .ins-table-wrap.tall td:first-child, .ins-table-wrap.tall th:first-child { position: sticky; left: 0; background: var(--panel); z-index: 1; }
 }
+
+/* 香腸排行榜 */
+.sausage-board { list-style: none; margin: 0; padding: 0; columns: 2 300px; column-gap: 1rem; }
+.sausage-board li { display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0.85rem; margin-bottom: 0.5rem; break-inside: avoid; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.sausage-board li.me { border-color: var(--accent); background: var(--accent-soft); }
+.sausage-rank { width: 1.75rem; flex: none; text-align: center; font-variant-numeric: tabular-nums; color: var(--muted); }
+.sausage-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sausage-board strong { flex: none; font-variant-numeric: tabular-nums; }
+.sausage-head { flex-wrap: wrap; gap: 0.5rem; }
+.sausage-note { margin: -0.5rem 0 1rem; }
+.sausage-panel { margin-top: 1rem; }

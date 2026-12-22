@@ -9,6 +9,7 @@ import { joinPrivate, type ChannelState } from '../lib/online'
 import { duration } from '../lib/date'
 import { useStreetRecorder } from '../lib/streetStats'
 import { playSound, useStreetSounds, type StreetSound } from '../lib/sounds'
+import SausageBoard from '../components/SausageBoard'
 import SoundBoard from '../components/SoundBoard'
 import { JumpButton, Joystick, StreetHud, useMedia } from '../components/StreetTouch'
 import { createStreet, parseMove, COMBO_MS, EMOTES, FEAST_COMBO, STAR_TOTAL, type Person, type Street as Game } from '../lib/street'
@@ -348,6 +349,8 @@ export default function Street() {
         ))}
         {state === 'joined' && !others.length && !idle.length && <span className="muted">目前只有你在線</span>}
       </div>
+
+      <SausageBoard />
     </div>
   )
 }
