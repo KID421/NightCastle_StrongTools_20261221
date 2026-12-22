@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { ArrowBigUp, ArrowLeft, ArrowRight, RotateCcw, Star, Users, WifiOff } from 'lucide-react'
+import { ArrowBigUp, ArrowLeft, ArrowRight, Flame, RotateCcw, Star, Users, WifiOff } from 'lucide-react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { useUI } from '../lib/ui'
 import { joinPrivate, type ChannelState } from '../lib/online'
-import { createStreet, parseMove, EMOTES, STAR_TOTAL, type Person, type Street as Game } from '../lib/street'
+import { playSound, useStreetSounds, type StreetSound } from '../lib/sounds'
+import SoundBoard from '../components/SoundBoard'
+import { createStreet, parseMove, COMBO_MS, EMOTES, STAR_TOTAL, type Person, type Street as Game } from '../lib/street'
 
 const keyMap: Record<string, 'left' | 'right' | 'jump'> = {
   ArrowLeft: 'left',
@@ -17,6 +19,8 @@ const keyMap: Record<string, 'left' | 'right' | 'jump'> = {
   KeyW: 'jump',
   Space: 'jump',
 }
+
+const SOUND_GAP = 250 // 連打時最多每 0.25 秒送一次，合併期間按的次數
 
 /** 夜城街道：橫向卷軸小遊戲，看得到其他在線成員走動 */
 export default function Street() {
@@ -32,6 +36,14 @@ export default function Street() {
   const [walking, setWalking] = useState<string[]>([])
   const [people, setPeople] = useState<Record<string, Person>>({ [me]: profile! })
   const [stars, setStars] = useState(0)
+  const { sounds, error: soundError } = useStreetSounds()
+  const active = useMemo(() => sounds?.filter((s) => s.active) ?? null, [sounds])
+  const activeRef = useRef<StreetSound[]>([])
+  useEffect(() => {
+    activeRef.current = active ?? []
+  }, [active])
+  const combo = useRef({ n: 0, at: 0, queue: [] as string[], timer: undefined as ReturnType<typeof setTimeout> | undefined, sentAt: 0 })
+  const [best, setBest] = useState(0)
 
   // 遊戲與連線
   useEffect(() => {
@@ -62,6 +74,18 @@ export default function Street() {
           })
           .on('broadcast', { event: 'emote' }, ({ payload }) => {
             if (typeof payload?.id === 'string') g.receiveEmote(payload.id, payload.i)
+          })
+          .on('broadcast', { event: 'sound' }, ({ payload }) => {
+            const { id, n, s } = (payload ?? {}) as { id?: unknown; n?: unknown; s?: unknown }
+            if (typeof id !== 'string' || id === me || !Array.isArray(s)) return
+            // 只播後台清單裡的語音，每次最多 3 下
+            const list = s
+              .slice(-3)
+              .map((x) => activeRef.current.find((a) => a.id === x))
+              .filter((x) => x !== undefined)
+            if (!list.length) return
+            list.forEach((x, i) => void playSound(x, id, (i * SOUND_GAP) / 1000 / list.length).catch(() => {}))
+            g.shout(id, list[list.length - 1].name, Math.min(Math.max(Math.floor(Number(n)) || 1, 1), 9999))
           }),
       (s, c) => {
         setState(s)
@@ -109,6 +133,34 @@ export default function Street() {
     game.current?.emote(i)
     void channel.current?.send({ type: 'broadcast', event: 'emote', payload: { id: me, i } })
   }
+
+  const shout = useCallback(
+    (s: StreetSound) => {
+      const c = combo.current
+      const now = Date.now()
+      c.n = now - c.at < COMBO_MS ? c.n + 1 : 1
+      c.at = now
+      setBest((b) => Math.max(b, c.n))
+      game.current?.shout(me, s.name, c.n)
+      playSound(s, me).catch(() => toast(`「${s.name}」無法播放`, 'error'))
+      c.queue.push(s.id)
+      const flush = () => {
+        c.timer = undefined
+        c.sentAt = Date.now()
+        void channel.current?.send({ type: 'broadcast', event: 'sound', payload: { id: me, n: c.n, s: c.queue.slice(-3) } })
+        c.queue = []
+      }
+      c.timer ??= setTimeout(flush, Math.max(0, c.sentAt + SOUND_GAP - now))
+    },
+    [me, toast],
+  )
+  useEffect(() => {
+    const c = combo.current
+    return () => {
+      clearTimeout(c.timer)
+      c.timer = undefined
+    }
+  }, [])
 
   // 鍵盤：打字或開著視窗時不搶按鍵
   const act = useRef({ press, emote })
@@ -172,11 +224,16 @@ export default function Street() {
         <div>
           <h1>夜城街道</h1>
           <p className="muted sub">
-            <span className="fine-only">← → 或 A D 走路，空白鍵跳躍，數字鍵 1–5 做表情</span>
+            <span className="fine-only">← → 或 A D 走路，空白鍵跳躍，數字鍵 1–5 做表情，Z X C… 播語音</span>
             <span className="coarse-only">按住下方箭頭走路，右邊按鈕跳躍</span>
           </p>
         </div>
         <div className="row-left">
+          {best > 1 && (
+            <span className="chip" title="這次進來的最高連擊">
+              <Flame size={13} /> 最高 {best} 連擊
+            </span>
+          )}
           <span className="chip">
             <Star size={13} /> {stars} / {STAR_TOTAL}
           </span>
@@ -210,10 +267,9 @@ export default function Street() {
               key={e}
               className="ghost"
               aria-label={`表情 ${e}`}
-              onClick={(ev) => {
-                emote(i)
-                ev.currentTarget.blur()
-              }}
+              onPointerDown={(ev) => ev.button === 0 && emote(i)}
+              onMouseDown={(ev) => ev.preventDefault()}
+              onClick={(ev) => ev.detail === 0 && emote(i)}
             >
               {e}
             </button>
@@ -225,6 +281,8 @@ export default function Street() {
           </button>
         </div>
       </div>
+
+      <SoundBoard sounds={active} error={soundError} admin={profile!.role === 'admin'} onPlay={shout} />
 
       <div className="street-people">
         <Users size={15} className="muted" />

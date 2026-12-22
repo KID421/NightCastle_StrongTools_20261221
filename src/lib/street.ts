@@ -10,6 +10,9 @@ const STEP = 1 / 60
 const SEND_GAP = 200 // 連續變換方向時，最多每 0.2 秒送一次
 const RESYNC = 3000 // 一直走的時候，每 3 秒校正一次
 
+/** 多久沒再按語音，連擊就中斷 */
+export const COMBO_MS = 2000
+
 export const EMOTES = ['👋', '😂', '❤️', '🔥', '🎉']
 
 /** 傳給其他人的狀態：只在方向改變或跳躍時送，其他人的畫面自己往下算 */
@@ -28,6 +31,10 @@ interface Body extends MoveState {
   oy: number
   emote: number
   emoteUntil: number
+  /** 語音連擊：最後按的語音、累積次數、什麼時候按的 */
+  shout: string
+  combo: number
+  comboAt: number
 }
 
 export interface Person {
@@ -120,6 +127,9 @@ const spawn = (x: number): Body => ({
   oy: 0,
   emote: -1,
   emoteUntil: 0,
+  shout: '',
+  combo: 0,
+  comboAt: -COMBO_MS,
 })
 
 function tick(b: Body) {
@@ -160,6 +170,8 @@ export interface Street {
   emote: (i: number) => void
   receiveMove: (id: string, move: MoveState) => void
   receiveEmote: (id: string, i: number) => void
+  /** 有人（含自己）按了語音，combo＝第幾連擊 */
+  shout: (id: string, name: string, combo: number) => void
   /** 街上的人、在線但沒在街上的人（都不含自己） */
   setCrowd: (walking: string[], idle: string[]) => void
   setPeople: (people: Person[]) => void
@@ -405,7 +417,28 @@ export function createStreet(
       ctx.font = '28px sans-serif'
       ctx.fillText(EMOTES[b.emote], x, hy - 58 + Math.sin(now / 130) * 3)
     }
+    if (now - b.comboAt < COMBO_MS) drawCombo(x, Math.max(hy - (now < b.emoteUntil ? 84 : 50), 62), b, now)
     ctx.restore()
+  }
+
+  const drawCombo = (x: number, y: number, b: Body, now: number) => {
+    const age = now - b.comboAt
+    ctx.globalAlpha = Math.min(1, (COMBO_MS - age) / 400)
+    ctx.lineJoin = 'round'
+    ctx.strokeStyle = 'rgba(11, 12, 19, 0.85)'
+    ctx.fillStyle = '#fff'
+    ctx.font = '700 13px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
+    ctx.lineWidth = 4
+    ctx.strokeText(b.shout, x, y)
+    ctx.fillText(b.shout, x, y)
+    if (b.combo < 2) return
+    // 每按一下彈跳一次，連擊越多字越大、顏色越熱
+    const size = (17 + Math.min(b.combo, 30) * 0.5) * (1 + 0.45 * Math.exp(-age / 70))
+    ctx.fillStyle = b.combo < 5 ? '#fff' : b.combo < 10 ? '#ffd84d' : b.combo < 20 ? '#ff9d3c' : '#ff5c8a'
+    ctx.font = `900 ${size}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`
+    ctx.lineWidth = 5
+    ctx.strokeText(`${b.combo} 連擊！`, x, y - 24)
+    ctx.fillText(`${b.combo} 連擊！`, x, y - 24)
   }
 
   // 上方小地圖：看得出大家在街上哪裡
@@ -506,6 +539,12 @@ export function createStreet(
     },
     receiveEmote(id, i) {
       if (id !== me) showEmote(other(id), i)
+    },
+    shout(id, name, combo) {
+      const b = id === me ? mine : other(id)
+      b.shout = name
+      b.combo = combo
+      b.comboAt = performance.now()
     },
     setCrowd(w, i) {
       walking = w
