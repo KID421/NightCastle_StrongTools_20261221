@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import GuildSettings from './settings/GuildSettings'
 import SiteSettings from './settings/SiteSettings'
+import SoundSettings from './settings/SoundSettings'
 import InvoiceSettings from './settings/InvoiceSettings'
 import { Bell, CheckCircle2, Eye, EyeOff, Send, Sun, XCircle } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -244,6 +245,7 @@ export default function Settings() {
 
       <GuildSettings />
       <SiteSettings />
+      <SoundSettings />
       <InvoiceSettings />
     </section>
   )

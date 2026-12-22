@@ -28,6 +28,7 @@ export const auditTables: Record<string, string> = {
   jam_teams: 'Game Jam 隊伍',
   equipment: '器材',
   equipment_loans: '器材借用',
+  street_sounds: '街道語音',
   ...financeTables,
   profiles: '成員',
   app_settings: '平台設定',
@@ -162,6 +163,8 @@ const fieldLabels: Record<string, string> = {
   digest_hour: '每日提醒時間',
   site_url: '網站網址',
   webhook_url: 'Webhook 網址',
+  path: '語音檔',
+  volume: '音量',
 }
 
 const statusLabels: Record<string, Record<string, string>> = {
@@ -208,6 +211,7 @@ const richFields = new Set([
   'color',
   'ticket_ids',
   'webhook_url',
+  'path',
 ])
 
 // 不顯示的技術欄位
@@ -255,6 +259,8 @@ function fmt(field: string, v: unknown, table: string, ctx: AuditContext): strin
     case 'kind':
       if (table === 'discount_codes') return v === 'percent' ? '百分比' : '固定金額'
       return table === 'accounts' ? (accountKinds[v as string] ?? String(v)) : v === 'income' ? '收入' : '支出'
+    case 'volume':
+      return `${Math.round(Number(v) * 100)}%`
     default:
       if (typeof v === 'boolean') return v ? '是' : '否'
       if (Array.isArray(v)) return v.join('、')
@@ -327,6 +333,8 @@ export function auditPath(e: AuditEntry): string | null {
       return `/polls?open=${id}`
     case 'equipment':
       return `/equipment?item=${id}`
+    case 'street_sounds':
+      return '/street'
     case 'equipment_loans':
       return `/equipment?loan=${id}`
     case 'transactions':
