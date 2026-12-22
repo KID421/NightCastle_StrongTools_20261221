@@ -13,6 +13,7 @@ import {
   Vote,
   Wallet,
   FileQuestion,
+  Coins,
   type LucideIcon,
 } from 'lucide-react'
 import { supabase, type AppNotification } from '../lib/supabase'
@@ -28,6 +29,7 @@ const kinds: Record<string, { icon: LucideIcon; color: string }> = {
   registration: { icon: Ticket, color: '#2e8fe0' },
   equipment: { icon: Package, color: '#e8735a' },
   survey: { icon: FileQuestion, color: '#c77dff' },
+  coins: { icon: Coins, color: '#f5c451' },
   poll: { icon: Vote, color: '#2ec4b6' },
 }
 

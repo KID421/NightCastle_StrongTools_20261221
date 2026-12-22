@@ -7,6 +7,7 @@ import {
   FolderKanban,
   LayoutDashboard,
   LogOut,
+  Coins,
   Megaphone,
   Share,
   Smartphone,
@@ -24,6 +25,8 @@ import CommandPalette from './CommandPalette'
 import { useAuth } from '../auth/AuthProvider'
 import Avatar from './Avatar'
 import { useInstall } from '../lib/pwa'
+import { coinText, useCoinBalance } from '../lib/coins'
+import { roleLabel } from '../lib/members'
 
 const links = [
   { to: '/', label: '總覽', icon: LayoutDashboard, end: true },
@@ -46,6 +49,7 @@ export default function Layout() {
 
   useEffect(() => setOpen(false), [location.pathname])
   const notifs = useNotifications(profile?.id)
+  const coins = useCoinBalance(profile?.id).balance
 
   // 全站搜尋：Ctrl+K / ⌘K，或其他地方（例如點標籤）呼叫 openSearch()
   const [search, setSearch] = useState<{ open: boolean; q: string }>({ open: false, q: '' })
@@ -127,11 +131,20 @@ export default function Layout() {
           </button>
         )}
         <div className="me">
-          <Avatar profile={profile} size={32} />
-          <div className="me-text">
-            <div className="me-name">{profile?.display_name ?? '未命名'}</div>
-            <small>{profile?.role === 'admin' ? '管理員' : guest ? '一般成員' : '夥伴'}</small>
-          </div>
+          <NavLink to="/me" className="me-link" title="我的個人頁面">
+            <Avatar profile={profile} size={32} />
+            <div className="me-text">
+              <div className="me-name">{profile?.display_name ?? '未命名'}</div>
+              <small>
+                {profile && roleLabel[profile.role]}
+                {coins !== null && (
+                  <span className="me-coin" title="夜幣">
+                    <Coins size={12} aria-label="夜幣" /> {coinText(coins)}
+                  </span>
+                )}
+              </small>
+            </div>
+          </NavLink>
           <button className="icon-btn" title="登出" aria-label="登出" onClick={signOut}>
             <LogOut size={16} />
           </button>
