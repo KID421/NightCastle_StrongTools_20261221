@@ -45,3 +45,13 @@ export function relativeDue(due: string) {
   if (diff === -1) return '昨天'
   return shortDate(due)
 }
+
+/** 秒數寫成「1 小時 5 分」 */
+export function duration(sec: number) {
+  const s = Math.round(sec)
+  if (s < 60) return `${s} 秒`
+  const m = Math.floor(s / 60)
+  if (m < 60) return s % 60 ? `${m} 分 ${s % 60} 秒` : `${m} 分`
+  const h = Math.floor(m / 60)
+  return m % 60 ? `${h.toLocaleString('zh-TW')} 小時 ${m % 60} 分` : `${h.toLocaleString('zh-TW')} 小時`
+}
