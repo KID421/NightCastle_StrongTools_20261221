@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { CheckCircle2, Lock, Pin, Plus, Trash2, Vote, X } from 'lucide-react'
+import { CheckCircle2, Globe, Lock, Pin, Plus, Trash2, Vote, X } from 'lucide-react'
 import { supabase, isStaff, type Profile } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { useRealtime } from '../lib/realtime'
@@ -31,6 +31,8 @@ interface Poll {
   closes_at: string | null
   closed: boolean
   pinned: boolean
+  /** 公開到官網（0030） */
+  is_public?: boolean
   vote_count: number
   created_by: string | null
   created_at: string
@@ -225,6 +227,11 @@ function PollCard({
         {p.pinned && <Pin size={14} className="accent" />}
         <span className={`tag ${open ? 'pos' : 'muted'}`}>{open ? '投票中' : '已截止'}</span>
         {p.audience === 'staff' && <span className="tag info">夥伴限定</span>}
+        {staff && p.is_public && p.audience !== 'staff' && (
+          <span className="pin-badge public" title="官網看得到">
+            <Globe size={12} /> 公開
+          </span>
+        )}
 
         <span style={{ flex: 1 }} />
         {staff && (
@@ -357,6 +364,7 @@ function PollDrawer({
       audience: f.audience ?? 'community',
       closes_at: f.closes_at || null,
       pinned: !!f.pinned,
+      ...(f.is_public !== undefined && { is_public: f.is_public && f.audience !== 'staff' }),
     }
     const q = poll.id ? supabase.from('polls').update(row).eq('id', poll.id) : supabase.from('polls').insert(row)
     const { error } = await q
@@ -510,6 +518,24 @@ function PollDrawer({
           <option value="community">所有成員（含一般成員）</option>
           <option value="staff">只有夥伴</option>
         </select>
+        {f.audience !== 'staff' && (
+          <>
+            <span className="prop-label">官網</span>
+            <div>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={!!f.is_public}
+                  onChange={(e) => set({ is_public: e.target.checked })}
+                />
+                公開到官網
+              </label>
+              <small className="muted">
+                訪客看得到題目、選項和投票人數，登入後才能投票；票數依上面的公布設定，不會顯示誰投了什麼。
+              </small>
+            </div>
+          </>
+        )}
         <span className="prop-label">截止時間</span>
         <input
           type="datetime-local"

@@ -48,7 +48,7 @@ const toLocalInput = (iso: string | null) => {
 
 type Draft = Pick<
   Survey,
-  'title' | 'description' | 'cover' | 'questions' | 'audience' | 'anonymous' | 'one_response' | 'closes_at' | 'thank_you'
+  'title' | 'description' | 'cover' | 'questions' | 'audience' | 'anonymous' | 'one_response' | 'closes_at' | 'thank_you' | 'is_public'
 >
 
 const pickDraft = (s: Survey): Draft => ({
@@ -61,6 +61,7 @@ const pickDraft = (s: Survey): Draft => ({
   one_response: s.one_response,
   closes_at: s.closes_at,
   thank_you: s.thank_you,
+  is_public: s.is_public,
 })
 
 /** 問卷編輯器（類 Google 表單） */
@@ -189,6 +190,7 @@ export default function SurveyEditor() {
       .update({
         ...draft,
         title: draft.title.trim() || survey.title,
+        ...(draft.audience === 'staff' && draft.is_public ? { is_public: false } : {}),
         description: draft.description?.trim() || null,
         thank_you: draft.thank_you?.trim() || null,
         questions,
@@ -461,6 +463,19 @@ export default function SurveyEditor() {
                 ? '需要用 Discord 登入（一般成員以上）。'
                 : '只有夥伴與管理員能填。'}
           </small>
+          {draft.audience !== 'staff' && (
+            <>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={!!draft.is_public}
+                  onChange={(e) => set({ is_public: e.target.checked })}
+                />
+                公開到官網
+              </label>
+              <small className="muted">開放填寫期間，訪客會在官網看到標題、說明與封面，並可點進來填寫。</small>
+            </>
+          )}
           <label className="check">
             <input type="checkbox" checked={draft.anonymous} onChange={(e) => set({ anonymous: e.target.checked })} />
             匿名（不記錄是誰填的）
