@@ -14,6 +14,7 @@ import {
   Megaphone,
   Share,
   Smartphone,
+  Ticket,
   Menu,
   Package,
   Search,
@@ -46,6 +47,7 @@ const links = [
   { to: '/ledger', label: '記帳', icon: Wallet },
   { to: '/equipment', label: '器材借用', icon: Package },
   { to: '/street', label: '夜城街道', icon: Gamepad2 },
+  { to: '/coins', label: '夜幣', icon: Coins },
   { to: '/activity', label: '編輯紀錄', icon: History },
 ]
 
@@ -83,7 +85,7 @@ export default function Layout() {
 
   const guest = profile?.role === 'guest'
   const nav = [
-    ...(guest ? links.filter((l) => ['/news', '/polls', '/surveys', '/works', '/street'].includes(l.to)) : links),
+    ...(guest ? links.filter((l) => ['/news', '/polls', '/surveys', '/works', '/street', '/coins'].includes(l.to)) : links),
     ...(profile?.role === 'admin'
       ? [
           { to: '/insights', label: '數據洞察', icon: ChartColumn },
@@ -137,6 +139,10 @@ export default function Layout() {
             </NavLink>
           ))}
           <div className="nav-label">對外</div>
+          <Link to="/my">
+            <Ticket size={17} />
+            我的報名
+          </Link>
           <Link to="/site">
             <Globe size={17} />
             公開官網

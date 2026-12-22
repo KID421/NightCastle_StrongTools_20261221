@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { CalendarDays, Clock, MapPin, Ticket } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { colorHex } from '../../lib/colors'
 import { projectDates } from '../../lib/projects'
 import { goToPayment, invoiceError } from '../../lib/registration'
+import { saveDeviceTicket } from '../../lib/myRegs'
 import InvoiceFields from '../../components/InvoiceFields'
 import { twd } from '../../lib/date'
 import type { InvoiceInfo, RegQuestion } from '../../lib/supabase'
@@ -141,6 +142,7 @@ export default function PublicEvent() {
       return setError(error.message)
     }
     const r = data as { token: string; status: string }
+    saveDeviceTicket(r.token)
     if (needInvoice) {
       const { error: invError } = await supabase.rpc('set_registration_invoice', {
         p_token: r.token,
@@ -167,6 +169,9 @@ export default function PublicEvent() {
       <header className="public-brand">
         <img className="brand-mark" src="./icons/logo-64.png" alt="" />
         夜城活動報名
+        <Link to="/my" className="public-brand-link">
+          <Ticket size={15} /> 我的報名
+        </Link>
       </header>
 
       <div className="public-hero">
@@ -385,7 +390,19 @@ export default function PublicEvent() {
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
               我同意夜城使用以上資料聯絡活動相關事宜
             </label>
-            {error && <p className="error">{error}</p>}
+            {error && (
+              <p className="error">
+                {error}
+                {error.includes('已經報名') && (
+                  <>
+                    {' '}
+                    <Link to="/my" className="link">
+                      到「我的報名」查看
+                    </Link>
+                  </>
+                )}
+              </p>
+            )}
             <button type="submit" className="public-submit" disabled={busy || !chosen}>
               {busy
                 ? '處理中…'

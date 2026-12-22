@@ -22,6 +22,7 @@ import {
   User,
   Vote,
   CircleUserRound,
+  Coins,
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
@@ -154,6 +155,15 @@ const pages: (Hit & { icon: LucideIcon; keywords: string })[] = [
     path: 'street',
     icon: Gamepad2,
     keywords: 'game street 遊戲 街道',
+  },
+  {
+    kind: 'page',
+    id: 'coins',
+    title: '夜幣',
+    subtitle: '簽到、任務與商店',
+    path: 'coins',
+    icon: Coins,
+    keywords: 'coin shop 夜幣 簽到 任務 商店 周邊',
   },
   {
     kind: 'page',

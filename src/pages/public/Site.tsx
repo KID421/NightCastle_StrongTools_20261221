@@ -174,6 +174,9 @@ export function SiteShell({
         <Link to="/site/works" className="site-nav-link">
           <Joystick size={16} /> 作品
         </Link>
+        <Link to="/my" className="site-nav-link">
+          <Ticket size={16} /> 我的報名
+        </Link>
         <Link to="/site/updates" className="site-nav-link">
           <Megaphone size={16} /> 更新
         </Link>
