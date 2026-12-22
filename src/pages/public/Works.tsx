@@ -3,9 +3,10 @@ import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Gamepad2, Send } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { usePublicWorks, type WorkDetail } from '../../lib/works'
+import MemberLink from '../../components/MemberLink'
 import WorkBody from '../../components/WorkBody'
 import WorksGrid from '../../components/WorksGrid'
-import { MemberLink, NotFound, SiteShell, useSiteData } from './Site'
+import { NotFound, SiteShell, useSiteData } from './Site'
 
 /** 官網作品牆 */
 export default function SiteWorksPage() {
@@ -25,7 +26,7 @@ export default function SiteWorksPage() {
             <h2>
               <Gamepad2 size={20} /> 成員作品
             </h2>
-            <p className="muted">夜城成員在 Game Jam 做出來的遊戲。</p>
+            <p className="muted">夜城成員自己做的遊戲與作品。</p>
           </div>
           <MemberLink to="/works?new=1" className="site-btn">
             <Send size={16} /> 投稿作品

@@ -29,6 +29,7 @@ import { PHOTO_BUCKET, useSignedUrls } from '../../lib/receipts'
 import { useAuth } from '../../auth/AuthProvider'
 import RichContent from '../../components/RichContent'
 import SausageBoard from '../../components/SausageBoard'
+import MemberLink from '../../components/MemberLink'
 import SiteWorks from '../../components/SiteWorks'
 
 /* ---------- 資料型別（對應 0019 的公開函式） ---------- */
@@ -130,22 +131,6 @@ const fmtTime = (iso: string) =>
   })
 
 const year = (e: { starts_on: string | null }) => (e.starts_on ? e.starts_on.slice(0, 4) : '')
-
-/** 連到需要登入的頁面：沒登入就先登入，登入後直接到那一頁 */
-export function MemberLink({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
-  const { session } = useAuth()
-  return (
-    <Link
-      to={session ? to : '/login'}
-      className={className}
-      onClick={() => {
-        if (!session) localStorage.setItem('nc_after_login', to)
-      }}
-    >
-      {children}
-    </Link>
-  )
-}
 
 /** 官網共用外框：品牌、導覽、夥伴登入、頁尾 */
 export function SiteShell({

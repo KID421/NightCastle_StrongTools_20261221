@@ -134,6 +134,7 @@ const fieldLabels: Record<string, string> = {
   review_note: '退回原因',
   game_title: '作品名稱',
   play_url: '試玩連結',
+  links: '其他平台連結',
   repo_url: '原始碼連結',
   video_url: '影片連結',
   submitted_at: '提交時間',
