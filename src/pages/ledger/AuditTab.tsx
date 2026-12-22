@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowRight, History } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { History } from 'lucide-react'
 import { supabase, type AuditEntry, type Profile, type Transaction } from '../../lib/supabase'
-import { auditActions, auditTables, describeChanges, describeRecord } from '../../lib/audit'
+import { auditActions, describeChanges, financeTables } from '../../lib/audit'
 import type { FinanceData } from '../../lib/finance'
 import { useRealtime } from '../../lib/realtime'
 import { useUI } from '../../lib/ui'
-import Avatar from '../../components/Avatar'
+import AuditList from '../../components/AuditList'
 
 const PAGE = 100
 
@@ -31,7 +31,7 @@ export default function AuditTab({
     let q = supabase.from('audit_log').select('*').order('at', { ascending: false }).limit(limit)
     if (who) q = who === 'system' ? q.is('actor', null) : q.eq('actor', who)
     if (action) q = q.eq('action', action)
-    if (table) q = q.eq('table_name', table)
+    q = table ? q.eq('table_name', table) : q.in('table_name', Object.keys(financeTables))
     const { data, error } = await q
     if (error)
       toast(error.message.includes('audit_log') ? '請先在 Supabase 執行 0012_audit_log.sql' : error.message, 'error')
@@ -46,15 +46,8 @@ export default function AuditTab({
 
   const ctx = { accounts: fin.accounts, members }
 
-  // 依日期分組
-  const groups = useMemo(() => {
-    const m = new Map<string, AuditEntry[]>()
-    for (const r of rows) {
-      const day = new Date(r.at).toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'short' })
-      m.set(day, [...(m.get(day) ?? []), r])
-    }
-    return [...m.entries()]
-  }, [rows])
+  const txnOf = (e: AuditEntry) =>
+    e.table_name === 'transactions' ? fin.txns.find((t) => t.id === e.record_id) : undefined
 
   return (
     <div className="audit-tab">
@@ -76,7 +69,7 @@ export default function AuditTab({
         </select>
         <select value={table} onChange={(e) => setTable(e.target.value)}>
           <option value="">所有項目</option>
-          {Object.entries(auditTables).map(([k, v]) => (
+          {Object.entries(financeTables).map(([k, v]) => (
             <option key={k} value={k}>
               {v}
             </option>
@@ -93,49 +86,15 @@ export default function AuditTab({
         </div>
       )}
 
-      {groups.map(([day, list]) => (
-        <div key={day} className="audit-day">
-          <div className="audit-day-head">{day}</div>
-          <ul className="audit-list">
-            {list.map((e) => {
-              const actor = members.find((m) => m.id === e.actor)
-              const act = auditActions[e.action]
-              const changes = describeChanges(e, ctx)
-              const txn = e.table_name === 'transactions' ? fin.txns.find((t) => t.id === e.record_id) : undefined
-              return (
-                <li key={e.id} className={txn ? 'clickable' : ''} onClick={() => txn && onOpen(txn)}>
-                  <Avatar profile={actor} size={28} />
-                  <div className="audit-body">
-                    <div className="audit-line">
-                      <strong>{actor?.display_name ?? (e.actor ? '已離開的成員' : '系統')}</strong>
-                      <span className={`tag ${act.tone}`}>
-                        {act.label}
-                        {auditTables[e.table_name]}
-                      </span>
-                      <span className="audit-what">{describeRecord(e, ctx)}</span>
-                    </div>
-                    {changes.length > 0 && (
-                      <ul className="audit-changes">
-                        {changes.map((c) => (
-                          <li key={c.field}>
-                            <span className="muted">{c.field}</span>
-                            <span className="audit-old">{c.from}</span>
-                            <ArrowRight size={12} className="muted" />
-                            <span>{c.to}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                  <time className="muted" dateTime={e.at}>
-                    {new Date(e.at).toLocaleTimeString('zh-TW', { hour12: false, hour: '2-digit', minute: '2-digit' })}
-                  </time>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
-      ))}
+      <AuditList
+        rows={rows}
+        ctx={ctx}
+        canOpen={(e) => !!txnOf(e)}
+        onOpen={(e) => {
+          const t = txnOf(e)
+          if (t) onOpen(t)
+        }}
+      />
 
       {rows.length >= limit && (
         <button className="ghost load-more" onClick={() => setLimit((l) => l + PAGE)}>
@@ -184,7 +143,7 @@ export function RecordHistory({ recordId, ctx }: { recordId: string; ctx: Parame
               <span className="muted">{when}</span>
               <span>
                 {who} {auditActions[e.action].label}
-                {changes.length > 0 && '：' + changes.map((c) => `${c.field} ${c.from} → ${c.to}`).join('、')}
+                {changes.length > 0 && '：' + changes.map((c) => `${c.field} ${c.from === undefined ? '' : `${c.from} → `}${c.to}`).join('、')}
               </span>
             </li>
           )

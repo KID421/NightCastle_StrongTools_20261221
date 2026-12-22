@@ -1,0 +1,23 @@
+{
+  "date": "2026-12-22",
+  "pr": 15,
+  "title": "最新消息",
+  "items": [
+    {
+      "kind": "new",
+      "text": "最新消息，可以置頂"
+    },
+    {
+      "kind": "new",
+      "text": "用 @ 標記夥伴、用 # 加標籤"
+    },
+    {
+      "kind": "new",
+      "text": "可以用 Markdown 編輯"
+    },
+    {
+      "kind": "improve",
+      "text": "點左上角圖示回到首頁"
+    }
+  ]
+}
