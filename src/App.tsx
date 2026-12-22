@@ -27,6 +27,8 @@ const SitePostPage = lazy(() => import('./pages/public/Site').then((m) => ({ def
 const SiteUpdatesPage = lazy(() => import('./pages/public/Site').then((m) => ({ default: m.SiteUpdatesPage })))
 const MyRegistrations = lazy(() => import('./pages/public/MyRegistrations'))
 const PrivacyPage = lazy(() => import('./pages/public/Privacy'))
+const SiteWorksPage = lazy(() => import('./pages/public/Works'))
+const SiteWorkPage = lazy(() => import('./pages/public/Works').then((m) => ({ default: m.SiteWorkPage })))
 const JamScreen = lazy(() => import('./pages/JamScreen'))
 const DrawScreen = lazy(() => import('./pages/DrawScreen'))
 const Equipment = lazy(() => import('./pages/Equipment'))
@@ -38,6 +40,7 @@ const Polls = lazy(() => import('./pages/Polls'))
 const Changelog = lazy(() => import('./pages/Changelog'))
 const Activity = lazy(() => import('./pages/Activity'))
 const Street = lazy(() => import('./pages/Street'))
+const Works = lazy(() => import('./pages/Works'))
 const Coins = lazy(() => import('./pages/Coins'))
 const Me = lazy(() => import('./pages/Me'))
 const Insights = lazy(() => import('./pages/Insights'))
@@ -91,6 +94,8 @@ export default function App() {
           <Route path="/site/event/:id" element={<SiteEventPage />} />
           <Route path="/site/post/:id" element={<SitePostPage />} />
           <Route path="/site/updates" element={<SiteUpdatesPage />} />
+          <Route path="/site/works" element={<SiteWorksPage />} />
+          <Route path="/site/works/:id" element={<SiteWorkPage />} />
           <Route path="/site/privacy" element={<PrivacyPage />} />
           <Route path="*" element={<Navigate to="/site" replace />} />
         </Routes>
@@ -126,7 +131,7 @@ export default function App() {
   if (!profile) return <div className="center-card">讀取帳號資料中…</div>
   if (profile.role === 'pending') return <Pending />
 
-  // 一般成員：最新消息、投票、問卷、夜城街道、夜幣、個人頁面
+  // 一般成員：最新消息、投票、問卷、作品牆、夜城街道、夜幣、個人頁面
   if (profile.role === 'guest') {
     return (
       <Routes>
@@ -135,6 +140,7 @@ export default function App() {
           <Route path="news" element={lazyPage(<News />)} />
           <Route path="polls" element={lazyPage(<Polls />)} />
           <Route path="surveys" element={lazyPage(<Surveys />)} />
+          <Route path="works" element={lazyPage(<Works />)} />
           <Route path="changelog" element={lazyPage(<Changelog />)} />
           <Route path="street" element={lazyPage(<Street />)} />
           <Route path="coins" element={lazyPage(<Coins />)} />
@@ -190,6 +196,7 @@ export default function App() {
         <Route path="polls" element={lazyPage(<Polls />)} />
         <Route path="surveys" element={lazyPage(<Surveys />)} />
         <Route path="street" element={lazyPage(<Street />)} />
+        <Route path="works" element={lazyPage(<Works />)} />
         <Route path="surveys/:id" element={lazyPage(<SurveyEditor />)} />
         <Route path="surveys/:id/results" element={lazyPage(<SurveyResults />)} />
         <Route path="activity" element={lazyPage(<Activity />)} />

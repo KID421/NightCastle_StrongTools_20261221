@@ -122,6 +122,15 @@ const pages: (Hit & { icon: LucideIcon; keywords: string })[] = [
   },
   {
     kind: 'page',
+    id: 'works',
+    title: '作品牆',
+    subtitle: null,
+    path: 'works',
+    icon: Gamepad2,
+    keywords: 'works game jam 作品 投稿',
+  },
+  {
+    kind: 'page',
     id: 'activity',
     title: '編輯紀錄',
     subtitle: '誰在什麼時候做了什麼',

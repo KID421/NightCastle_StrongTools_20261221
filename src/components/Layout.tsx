@@ -7,6 +7,7 @@ import {
   CheckSquare,
   FolderKanban,
   Gamepad2,
+  Joystick,
   LayoutDashboard,
   LogOut,
   Coins,
@@ -39,6 +40,7 @@ const links = [
   { to: '/news', label: '最新消息', icon: Megaphone },
   { to: '/polls', label: '投票', icon: Vote },
   { to: '/surveys', label: '問卷', icon: ClipboardList },
+  { to: '/works', label: '作品牆', icon: Joystick },
   { to: '/projects', label: '活動專案', icon: FolderKanban },
   { to: '/todos', label: '待辦', icon: CheckSquare },
   { to: '/calendar', label: '行事曆', icon: CalendarDays },
@@ -83,7 +85,7 @@ export default function Layout() {
 
   const guest = profile?.role === 'guest'
   const nav = [
-    ...(guest ? links.filter((l) => ['/news', '/polls', '/surveys', '/street', '/coins'].includes(l.to)) : links),
+    ...(guest ? links.filter((l) => ['/news', '/polls', '/surveys', '/works', '/street', '/coins'].includes(l.to)) : links),
     ...(profile?.role === 'admin'
       ? [
           { to: '/insights', label: '數據洞察', icon: ChartColumn },

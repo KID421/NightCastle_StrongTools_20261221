@@ -26,6 +26,7 @@ export const auditTables: Record<string, string> = {
   polls: '投票',
   jam_themes: 'Game Jam 主題',
   jam_teams: 'Game Jam 隊伍',
+  works: '作品牆',
   raffle_prizes: '抽獎獎項',
   raffle_winners: '中獎紀錄',
   raffle_guests: '抽獎手動名單',
@@ -127,6 +128,10 @@ const fieldLabels: Record<string, string> = {
   jam_theme_revealed: '公布主題',
   jam_judging_open: '開放評分',
   jam_results_public: '公布結果',
+  tagline: '一句話介紹',
+  credits: '製作團隊',
+  event_name: 'Game Jam 名稱',
+  review_note: '退回原因',
   game_title: '作品名稱',
   play_url: '試玩連結',
   repo_url: '原始碼連結',
@@ -214,6 +219,7 @@ const statusLabels: Record<string, Record<string, string>> = {
   },
   invoices: { pending: '待開立', issued: '已開立', failed: '開立失敗', void: '已作廢' },
   surveys: { draft: '草稿', open: '開放中', closed: '已關閉' },
+  works: { pending: '待審核', approved: '已上架', rejected: '需要修改' },
   raffle_winners: { won: '中獎', forfeited: '不在場' },
   equipment: { available: '可借用', maintenance: '送修中', retired: '已報廢' },
   shop_orders: { owned: '已擁有', pending: '待領取', done: '已領取', cancelled: '已取消' },
@@ -383,6 +389,8 @@ export function auditPath(e: AuditEntry): string | null {
       return `/surveys/${id}`
     case 'polls':
       return `/polls?open=${id}`
+    case 'works':
+      return `/works?open=${id}`
     case 'equipment':
       return `/equipment?item=${id}`
     case 'street_sounds':
