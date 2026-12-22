@@ -44,8 +44,8 @@
 31. `0031_street_sounds.sql`：夜城街道語音（清單、語音檔空間 `street-sounds`；管理員在「通知設定」編輯）
 32. `0032_traffic.sql`：流量統計（造訪、瀏覽、點擊、登入、停留時間；沒執行時不會記錄）
 33. `0033_street_stats.sql`：夜城街道的個人紀錄（停留時間、吃過的香腸；沒執行時不會記錄）
-34. `0034_sausage_board.sql`：香腸排行榜（平台與公開官網共用；沒執行時不會顯示）
 40. `0040_street_events_badges.sql`：夜城街道限時活動與成就徽章（沒執行時不會顯示）
+34. `0034_sausage_board.sql`：香腸排行榜（平台與公開官網共用；沒執行時不會顯示）
 
 ### 綠界付款（活動報名收費才需要）
 1. Supabase Dashboard → **Edge Functions** → **Deploy a new function** → **Via Editor**。
