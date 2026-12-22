@@ -1708,6 +1708,24 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 .street-event-row > div { flex: 1; min-width: 0; }
 .street-event-row small { display: block; margin-top: 0.15rem; }
 
+/* 首頁的街道活動 */
+.street-events { display: flex; align-items: center; gap: 1.1rem; margin-bottom: 1rem; padding: 1rem 1.2rem; border: 1px solid var(--accent); border-radius: var(--radius-lg); background: linear-gradient(120deg, var(--accent-soft), transparent 70%), var(--panel); }
+.street-events > svg { flex: none; color: var(--accent); }
+.street-events > div { flex: 1; min-width: 0; }
+.street-events h2 { margin: 0 0 0.4rem; font-size: 1.1rem; }
+.street-events ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.street-events li { display: flex; align-items: center; flex-wrap: wrap; gap: 0.2rem 0.6rem; font-size: 0.92rem; }
+.street-events .chip.live { color: #fff; background: var(--accent); border-color: var(--accent); }
+.street-events-roast { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.street-events-roast progress { width: 110px; height: 8px; accent-color: #ff7a30; }
+.street-events .site-btn { flex: none; }
+@media (max-width: 640px) {
+  .street-events { flex-wrap: wrap; }
+  .street-events > svg { display: none; }
+  .street-events > div { flex-basis: 100%; }
+  .street-events .site-btn { width: 100%; justify-content: center; }
+}
+
 /* 成就徽章 */
 .badge-panel { margin-bottom: 1rem; }
 .badge-wall { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0.6rem; }
