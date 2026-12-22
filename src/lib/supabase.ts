@@ -381,7 +381,8 @@ export interface EquipmentLoan {
 
 export interface AuditEntry {
   id: number
-  table_name: 'transactions' | 'accounts' | 'reimbursements' | 'account_transfers'
+  /** 名稱對照見 lib/audit.ts 的 auditTables */
+  table_name: string
   record_id: string | null
   action: 'insert' | 'update' | 'delete'
   actor: string | null
@@ -389,4 +390,6 @@ export interface AuditEntry {
   changed: string[]
   old_data: Record<string, unknown> | null
   new_data: Record<string, unknown> | null
+  /** 當時的名稱（0027） */
+  label?: string | null
 }
