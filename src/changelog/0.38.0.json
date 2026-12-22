@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-23",
+  "title": "作品牆開放所有作品",
+  "items": [
+    { "kind": "new", "text": "作品牆不再限定 Game Jam：itch.io、Steam、App Store、Google Play 或自己網站上的作品都能投稿" },
+    { "kind": "new", "text": "一件作品可以放最多 6 個平台連結，會自動認出平台，作品牆也能依平台篩選" },
+    { "kind": "improve", "text": "官網首頁多了「投稿作品」入口，還沒有作品時也看得到" }
+  ],
+  "announce": {
+    "title": "作品牆開放所有作品投稿",
+    "text": "不限 Game Jam，你做的 itch.io、Steam 或手機遊戲都可以放上來。登入後按「投稿作品」，貼上連結和封面就能送出。"
+  }
+}

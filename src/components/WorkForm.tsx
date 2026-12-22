@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
-import { Send, Trash2 } from 'lucide-react'
+import { Plus, Send, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { PHOTO_BUCKET, removeReceipts } from '../lib/receipts'
-import { cleanUrl, MAX_WORK_PHOTOS, workFolder, type Work } from '../lib/works'
+import { cleanUrl, MAX_WORK_LINKS, MAX_WORK_PHOTOS, platformOf, workFolder, workLinks, type Work } from '../lib/works'
 import { useUI } from '../lib/ui'
 import CoverPicker from './CoverPicker'
 import Drawer from './Drawer'
@@ -37,9 +37,12 @@ export default function WorkForm({
     credits: work?.credits ?? '',
     event: work?.project_id ?? (work?.event_name ? OTHER : ''),
     event_name: work?.event_name ?? '',
-    play_url: work?.play_url ?? '',
     video_url: work?.video_url ?? '',
     repo_url: work?.repo_url ?? '',
+  })
+  const [links, setLinks] = useState<string[]>(() => {
+    const l = work ? workLinks(work) : []
+    return l.length ? l : ['']
   })
   const [cover, setCover] = useState(work?.cover ?? null)
   const [photos, setPhotos] = useState(work?.photos ?? [])
@@ -67,17 +70,18 @@ export default function WorkForm({
     setError(null)
     if (!f.title.trim()) return setError('請輸入作品名稱')
     if (f.event === OTHER && !f.event_name.trim()) return setError('請輸入 Game Jam 名稱')
-    let links
+    let play: string[]
+    let urls
     try {
-      links = {
-        play_url: cleanUrl(f.play_url, '試玩連結'),
+      play = [...new Set(links.flatMap((l) => cleanUrl(l, '作品連結') ?? []))]
+      urls = {
         video_url: cleanUrl(f.video_url, '影片連結'),
         repo_url: cleanUrl(f.repo_url, '原始碼連結'),
       }
     } catch (e) {
       return setError((e as Error).message)
     }
-    if (!links.play_url && !links.video_url) return setError('試玩連結和影片連結至少要填一個')
+    if (!play.length && !urls.video_url) return setError('作品連結和影片連結至少要填一個')
     if (!cover) return setError('請上傳封面，作品牆會用這張圖')
 
     setSaving(true)
@@ -88,7 +92,10 @@ export default function WorkForm({
       credits: f.credits.trim() || null,
       project_id: f.event && f.event !== OTHER ? f.event : null,
       event_name: f.event === OTHER ? f.event_name.trim() : null,
-      ...links,
+      ...urls,
+      play_url: play[0] ?? null,
+      // 還沒執行 0043 時沒有這個欄位，只有一個連結就不送
+      ...(play.length > 1 || work?.links ? { links: play.slice(1) } : {}),
       cover,
       photos,
     }
@@ -96,7 +103,10 @@ export default function WorkForm({
       ? await supabase.from('works').update(row).eq('id', id)
       : await supabase.from('works').insert({ ...row, id })
     setSaving(false)
-    if (error) return setError(error.message)
+    if (error)
+      return setError(
+        error.code === 'PGRST204' ? '目前只能放一個作品連結，請管理員先執行 0043_works_links' : error.message,
+      )
     const used = new Set([cover, ...photos])
     cleanup([...uploaded.current, ...(work ? [work.cover, ...work.photos] : [])].filter((p): p is string => !!p && !used.has(p)))
     onSaved(work && isAdmin ? '已儲存作品' : '已送出，審核通過後會出現在作品牆與官網', id)
@@ -175,30 +185,6 @@ export default function WorkForm({
           />
         </label>
         <label>
-          在哪一場 Game Jam 做的
-          <select value={f.event} onChange={(e) => set({ event: e.target.value })}>
-            <option value="">不是 Game Jam 作品，或不想標示</option>
-            {events.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.name}
-              </option>
-            ))}
-            {missingEvent && <option value={work.project_id!}>原本選的活動</option>}
-            <option value={OTHER}>其他 Game Jam（自己填）</option>
-          </select>
-        </label>
-        {f.event === OTHER && (
-          <label>
-            Game Jam 名稱
-            <input
-              value={f.event_name}
-              maxLength={60}
-              placeholder="例：Global Game Jam 2026"
-              onChange={(e) => set({ event_name: e.target.value })}
-            />
-          </label>
-        )}
-        <label>
           製作團隊
           <input
             value={f.credits}
@@ -207,16 +193,39 @@ export default function WorkForm({
             onChange={(e) => set({ credits: e.target.value })}
           />
         </label>
-        <label>
-          試玩連結
-          <input
-            inputMode="url"
-            value={f.play_url}
-            maxLength={500}
-            placeholder="itch.io、Steam 或自己的網站"
-            onChange={(e) => set({ play_url: e.target.value })}
-          />
-        </label>
+        <div className="work-links-field" role="group" aria-label="作品連結">
+          <span>作品連結：itch.io、Steam、App Store、Google Play 或自己的網站</span>
+          {links.map((l, i) => {
+            const change = (v: string | null) => {
+              setLinks((x) => (v === null ? x.filter((_, k) => k !== i) : x.map((y, k) => (k === i ? v : y))))
+              setDirty(true)
+            }
+            const name = platformOf(/^https?:/i.test(l.trim()) ? l.trim() : `https://${l.trim()}`)
+            return (
+              <div key={i} className="work-link-row">
+                <input
+                  inputMode="url"
+                  aria-label={`作品連結 ${i + 1}`}
+                  value={l}
+                  maxLength={500}
+                  placeholder={i ? '另一個平台的網址' : '貼上作品頁的網址'}
+                  onChange={(e) => change(e.target.value)}
+                />
+                {name && <span className="tag accent">{name}</span>}
+                {links.length > 1 && (
+                  <button type="button" className="icon-btn" aria-label={`移除連結 ${i + 1}`} onClick={() => change(null)}>
+                    <X size={15} />
+                  </button>
+                )}
+              </div>
+            )
+          })}
+          {links.length < MAX_WORK_LINKS && (
+            <button type="button" className="ghost small" onClick={() => setLinks((x) => [...x, ''])}>
+              <Plus size={14} /> 加另一個平台
+            </button>
+          )}
+        </div>
         <label>
           影片連結
           <input
@@ -237,6 +246,30 @@ export default function WorkForm({
             onChange={(e) => set({ repo_url: e.target.value })}
           />
         </label>
+        <label>
+          如果是 Game Jam 作品，是哪一場
+          <select value={f.event} onChange={(e) => set({ event: e.target.value })}>
+            <option value="">不是 Game Jam 作品</option>
+            {events.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
+            {missingEvent && <option value={work.project_id!}>原本選的活動</option>}
+            <option value={OTHER}>其他 Game Jam（自己填）</option>
+          </select>
+        </label>
+        {f.event === OTHER && (
+          <label>
+            Game Jam 名稱
+            <input
+              value={f.event_name}
+              maxLength={60}
+              placeholder="例：Global Game Jam 2026"
+              onChange={(e) => set({ event_name: e.target.value })}
+            />
+          </label>
+        )}
         <label>
           作品介紹
           <textarea
@@ -263,7 +296,7 @@ export default function WorkForm({
           onError={setError}
         />
         <p className="muted small-text">
-          審核通過後，上面的內容和你的顯示名稱會公開在夜城官網，任何人都看得到。請確認你有權公開這件作品，並取得隊友同意。
+          商業作品、開發中的作品都可以投稿。審核通過後，上面的內容和你的顯示名稱會公開在夜城官網，任何人都看得到。請確認你有權公開這件作品，並取得隊友同意。
         </p>
         {error && (
           <p className="error" role="alert">

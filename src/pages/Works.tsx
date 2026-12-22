@@ -116,7 +116,7 @@ export default function Works() {
     ...(staff ? [{ key: 'review' as const, label: `待審核${lists.review.length ? `（${lists.review.length}）` : ''}` }] : []),
   ]
   const empty: Record<Tab, { title: string; text: string }> = {
-    wall: { title: '作品牆還是空的', text: '在 Game Jam 做過遊戲嗎？投稿第一件作品吧。' },
+    wall: { title: '作品牆還是空的', text: '做過遊戲嗎？itch.io、Steam、手機遊戲都可以，投稿第一件吧。' },
     mine: { title: '你還沒有投稿', text: '投稿通過審核後，會同時出現在這裡和夜城官網。' },
     review: { title: '沒有等待審核的作品', text: '有人投稿時會收到通知。' },
   }
@@ -126,7 +126,7 @@ export default function Works() {
       <div className="page-head">
         <div>
           <h1>作品牆</h1>
-          <p className="muted">夜城成員的 Game Jam 作品，審核通過後也會放上官網。</p>
+          <p className="muted">放上你自己做的遊戲：itch.io、Steam、手機遊戲、Game Jam 作品都可以。審核通過後也會放上官網。</p>
         </div>
         <div className="row-left wrap">
           <Link to="/site/works" className="button-like ghost">

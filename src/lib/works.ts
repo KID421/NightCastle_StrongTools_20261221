@@ -14,6 +14,8 @@ export interface Work {
   project_id: string | null
   event_name: string | null
   play_url: string | null
+  /** 其他平台的連結（0043 之後才有） */
+  links?: string[]
   video_url: string | null
   repo_url: string | null
   cover: string | null
@@ -35,6 +37,9 @@ export interface WorkSummary {
   cover: string | null
   author: string | null
   event: string | null
+  /** 0043 之後官網清單才有 */
+  play_url?: string | null
+  links?: string[]
 }
 
 /** 單件作品的完整內容，官網由 public_work() 回傳 */
@@ -49,6 +54,44 @@ export interface WorkDetail extends WorkSummary {
 }
 
 export const MAX_WORK_PHOTOS = 6
+/** 主要連結一個，加上其他平台五個 */
+export const MAX_WORK_LINKS = 6
+
+const platforms: { name: string; host: RegExp }[] = [
+  { name: 'itch.io', host: /(^|\.)itch\.io$/ },
+  { name: 'Steam', host: /(^|\.)(steampowered\.com|steamcommunity\.com|s\.team)$/ },
+  { name: 'App Store', host: /^(apps|itunes|testflight)\.apple\.com$/ },
+  { name: 'Google Play', host: /^play\.google\.com$/ },
+  { name: 'Epic Games', host: /(^|\.)epicgames\.com$/ },
+  { name: 'GOG', host: /(^|\.)gog\.com$/ },
+  { name: 'Nintendo', host: /(^|\.)nintendo\.(com|tw|com\.hk|co\.jp)$/ },
+  { name: 'PlayStation', host: /(^|\.)playstation\.com$/ },
+  { name: 'Xbox', host: /(^|\.)(xbox|microsoft)\.com$/ },
+  { name: 'Roblox', host: /(^|\.)roblox\.com$/ },
+  { name: 'Game Jolt', host: /(^|\.)gamejolt\.com$/ },
+  { name: '巴哈姆特', host: /(^|\.)gamer\.com\.tw$/ },
+]
+
+/** 從網址認出平台；其他網站回傳 null */
+export function platformOf(url: string): string | null {
+  try {
+    const host = new URL(url).hostname.toLowerCase()
+    return platforms.find((p) => p.host.test(host))?.name ?? null
+  } catch {
+    return null
+  }
+}
+
+/** 作品的所有連結，主要連結在最前面 */
+export const workLinks = (w: { play_url?: string | null; links?: string[] }) => [
+  ...(w.play_url ? [w.play_url] : []),
+  ...(w.links ?? []),
+]
+
+/** 作品在哪些平台，不重複 */
+export const workPlatforms = (w: { play_url?: string | null; links?: string[] }) => [
+  ...new Set(workLinks(w).flatMap((u) => platformOf(u) ?? [])),
+]
 
 export const workStatus: Record<WorkStatus, { label: string; tone: string }> = {
   pending: { label: '待審核', tone: 'warn' },

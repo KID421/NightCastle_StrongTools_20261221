@@ -1,13 +1,14 @@
 import { useState } from 'react'
-import { Code2, Play, Video } from 'lucide-react'
+import { Code2, Play, Smartphone, Video } from 'lucide-react'
 import { PHOTO_BUCKET, useSignedUrls } from '../lib/receipts'
-import { youtubeEmbed, type WorkDetail } from '../lib/works'
+import { platformOf, workLinks, youtubeEmbed, type WorkDetail } from '../lib/works'
 
 /** 作品內容：封面、連結、介紹、影片、截圖。平台的作品面板與官網作品頁共用 */
 export default function WorkBody({ work }: { work: WorkDetail }) {
   const [view, setView] = useState<string | null>(null)
   const urls = useSignedUrls([...(work.cover ? [work.cover] : []), ...work.photos], PHOTO_BUCKET)
   const embed = youtubeEmbed(work.video_url)
+  const links = workLinks(work)
   const people = [work.author && `投稿：${work.author}`, work.credits && `製作：${work.credits}`].filter(Boolean)
 
   return (
@@ -15,13 +16,17 @@ export default function WorkBody({ work }: { work: WorkDetail }) {
       {work.cover && urls[work.cover] && <img className="work-cover" src={urls[work.cover]} alt="" />}
       {work.tagline && <p className="site-lead">{work.tagline}</p>}
       {people.length > 0 && <small className="muted">{people.join(' · ')}</small>}
-      {(work.play_url || work.repo_url || (work.video_url && !embed)) && (
+      {(links.length > 0 || work.repo_url || (work.video_url && !embed)) && (
         <div className="work-links">
-          {work.play_url && (
-            <a className="site-btn" href={work.play_url} target="_blank" rel="noreferrer noopener">
-              <Play size={16} /> 試玩
-            </a>
-          )}
+          {links.map((url) => {
+            const name = platformOf(url)
+            const Icon = name === 'App Store' || name === 'Google Play' ? Smartphone : Play
+            return (
+              <a key={url} className="site-btn" href={url} target="_blank" rel="noreferrer noopener">
+                <Icon size={16} /> {name ?? '前往遊玩'}
+              </a>
+            )
+          })}
           {work.video_url && !embed && (
             <a className="site-btn ghost" href={work.video_url} target="_blank" rel="noreferrer noopener">
               <Video size={16} /> 影片
