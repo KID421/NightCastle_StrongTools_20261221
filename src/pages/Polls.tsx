@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Globe, Lock, Pin, Plus, Trash2, Vote, X } from 'lucide-react'
 import { supabase, isStaff, type Profile } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
@@ -56,6 +56,15 @@ const fmt = (iso: string) =>
     hour12: false,
   })
 const isOpen = (p: Poll) => !p.closed && (!p.closes_at || new Date(p.closes_at).getTime() > Date.now())
+/** 夥伴限定以外的投票才能公開 */
+const isPublished = (p: Poll) => !!p.is_public && p.audience !== 'staff'
+/** 官網現在看得到嗎：公開的投票結束 30 天後自動下架（規則同 0030 的 public_site） */
+const onSite = (p: Poll) => {
+  if (!isPublished(p)) return false
+  if (isOpen(p)) return true
+  const ends = [p.closes_at, p.closed ? p.updated_at : null].flatMap((t) => (t ? [new Date(t).getTime()] : []))
+  return Math.min(...ends) > Date.now() - 30 * 86_400_000
+}
 const showLabel = { always: '隨時公開結果', voted: '投票後看得到結果', closed: '截止後才公布結果' }
 
 /** 投票：夥伴發起，一般成員以上都能投 */
@@ -107,6 +116,19 @@ export default function Polls() {
     [polls],
   )
 
+  const publish = async (p: Poll) => {
+    const next = !p.is_public
+    const { data, error } = await supabase.from('polls').update({ is_public: next }).eq('id', p.id).select('id')
+    if (error) {
+      const missing = p.is_public === undefined
+      return toast(missing ? '還不能公開：請先執行 0030_site_surveys_polls 的 SQL' : error.message, 'error')
+    }
+    if (!data?.length) return toast('沒有權限修改這個投票', 'error')
+    setPolls((list) => list && list.map((x) => (x.id === p.id ? { ...x, is_public: next } : x)))
+    toast(next ? '已公開，官網看得到這個投票了' : '已從官網移除')
+  }
+  const shown = (polls ?? []).filter(onSite).length
+
   return (
     <div className="polls-page">
       <div className="page-head">
@@ -143,6 +165,19 @@ export default function Polls() {
         </div>
       )}
 
+      {staff && !!polls?.length && (
+        <div className="panel poll-site-bar">
+          <Globe size={18} />
+          <span>
+            {shown ? `官網目前顯示 ${shown} 個投票` : '官網目前沒有顯示任何投票'}
+            <small className="muted">按投票右上角的「公開到官網」，訪客就看得到題目、選項與投票人數。</small>
+          </span>
+          <Link to="/site" className="ghost small button-like">
+            看官網
+          </Link>
+        </div>
+      )}
+
       <div className="poll-list">
         {sorted.map((p) => (
           <PollCard
@@ -154,6 +189,7 @@ export default function Polls() {
             focus={focus === p.id}
             onVoted={(r) => setResults((x) => ({ ...x, [p.id]: r }))}
             onEdit={() => setEditing(p)}
+            onPublish={() => publish(p)}
           />
         ))}
       </div>
@@ -182,6 +218,7 @@ function PollCard({
   focus,
   onVoted,
   onEdit,
+  onPublish,
 }: {
   poll: Poll
   res: Results | undefined
@@ -190,11 +227,13 @@ function PollCard({
   focus: boolean
   onVoted: (r: Results) => void
   onEdit: () => void
+  onPublish: () => Promise<void>
 }) {
   const { toast } = useUI()
   const open = isOpen(p)
   const [pick, setPick] = useState<string[] | null>(null)
   const [busy, setBusy] = useState(false)
+  const [publishing, setPublishing] = useState(false)
   const mine = res?.mine ?? []
   const choice = pick ?? mine
   const voted = mine.length > 0
@@ -227,13 +266,22 @@ function PollCard({
         {p.pinned && <Pin size={14} className="accent" />}
         <span className={`tag ${open ? 'pos' : 'muted'}`}>{open ? '投票中' : '已截止'}</span>
         {p.audience === 'staff' && <span className="tag info">夥伴限定</span>}
-        {staff && p.is_public && p.audience !== 'staff' && (
-          <span className="pin-badge public" title="官網看得到">
-            <Globe size={12} /> 公開
-          </span>
-        )}
-
         <span style={{ flex: 1 }} />
+        {staff && p.audience !== 'staff' && (
+          <button
+            className={`ghost small poll-publish ${p.is_public ? 'on' : ''}`}
+            aria-pressed={!!p.is_public}
+            disabled={publishing}
+            title={p.is_public ? '再按一次就從官網移除；投票結束 30 天後會自動下架' : '讓沒登入的訪客也看得到，不會顯示誰投了什麼'}
+            onClick={async () => {
+              setPublishing(true)
+              await onPublish()
+              setPublishing(false)
+            }}
+          >
+            <Globe size={14} /> {p.is_public ? '已公開' : '公開到官網'}
+          </button>
+        )}
         {staff && (
           <button className="ghost small" onClick={onEdit}>
             管理

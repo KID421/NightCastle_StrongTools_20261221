@@ -18,7 +18,7 @@ import {
   Video,
   Vote,
 } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
+import { isStaff, supabase } from '../../lib/supabase'
 import { colorHex } from '../../lib/colors'
 import { projectDates } from '../../lib/projects'
 import { announcements } from '../../lib/changelog'
@@ -334,7 +334,7 @@ function UpdateList({ items }: { items: typeof announcements }) {
 
 /* ---------- 首頁 ---------- */
 export default function SiteHome() {
-  const { session } = useAuth()
+  const { session, profile } = useAuth()
   const { data, error } = useSiteData()
   const covers = useMemo(
     () =>
@@ -385,6 +385,18 @@ export default function SiteHome() {
               近期活動
             </a>
           )}
+          {data.polls?.some((p) => p.open) && (
+            <a
+              className="site-btn ghost"
+              href="#polls"
+              onClick={(e) => (
+                e.preventDefault(),
+                document.getElementById('polls')?.scrollIntoView({ behavior: 'smooth' })
+              )}
+            >
+              <Vote size={16} /> 參加投票
+            </a>
+          )}
         </div>
       </section>
 
@@ -418,6 +430,23 @@ export default function SiteHome() {
               <PollCard key={p.id} p={p} />
             ))}
           </div>
+        </section>
+      )}
+
+      {!data.polls?.length && isStaff(profile?.role) && (
+        <section className="site-section">
+          <h2>
+            <Vote size={20} /> 投票
+          </h2>
+          <p className="muted site-staff-note">
+            {data.polls
+              ? '目前沒有公開的投票，所以訪客看不到這一區。到投票頁按「公開到官網」就會出現。'
+              : '投票還不能顯示：請管理員先執行 0030_site_surveys_polls 的 SQL。'}
+            （這段提示只有夥伴看得到）{' '}
+            <Link to="/polls" className="link">
+              前往投票頁
+            </Link>
+          </p>
         </section>
       )}
 
