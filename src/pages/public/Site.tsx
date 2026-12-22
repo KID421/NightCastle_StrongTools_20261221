@@ -93,7 +93,6 @@ interface SiteData {
 /** Discord 同步的活動與人數（0035） */
 interface SiteDiscord {
   members: number | null
-  online: number | null
   events: {
     id: string
     name: string
@@ -433,11 +432,6 @@ export default function SiteHome() {
             <span>
               <Users size={15} /> {discord.members.toLocaleString('zh-TW')} 位 Discord 成員
             </span>
-            {discord.online != null && (
-              <span>
-                <i /> {discord.online.toLocaleString('zh-TW')} 人在線
-              </span>
-            )}
           </p>
         )}
         <div className="row-center wrap">
