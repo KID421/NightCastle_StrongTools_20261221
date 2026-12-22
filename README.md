@@ -45,6 +45,7 @@
 32. `0032_traffic.sql`：流量統計（造訪、瀏覽、點擊、登入、停留時間；沒執行時不會記錄）
 33. `0033_street_stats.sql`：夜城街道的個人紀錄（停留時間、吃過的香腸；沒執行時不會記錄）
 34. `0034_sausage_board.sql`：香腸排行榜（平台與公開官網共用；沒執行時不會顯示）
+41. `0041_works_wall.sql`：作品牆（成員投稿 Game Jam 作品，審核後顯示在作品牆與官網）
 
 ### 綠界付款（活動報名收費才需要）
 1. Supabase Dashboard → **Edge Functions** → **Deploy a new function** → **Via Editor**。

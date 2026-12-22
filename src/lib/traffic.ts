@@ -185,7 +185,8 @@ export function trafficPath(pathname: string, role: Role | null | undefined): st
   if (/^\/e\/[^/]+$/.test(p)) return '/e/:slug'
   if (/^\/r\/[^/]+$/.test(p)) return '/r/:token'
   if (/^\/s\/[^/]+$/.test(p)) return '/s/:id'
-  const site = /^\/site(\/(event|post)\/[^/]+|\/updates|\/privacy)?$/.exec(p)
+  const site = /^\/site(\/(event|post)\/[^/]+|\/updates|\/privacy|\/works)?$/.exec(p)
+  if (/^\/site\/works\/[^/]+$/.test(p)) return '/site/works/:id'
   if (site) return site[2] ? `/site/${site[2]}/:id` : p
   if (!role) return p === '/' ? '/site' : '/login'
   if (role === 'pending') return '/pending'
@@ -198,6 +199,7 @@ export const trafficPages: Record<string, string> = {
   '/news': '最新消息',
   '/polls': '投票',
   '/surveys': '問卷',
+  '/works': '作品牆',
   '/surveys/:id': '問卷編輯',
   '/surveys/:id/results': '問卷結果',
   '/projects': '活動專案',
@@ -217,6 +219,8 @@ export const trafficPages: Record<string, string> = {
   '/site': '公開官網首頁',
   '/site/event/:id': '官網活動頁',
   '/site/post/:id': '官網文章',
+  '/site/works': '官網作品牆',
+  '/site/works/:id': '官網作品頁',
   '/site/updates': '官網更新公告',
   '/site/privacy': '隱私權政策',
   '/e/:slug': '活動報名頁',

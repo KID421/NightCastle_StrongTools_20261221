@@ -1669,3 +1669,27 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 .sausage-head { flex-wrap: wrap; gap: 0.5rem; }
 .sausage-note { margin: -0.5rem 0 1rem; }
 .sausage-panel { margin-top: 1rem; }
+
+/* 作品牆 */
+.work-card .site-cover { --pc: var(--accent); position: relative; color: rgba(255, 255, 255, 0.45); }
+.work-card .site-cover .tag { position: absolute; top: 10px; left: 10px; background: rgba(10, 10, 20, 0.75); backdrop-filter: blur(6px); }
+.work-card strong, .work-card p, .work-by { overflow-wrap: anywhere; }
+.work-by { display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.work-filter { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1rem; }
+.work-body { width: 100%; display: flex; flex-direction: column; gap: 0.9rem; }
+.work-cover { width: 100%; max-height: 460px; object-fit: contain; border-radius: 14px; background: #08090f; }
+.work-body .site-lead, .work-desc { overflow-wrap: anywhere; }
+.work-links { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.work-desc { margin: 0; line-height: 1.8; white-space: pre-wrap; }
+.work-video { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 14px; background: #000; }
+.work-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0.6rem; }
+.work-photos > * { padding: 0; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; background: var(--panel-2); }
+.work-photos img { width: 100%; height: 100%; object-fit: cover; }
+.work-event { display: flex; align-items: center; gap: 0.35rem; }
+.work-note { margin: 0; padding: 0.75rem 0.9rem; border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--warn) 10%, transparent); overflow-wrap: anywhere; white-space: pre-wrap; }
+.work-form { display: flex; flex-direction: column; gap: 0.9rem; }
+.work-form > label, .work-reason { display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.88rem; color: var(--muted); }
+.site-works-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+.site-works-head h2 { margin-bottom: 0.3rem; }
+.site-works-head p { margin: 0; }
+.site-works-head .site-btn { flex: none; }
