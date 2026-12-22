@@ -1,4 +1,4 @@
-import { addDays, ymd } from '../../lib/date'
+import { addDays, duration, ymd } from '../../lib/date'
 import { trafficPages } from '../../lib/traffic'
 
 export interface Slot {
@@ -61,14 +61,7 @@ export const pageLabel = (path: string) => trafficPages[path] ?? path
 export type MetricKey = 'visitors' | 'visits' | 'views' | 'clicks' | 'logins' | 'stay'
 export const num = (n: number) => Math.round(n).toLocaleString('zh-TW')
 
-export function duration(sec: number) {
-  const s = Math.round(sec)
-  if (s < 60) return `${s} 秒`
-  const m = Math.floor(s / 60)
-  if (m < 60) return s % 60 ? `${m} 分 ${s % 60} 秒` : `${m} 分`
-  const h = Math.floor(m / 60)
-  return m % 60 ? `${num(h)} 小時 ${m % 60} 分` : `${num(h)} 小時`
-}
+export { duration }
 
 type Counts = Pick<Slot, 'visitors' | 'visits' | 'views' | 'clicks' | 'logins' | 'seconds'>
 export const metrics: Record<MetricKey, { label: string; hint: string; of: (t: Counts) => number; format: (n: number) => string }> = {

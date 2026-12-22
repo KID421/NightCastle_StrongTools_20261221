@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { Flame, RotateCcw, Smartphone, Star, Users, WifiOff } from 'lucide-react'
+import { Clock, Flame, RotateCcw, Smartphone, Star, Users, WifiOff } from 'lucide-react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { useUI } from '../lib/ui'
 import { joinPrivate, type ChannelState } from '../lib/online'
+import { duration } from '../lib/date'
+import { useStreetRecorder } from '../lib/streetStats'
 import { playSound, useStreetSounds, type StreetSound } from '../lib/sounds'
 import SoundBoard from '../components/SoundBoard'
 import { JumpButton, Joystick, StreetHud, useMedia } from '../components/StreetTouch'
@@ -25,7 +27,7 @@ const SOUND_GAP = 250 // 連打時最多每 0.25 秒送一次，合併期間按�
 
 /** 夜城街道：橫向卷軸小遊戲，看得到其他在線成員走動 */
 export default function Street() {
-  const { profile } = useAuth()
+  const { profile, session } = useAuth()
   const me = profile!.id
   const online = useOutletContext<string[]>()
   const { toast } = useUI()
@@ -37,6 +39,7 @@ export default function Street() {
   const [walking, setWalking] = useState<string[]>([])
   const [people, setPeople] = useState<Record<string, Person>>({ [me]: profile! })
   const [stars, setStars] = useState(0)
+  const { total, eat } = useStreetRecorder(me, session?.access_token)
   const { sounds, error: soundError } = useStreetSounds()
   const active = useMemo(() => sounds?.filter((s) => s.active) ?? null, [sounds])
   const activeRef = useRef<StreetSound[]>([])
@@ -51,6 +54,7 @@ export default function Street() {
     const g = createStreet(canvas.current!, me, {
       move: (m) => void channel.current?.send({ type: 'broadcast', event: 'move', payload: { id: me, ...m } }),
       stars: setStars,
+      eat,
     })
     game.current = g
     const feasts = new Map<string, number>()
@@ -110,7 +114,7 @@ export default function Street() {
       g.destroy()
       game.current = null
     }
-  }, [me])
+  }, [me, eat])
 
   const others = useMemo(() => walking.filter((id) => id !== me), [walking, me])
   const idle = useMemo(() => online.filter((id) => id !== me && !walking.includes(id)), [online, walking, me])
@@ -255,6 +259,16 @@ export default function Street() {
               <Smartphone size={14} style={{ transform: 'rotate(90deg)' }} /> 橫向遊玩
             </button>
           )}
+          {total && (
+            <>
+              <span className="chip" title="你在夜城街道累計停留的時間">
+                <Clock size={13} /> 累計 {duration(total.seconds)}
+              </span>
+              <span className="chip" title="你在夜城街道吃過的香腸">
+                🌭 吃過 {total.sausages.toLocaleString('zh-TW')} 根
+              </span>
+            </>
+          )}
           {best > 1 && (
             <span className="chip" title="這次進來的最高連擊">
               <Flame size={13} /> 最高 {best} 連擊
@@ -282,6 +296,7 @@ export default function Street() {
           <StreetHud
             rotated={portrait}
             stars={stars}
+            sausages={total?.sausages}
             best={best}
             walking={others.length + 1}
             sounds={active ?? []}

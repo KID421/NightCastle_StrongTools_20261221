@@ -217,7 +217,7 @@ export interface Street {
 export function createStreet(
   canvas: HTMLCanvasElement,
   me: string,
-  on: { move: (m: MoveState) => void; stars: (count: number) => void },
+  on: { move: (m: MoveState) => void; stars: (count: number) => void; eat: () => void },
 ): Street {
   const ctx = canvas.getContext('2d')!
   const mine = spawn(300 + Math.random() * 220)
@@ -663,7 +663,7 @@ export function createStreet(
 
   // 上方小地圖：看得出大家在街上哪裡
   const drawMap = () => {
-    const w = Math.min(viewW * 0.5, 320)
+    const w = Math.min(viewW * 0.4, 320)
     const x0 = (viewW - w) / 2
     ctx.fillStyle = 'rgba(139, 123, 255, 0.18)'
     box(x0 - 8, 10, w + 16, 14, 7)
@@ -715,6 +715,7 @@ export function createStreet(
       readyAt[i] = now + REGRILL_MS
       addSausage(mine, BITE_MS, now)
       dirty = true
+      on.eat()
     })
 
     if (dirty ? now - lastSend > SEND_GAP : mine.dir !== 0 && now - lastSend > RESYNC) send(now)

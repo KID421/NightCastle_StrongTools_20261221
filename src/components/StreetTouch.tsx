@@ -78,6 +78,7 @@ export function JumpButton({ onJump }: { onJump: () => void }) {
 export function StreetHud({
   rotated,
   stars,
+  sausages,
   best,
   walking,
   sounds,
@@ -89,6 +90,8 @@ export function StreetHud({
 }: {
   rotated: boolean
   stars: number
+  /** 累計吃過幾根；沒有紀錄時不顯示 */
+  sausages: number | undefined
   best: number
   walking: number
   sounds: StreetSound[]
@@ -154,6 +157,7 @@ export function StreetHud({
           <Star size={13} /> {stars}/{STAR_TOTAL}
         </span>
         <span style={{ flex: 1 }} />
+        {sausages !== undefined && <span className="hud-chip">🌭 {sausages.toLocaleString('zh-TW')}</span>}
         {best > 1 && (
           <span className="hud-chip">
             <Flame size={13} /> {best}

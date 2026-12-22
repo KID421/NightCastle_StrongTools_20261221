@@ -4,6 +4,7 @@ import {
   ArrowRight,
   CheckSquare,
   ClipboardList,
+  Clock,
   Coins,
   FolderKanban,
   LogOut,
@@ -14,7 +15,8 @@ import {
 import { useAuth } from '../auth/AuthProvider'
 import { isStaff, supabase, type Project, type Todo, type Transaction } from '../lib/supabase'
 import { coinText, useCoinBalance } from '../lib/coins'
-import { dueState, relativeDue, shortDate, twd } from '../lib/date'
+import { useStreetStats } from '../lib/streetStats'
+import { dueState, duration, relativeDue, shortDate, twd } from '../lib/date'
 import { roleLabel } from '../lib/members'
 import Avatar from '../components/Avatar'
 import CoinHistory from '../components/CoinHistory'
@@ -42,6 +44,7 @@ const longDate = (iso: string) => new Date(iso).toLocaleDateString('zh-TW', { da
 export default function Me() {
   const { profile, session, signOut } = useAuth()
   const { balance, error: coinError } = useCoinBalance(profile?.id)
+  const street = useStreetStats(profile?.id)
   const [activity, setActivity] = useState<Activity | null>(null)
   const [work, setWork] = useState<Work | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -140,6 +143,13 @@ export default function Me() {
         )}
         <Kpi to="/polls" icon={<Vote size={18} />} label="參與過的投票" value={activity?.votes} />
         <Kpi to="/surveys" icon={<ClipboardList size={18} />} label="填過的問卷" value={activity?.surveys} />
+        <Kpi to="/street" icon={<Clock size={18} />} label="街道停留時間" value={street && duration(street.seconds)} />
+        <Kpi
+          to="/street"
+          icon={<span aria-hidden>🌭</span>}
+          label="吃過的香腸"
+          value={street && `${street.sausages.toLocaleString('zh-TW')} 根`}
+        />
       </div>
 
       <div className="dash">
