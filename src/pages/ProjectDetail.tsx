@@ -6,6 +6,7 @@ import {
   Gamepad2,
   Gift,
   CalendarDays,
+  ChartColumn,
   Check,
   LayoutGrid,
   MapPin,
@@ -43,9 +44,12 @@ import EventDialog, { draftFromEvent, newDraft, type EventDraft } from '../compo
 // 編輯器比較大，進到日誌分頁才載入
 const PostsTab = lazy(() => import('./project/PostsTab'))
 const JamTab = lazy(() => import('./project/JamTab'))
+const ReportTab = lazy(() => import('./project/ReportTab'))
 const DrawTab = lazy(() => import('./project/DrawTab'))
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
+
+const scrollToTab = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 
 export default function ProjectDetail() {
   const { id = '' } = useParams()
@@ -58,7 +62,9 @@ export default function ProjectDetail() {
   const [params, setParams] = useSearchParams()
   const tabParam = params.get('tab')
   const tab =
-    tabParam === 'reg' || tabParam === 'posts' || tabParam === 'jam' || tabParam === 'draw' ? tabParam : 'overview'
+    tabParam === 'reg' || tabParam === 'posts' || tabParam === 'jam' || tabParam === 'draw' || tabParam === 'report'
+      ? tabParam
+      : 'overview'
 
   const [project, setProject] = useState<Project | null>(null)
   const [missing, setMissing] = useState(false)
@@ -128,6 +134,8 @@ export default function ProjectDetail() {
   const leads = projectLeads(project)
     .map((uid) => members.find((m) => m.id === uid))
     .filter((m) => m !== undefined)
+  // 結算報告給管理員與這場活動的負責人
+  const canReport = isAdmin || (!!profile && projectLeads(project).includes(profile.id))
   const used = project.budget ? expense / project.budget : 0
   const openTodos = todos.filter((t) => t.status !== 'done')
   const shownTodos = showDone ? todos : openTodos
@@ -269,6 +277,18 @@ export default function ProjectDetail() {
             <Gamepad2 size={15} /> Game Jam
           </button>
         )}
+        {canReport && (
+          <button
+            role="tab"
+            aria-selected={tab === 'report'}
+            // 手機上分頁列會超出畫面，從通知點進來時捲到這個分頁
+            ref={tab === 'report' ? scrollToTab : undefined}
+            className={tab === 'report' ? 'on' : ''}
+            onClick={() => setParams({ tab: 'report' }, { replace: true })}
+          >
+            <ChartColumn size={15} /> 結算報告
+          </button>
+        )}
       </div>
 
       {tab === 'draw' && (
@@ -282,6 +302,15 @@ export default function ProjectDetail() {
           <JamTab project={project} members={members} meId={profile?.id ?? ''} onProjectSaved={load} />
         </Suspense>
       )}
+
+      {tab === 'report' &&
+        (canReport ? (
+          <Suspense fallback={<div className="skeleton" style={{ height: 260 }} />}>
+            <ReportTab project={project} />
+          </Suspense>
+        ) : (
+          <div className="empty-state">結算報告只有管理員和這場活動的負責人能看</div>
+        ))}
 
       {tab === 'posts' && (
         <Suspense fallback={<div className="skeleton" style={{ height: 260 }} />}>

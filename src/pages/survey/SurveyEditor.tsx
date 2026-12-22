@@ -15,6 +15,7 @@ import {
 import { supabase } from '../../lib/supabase'
 import { useUI } from '../../lib/ui'
 import { useMembers } from '../../lib/members'
+import { useProjects } from '../../lib/projects'
 import { moveItem, useDragSort } from '../../lib/dragSort'
 import { PHOTO_BUCKET, removeReceipts } from '../../lib/receipts'
 import CoverPicker from '../../components/CoverPicker'
@@ -48,7 +49,7 @@ const toLocalInput = (iso: string | null) => {
 
 type Draft = Pick<
   Survey,
-  'title' | 'description' | 'cover' | 'questions' | 'audience' | 'anonymous' | 'one_response' | 'closes_at' | 'thank_you' | 'is_public'
+  'title' | 'description' | 'cover' | 'questions' | 'audience' | 'anonymous' | 'one_response' | 'closes_at' | 'thank_you' | 'is_public' | 'project_id'
 >
 
 const pickDraft = (s: Survey): Draft => ({
@@ -62,6 +63,7 @@ const pickDraft = (s: Survey): Draft => ({
   closes_at: s.closes_at,
   thank_you: s.thank_you,
   is_public: s.is_public,
+  project_id: s.project_id,
 })
 
 /** 問卷編輯器（類 Google 表單） */
@@ -75,6 +77,7 @@ export default function SurveyEditor() {
   const [saving, setSaving] = useState(false)
   const [active, setActive] = useState<string | null>(null)
   const allMembers = useMembers(true)
+  const { projects } = useProjects()
   // 看得到這份問卷的人才能標記
   const members = useMemo(
     () => (draft?.audience === 'staff' ? allMembers.filter((m) => m.role !== 'guest') : allMembers),
@@ -488,6 +491,16 @@ export default function SurveyEditor() {
             />
             每人只能填一次（登入的人）
           </label>
+          <span className="prop-label">屬於哪場活動（選填）</span>
+          <select value={draft.project_id ?? ''} onChange={(e) => set({ project_id: e.target.value || null })}>
+            <option value="">不屬於活動</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          <small className="muted">選了之後，結果會放進那場活動的結算報告。</small>
           <span className="prop-label">截止時間（選填）</span>
           <input
             type="datetime-local"

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   AtSign,
   Bell,
+  ChartColumn,
   BellRing,
   CheckCheck,
   ClipboardList,
@@ -32,6 +33,7 @@ const kinds: Record<string, { icon: LucideIcon; color: string }> = {
   equipment: { icon: Package, color: '#e8735a' },
   survey: { icon: FileQuestion, color: '#c77dff' },
   coins: { icon: Coins, color: '#f5c451' },
+  event_report: { icon: ChartColumn, color: '#8b7cff' },
   work: { icon: Joystick, color: '#ff8ac2' },
   shop: { icon: Gift, color: '#f5c451' },
   poll: { icon: Vote, color: '#2ec4b6' },
