@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   Bell,
   CalendarDays,
+  ChartColumn,
   CheckSquare,
   FolderKanban,
   Gamepad2,
@@ -83,6 +84,7 @@ export default function Layout() {
     ...(guest ? links.filter((l) => ['/news', '/polls', '/surveys', '/street'].includes(l.to)) : links),
     ...(profile?.role === 'admin'
       ? [
+          { to: '/insights', label: '數據洞察', icon: ChartColumn },
           { to: '/members', label: '成員管理', icon: Users },
           { to: '/settings', label: '通知設定', icon: Bell },
         ]
