@@ -13,6 +13,7 @@ import {
   Megaphone,
   Share,
   Smartphone,
+  Ticket,
   Menu,
   Package,
   Search,
@@ -135,6 +136,10 @@ export default function Layout() {
             </NavLink>
           ))}
           <div className="nav-label">對外</div>
+          <Link to="/my">
+            <Ticket size={17} />
+            我的報名
+          </Link>
           <Link to="/site">
             <Globe size={17} />
             公開官網

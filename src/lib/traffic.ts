@@ -185,6 +185,7 @@ export function trafficPath(pathname: string, role: Role | null | undefined): st
   if (/^\/e\/[^/]+$/.test(p)) return '/e/:slug'
   if (/^\/r\/[^/]+$/.test(p)) return '/r/:token'
   if (/^\/s\/[^/]+$/.test(p)) return '/s/:id'
+  if (p === '/my') return p
   const site = /^\/site(\/(event|post)\/[^/]+|\/updates|\/privacy)?$/.exec(p)
   if (site) return site[2] ? `/site/${site[2]}/:id` : p
   if (!role) return p === '/' ? '/site' : '/login'
@@ -222,6 +223,7 @@ export const trafficPages: Record<string, string> = {
   '/site/privacy': '隱私權政策',
   '/e/:slug': '活動報名頁',
   '/r/:token': '報名票券',
+  '/my': '我的報名',
   '/s/:id': '問卷填答頁',
   '/login': '登入頁',
   '/pending': '等待審核頁',
