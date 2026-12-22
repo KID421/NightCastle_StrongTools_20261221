@@ -5,6 +5,7 @@ import {
   CalendarDays,
   CheckSquare,
   FolderKanban,
+  Gamepad2,
   LayoutDashboard,
   LogOut,
   Megaphone,
@@ -24,6 +25,7 @@ import CommandPalette from './CommandPalette'
 import { useAuth } from '../auth/AuthProvider'
 import Avatar from './Avatar'
 import { useInstall } from '../lib/pwa'
+import { useOnline } from '../lib/online'
 
 const links = [
   { to: '/', label: '總覽', icon: LayoutDashboard, end: true },
@@ -35,6 +37,7 @@ const links = [
   { to: '/calendar', label: '行事曆', icon: CalendarDays },
   { to: '/ledger', label: '記帳', icon: Wallet },
   { to: '/equipment', label: '器材借用', icon: Package },
+  { to: '/street', label: '夜城街道', icon: Gamepad2 },
 ]
 
 export default function Layout() {
@@ -46,6 +49,7 @@ export default function Layout() {
 
   useEffect(() => setOpen(false), [location.pathname])
   const notifs = useNotifications(profile?.id)
+  const online = useOnline(profile?.id)
 
   // 全站搜尋：Ctrl+K / ⌘K，或其他地方（例如點標籤）呼叫 openSearch()
   const [search, setSearch] = useState<{ open: boolean; q: string }>({ open: false, q: '' })
@@ -68,7 +72,7 @@ export default function Layout() {
 
   const guest = profile?.role === 'guest'
   const nav = [
-    ...(guest ? links.filter((l) => ['/news', '/polls', '/surveys'].includes(l.to)) : links),
+    ...(guest ? links.filter((l) => ['/news', '/polls', '/surveys', '/street'].includes(l.to)) : links),
     ...(profile?.role === 'admin'
       ? [
           { to: '/members', label: '成員管理', icon: Users },
@@ -113,6 +117,11 @@ export default function Layout() {
             <NavLink key={to} to={to} end={'end' in rest ? rest.end : undefined}>
               <Icon size={17} />
               {label}
+              {to === '/street' && online.length > 0 && (
+                <span className="nav-count" title={`${online.length} 人在線`}>
+                  {online.length}
+                </span>
+              )}
             </NavLink>
           ))}
           <div className="nav-label">對外</div>
@@ -138,7 +147,7 @@ export default function Layout() {
         </div>
       </aside>
       <main className="content">
-        <Outlet />
+        <Outlet context={online} />
       </main>
       <CommandPalette open={search.open} initial={search.q} onClose={() => setSearch({ open: false, q: '' })} />
       {iosHelp && (

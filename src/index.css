@@ -1384,3 +1384,25 @@ a.site-card:hover { transform: translateY(-3px); border-color: var(--line-2); }
 @media (max-width: 640px) { .poll-list { grid-template-columns: 1fr; } }
 .poll-meta { margin-top: -0.4rem; }
 .survey-choice.disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ===== 夜城街道（小遊戲） ===== */
+.street-canvas { display: block; width: 100%; height: clamp(300px, 56vh, 540px); border: 1px solid var(--line); border-radius: var(--radius-lg); background: #0a0b1a; }
+.street-note { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.75rem; padding: 0.55rem 0.75rem; border-radius: 8px; font-size: 0.88rem; color: #e9c48a; background: rgba(242, 169, 59, 0.08); border: 1px solid rgba(242, 169, 59, 0.25); }
+.street-controls { display: flex; align-items: center; justify-content: center; gap: 0.75rem; margin: 0.75rem 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.street-pad { display: none; gap: 0.5rem; }
+.street-pad button { width: 60px; height: 60px; padding: 0; border-radius: 16px; touch-action: none; }
+.street-emotes { display: flex; gap: 0.35rem; }
+.street-emotes button { padding: 0.3rem 0.55rem; font-size: 1.15rem; touch-action: manipulation; }
+.street-people { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; font-size: 0.85rem; }
+.street-people .chip.on { color: var(--text); border-color: var(--accent); background: var(--accent-soft); }
+.nav-count { margin-left: auto; display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.75rem; color: var(--faint); font-variant-numeric: tabular-nums; }
+.nav-count::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--pos); }
+@media (pointer: coarse) {
+  .street-pad.coarse-pad { display: flex; }
+  .street-controls { justify-content: space-between; }
+}
+@media (max-width: 640px) {
+  .street-canvas { height: 46vh; min-height: 260px; }
+  .street-controls { flex-wrap: wrap; }
+  .street-emotes { order: 3; flex-basis: 100%; justify-content: center; }
+}
