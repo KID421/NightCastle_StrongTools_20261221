@@ -13,6 +13,13 @@ const RESYNC = 3000 // 一直走的時候，每 3 秒校正一次
 /** 多久沒再按語音，連擊就中斷 */
 export const COMBO_MS = 2000
 
+/** 每累積這麼多連擊，全街一起變成香腸人 */
+export const FEAST_COMBO = 100
+const FEAST_MS = 30000
+const BITE_MS = 10000 // 吃一根香腸變身多久，時間會累加
+const SAUSAGE_MAX = 10 * 60000
+const REGRILL_MS = 30000 // 吃掉的香腸多久後烤好下一根
+
 export const EMOTES = ['👋', '😂', '❤️', '🔥', '🎉']
 
 /** 傳給其他人的狀態：只在方向改變或跳躍時送，其他人的畫面自己往下算 */
@@ -22,9 +29,11 @@ export interface MoveState {
   vy: number
   dir: -1 | 0 | 1
   face: -1 | 1
+  /** 香腸人還剩幾毫秒，0＝沒有變身 */
+  sausage: number
 }
 
-interface Body extends MoveState {
+interface Body extends Omit<MoveState, 'sausage'> {
   grounded: boolean
   /** 校正位置時的視覺誤差，慢慢歸零，避免瞬移 */
   ox: number
@@ -35,6 +44,9 @@ interface Body extends MoveState {
   shout: string
   combo: number
   comboAt: number
+  /** 香腸人：變到什麼時候、什麼時候開始變的 */
+  sausageUntil: number
+  sausageFrom: number
 }
 
 export interface Person {
@@ -71,6 +83,11 @@ const stars = [
   [4080, 134],
   [4255, 70],
 ]
+// 烤香腸攤，每攤兩根
+const grills = [540, 1900, 3120, 3980]
+const snacks = grills.flatMap((x) => [x - 20, x + 20])
+const SNACK_Y = GROUND - 57
+
 export const STAR_TOTAL = stars.length
 
 const places = [
@@ -130,7 +147,20 @@ const spawn = (x: number): Body => ({
   shout: '',
   combo: 0,
   comboAt: -COMBO_MS,
+  sausageUntil: 0,
+  sausageFrom: -9999,
 })
+
+const isSausage = (b: Body, now: number) => now < b.sausageUntil
+
+/** 變成香腸人；已經是香腸人就把時間加上去 */
+function addSausage(b: Body, ms: number, now: number) {
+  if (!isSausage(b, now)) {
+    b.sausageFrom = now
+    b.sausageUntil = now
+  }
+  b.sausageUntil = Math.min(b.sausageUntil + ms, now + SAUSAGE_MAX)
+}
 
 function tick(b: Body) {
   b.x = clamp(b.x + b.dir * SPEED * STEP, 20, WORLD_W - 20)
@@ -160,6 +190,7 @@ export function parseMove(raw: unknown): MoveState | null {
     vy: clamp(m.vy!, -JUMP, 2000),
     dir: Math.sign(m.dir!) as MoveState['dir'],
     face: m.face === -1 ? -1 : 1,
+    sausage: Number.isFinite(m.sausage) ? clamp(m.sausage!, 0, SAUSAGE_MAX) : 0,
   }
 }
 
@@ -172,6 +203,8 @@ export interface Street {
   receiveEmote: (id: string, i: number) => void
   /** 有人（含自己）按了語音，combo＝第幾連擊 */
   shout: (id: string, name: string, combo: number) => void
+  /** 香腸時刻：街上所有人一起變成香腸人 */
+  feast: () => void
   /** 街上的人、在線但沒在街上的人（都不含自己） */
   setCrowd: (walking: string[], idle: string[]) => void
   setPeople: (people: Person[]) => void
@@ -193,6 +226,9 @@ export function createStreet(
   const got = new Set<number>()
   let walking: string[] = []
   let idle: string[] = []
+  const readyAt = snacks.map(() => 0) // 每根香腸什麼時候烤好
+  let feastUntil = 0
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   let jumpUntil = 0
   let dirty = false
   let lastSend = 0
@@ -226,7 +262,14 @@ export function createStreet(
   const send = (now: number) => {
     dirty = false
     lastSend = now
-    on.move({ x: Math.round(mine.x), y: Math.round(mine.y), vy: Math.round(mine.vy), dir: mine.dir, face: mine.face })
+    on.move({
+      x: Math.round(mine.x),
+      y: Math.round(mine.y),
+      vy: Math.round(mine.vy),
+      dir: mine.dir,
+      face: mine.face,
+      sausage: Math.max(0, Math.round(mine.sausageUntil - now)),
+    })
   }
 
   // ---------- 繪圖 ----------
@@ -348,10 +391,173 @@ export function createStreet(
     })
   }
 
+  const drawCape = (x: number, y: number, b: Body, id: string) => {
+    // 披風與身體
+    ctx.fillStyle = coatOf(id)
+    ctx.beginPath()
+    ctx.moveTo(x, y - 31)
+    ctx.lineTo(x - b.face * (b.dir || !b.grounded ? 20 : 12), y - 10)
+    ctx.lineTo(x + b.face * 4, y - 11)
+    ctx.fill()
+    box(x - 9, y - 32, 18, 22, 7)
+    ctx.fill()
+  }
+
+  const drawSausageBody = (x: number, y: number, b: Body, now: number) => {
+    const age = now - b.sausageFrom
+    // 剛變身時冒一圈煙
+    if (age < 450) {
+      ctx.save()
+      ctx.globalAlpha *= 1 - age / 450
+      ctx.fillStyle = '#fff'
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2
+        const d = 18 + age / 12
+        ctx.beginPath()
+        ctx.arc(x + Math.cos(a) * d, y - 38 + Math.sin(a) * d, 9 - age / 70, 0, 7)
+        ctx.fill()
+      }
+      ctx.restore()
+    }
+    ctx.save()
+    ctx.translate(x, y - 11)
+    ctx.rotate(b.dir ? Math.sin(b.x / 9) * 0.07 + b.face * 0.08 : 0)
+    const pop = 1 + 0.35 * Math.exp(-age / 90)
+    ctx.scale(pop, pop)
+    // 兩端打結
+    ctx.fillStyle = '#a93a26'
+    ctx.beginPath()
+    for (const [ky, d] of [
+      [-59, -1],
+      [0, 1],
+    ]) {
+      ctx.moveTo(0, ky - d * 3)
+      ctx.lineTo(-6, ky + d * 7)
+      ctx.lineTo(0, ky + d * 4)
+      ctx.lineTo(6, ky + d * 7)
+    }
+    ctx.fill()
+    // 手：走路或跳躍時舉起來
+    const lift = b.dir || !b.grounded ? -10 : 5
+    ctx.strokeStyle = '#a93a26'
+    ctx.lineWidth = 5
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(-14, -24)
+    ctx.quadraticCurveTo(-22, -22, -23, -20 + lift)
+    ctx.moveTo(14, -24)
+    ctx.quadraticCurveTo(22, -22, 23, -20 + lift)
+    ctx.stroke()
+    // 香腸
+    const skin = ctx.createLinearGradient(-17, 0, 17, 0)
+    skin.addColorStop(0.35, '#d9603f')
+    skin.addColorStop(1, '#a93a26')
+    ctx.fillStyle = skin
+    box(-17, -58, 34, 58, 17)
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)'
+    ctx.lineWidth = 1.5
+    ctx.stroke()
+    // 烤痕與油亮反光
+    ctx.strokeStyle = 'rgba(60, 15, 5, 0.45)'
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.moveTo(-9, -17)
+    ctx.lineTo(9, -23)
+    ctx.moveTo(-9, -9)
+    ctx.lineTo(9, -15)
+    ctx.stroke()
+    ctx.strokeStyle = 'rgba(242, 160, 124, 0.8)'
+    ctx.beginPath()
+    ctx.moveTo(-12, -44)
+    ctx.quadraticCurveTo(-13, -30, -12, -18)
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  /** 一根香腸（攤位上的、天上掉下來的） */
+  const drawSnack = (x: number, y: number, angle: number, size: number) => {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(angle)
+    ctx.scale(size, size)
+    ctx.fillStyle = '#a93a26'
+    ctx.beginPath()
+    for (const d of [-1, 1]) {
+      ctx.moveTo(d * 19, 0)
+      ctx.lineTo(d * 26, -5)
+      ctx.lineTo(d * 26, 5)
+    }
+    ctx.fill()
+    ctx.fillStyle = '#d9603f'
+    box(-20, -8, 40, 16, 8)
+    ctx.fill()
+    ctx.fillStyle = '#f2a07c'
+    box(-12, -5.5, 20, 2.5, 1.2)
+    ctx.fill()
+    ctx.restore()
+  }
+
+  const drawGrills = (now: number) => {
+    grills.forEach((gx, g) => {
+      const x = gx - cam
+      if (x < -60 || x > viewW + 60) return
+      ctx.strokeStyle = '#6a6785'
+      ctx.lineWidth = 4
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.moveTo(x - 34, GROUND)
+      ctx.lineTo(x - 26, GROUND - 32)
+      ctx.moveTo(x + 34, GROUND)
+      ctx.lineTo(x + 26, GROUND - 32)
+      ctx.stroke()
+      ctx.fillStyle = '#34324c'
+      box(x - 44, GROUND - 46, 88, 16, 5)
+      ctx.fill()
+      ctx.fillStyle = '#ff7a30'
+      ctx.globalAlpha = 0.8 + 0.2 * Math.sin(now / 180 + g)
+      ctx.fillRect(x - 38, GROUND - 47, 76, 4)
+      ctx.globalAlpha = 1
+      for (const i of [g * 2, g * 2 + 1])
+        if (now >= readyAt[i]) drawSnack(snacks[i] - cam, SNACK_Y + Math.sin(now / 400 + i) * 1.5, 0, 0.7)
+      ctx.font = '700 13px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
+      ctx.lineWidth = 4
+      ctx.lineJoin = 'round'
+      ctx.strokeStyle = 'rgba(11, 12, 19, 0.85)'
+      ctx.fillStyle = '#ffd84d'
+      ctx.strokeText('烤香腸', x, GROUND - 76)
+      ctx.fillText('烤香腸', x, GROUND - 76)
+    })
+  }
+
+  // 香腸時刻：天色變暖、天上掉香腸、倒數
+  const drawFeast = (now: number) => {
+    if (now >= feastUntil) return
+    ctx.fillStyle = 'rgba(255, 110, 40, 0.15)'
+    ctx.fillRect(0, 0, viewW, VIEW_H)
+    if (!calm)
+      for (let i = 0; i < 16; i++) {
+        const y = ((now / 1000) * (55 + (i % 5) * 14) + i * 71) % (GROUND + 40)
+        drawSnack(((i * 0.618) % 1) * viewW, y - 30, now / 700 + i, 0.8)
+      }
+  }
+  const drawFeastTitle = (now: number) => {
+    if (now >= feastUntil) return
+    const text = `🌭 香腸時刻！ ${Math.ceil((feastUntil - now) / 1000)}`
+    ctx.font = '900 24px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
+    ctx.lineWidth = 6
+    ctx.lineJoin = 'round'
+    ctx.strokeStyle = '#3a1208'
+    ctx.fillStyle = '#ffd84d'
+    ctx.strokeText(text, viewW / 2, 64)
+    ctx.fillText(text, viewW / 2, 64)
+  }
+
   const drawPerson = (id: string, b: Body, now: number, asleep = false) => {
     const x = b.x + b.ox - cam
     const y = b.y + b.oy
     if (x < -60 || x > viewW + 60) return
+    const sausage = isSausage(b, now) || (asleep && now < feastUntil)
     const info = people.get(id)
     const name = info?.name ?? '…'
     ctx.save()
@@ -371,36 +577,34 @@ export function createStreet(
     ctx.moveTo(x + 4, y - 13)
     ctx.lineTo(x + 4 - swing, y - 3)
     ctx.stroke()
-    // 披風與身體
-    ctx.fillStyle = coatOf(id)
-    ctx.beginPath()
-    ctx.moveTo(x, y - 31)
-    ctx.lineTo(x - b.face * (b.dir || !b.grounded ? 20 : 12), y - 10)
-    ctx.lineTo(x + b.face * 4, y - 11)
-    ctx.fill()
-    box(x - 9, y - 32, 18, 22, 7)
-    ctx.fill()
-    // 頭：用成員頭像
+    if (sausage) drawSausageBody(x, y, b, now)
+    else drawCape(x, y, b, id)
+    // 頭：用成員頭像。香腸人的臉在香腸上，比較小
     const hy = y - 45
+    const fx = sausage ? x + b.face : x
+    const fy = sausage ? y - 51 : hy
+    const fr = sausage ? 12.5 : 16
     ctx.save()
     ctx.beginPath()
-    ctx.arc(x, hy, 16, 0, 7)
+    ctx.arc(fx, fy, fr, 0, 7)
     ctx.fillStyle = '#30334a'
     ctx.fill()
     ctx.clip()
     const img = info?.img
-    if (img?.complete && img.naturalWidth) ctx.drawImage(img, x - 16, hy - 16, 32, 32)
+    if (img?.complete && img.naturalWidth) ctx.drawImage(img, fx - fr, fy - fr, fr * 2, fr * 2)
     else {
       ctx.fillStyle = '#eceaf6'
-      ctx.font = '700 15px "Noto Sans TC", sans-serif'
-      ctx.fillText([...name][0] ?? '?', x, hy + 1)
+      ctx.font = `700 ${fr - 1}px "Noto Sans TC", sans-serif`
+      ctx.fillText([...name][0] ?? '?', fx, fy + 1)
     }
     ctx.restore()
-    ctx.strokeStyle = id === me ? '#fff' : coatOf(id)
+    ctx.strokeStyle = id === me ? '#fff' : sausage ? 'rgba(255, 255, 255, 0.55)' : coatOf(id)
     ctx.lineWidth = 2
     ctx.beginPath()
-    ctx.arc(x, hy, 16, 0, 7)
+    ctx.arc(fx, fy, fr, 0, 7)
     ctx.stroke()
+    // 香腸人比較高，名字往上移
+    if (sausage) ctx.translate(0, -9)
     // 名字
     const label = [...name].length > 12 ? [...name].slice(0, 11).join('') + '…' : name
     ctx.font = '600 12px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
@@ -417,11 +621,24 @@ export function createStreet(
       ctx.font = '28px sans-serif'
       ctx.fillText(EMOTES[b.emote], x, hy - 58 + Math.sin(now / 130) * 3)
     }
-    if (now - b.comboAt < COMBO_MS) drawCombo(x, Math.max(hy - (now < b.emoteUntil ? 84 : 50), 62), b, now)
+    let top = hy - (now < b.emoteUntil ? 84 : 50)
+    if (sausage && id === me) {
+      // 自己看得到還剩幾秒
+      ctx.font = '700 12px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
+      ctx.lineWidth = 4
+      ctx.lineJoin = 'round'
+      ctx.strokeStyle = 'rgba(11, 12, 19, 0.85)'
+      ctx.fillStyle = '#ffd84d'
+      const text = `🌭 ${Math.ceil((b.sausageUntil - now) / 1000)} 秒`
+      ctx.strokeText(text, x, top)
+      ctx.fillText(text, x, top)
+      top -= 19
+    }
+    if (now - b.comboAt < COMBO_MS) drawCombo(x, Math.max(top, 62), b, now, id === me)
     ctx.restore()
   }
 
-  const drawCombo = (x: number, y: number, b: Body, now: number) => {
+  const drawCombo = (x: number, y: number, b: Body, now: number, own: boolean) => {
     const age = now - b.comboAt
     ctx.globalAlpha = Math.min(1, (COMBO_MS - age) / 400)
     ctx.lineJoin = 'round'
@@ -429,8 +646,11 @@ export function createStreet(
     ctx.fillStyle = '#fff'
     ctx.font = '700 13px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
     ctx.lineWidth = 4
-    ctx.strokeText(b.shout, x, y)
-    ctx.fillText(b.shout, x, y)
+    // 快到香腸時刻時，提示還差幾下
+    const rest = FEAST_COMBO - (b.combo % FEAST_COMBO)
+    const text = own && rest <= FEAST_COMBO / 2 ? `再 ${rest} 下，香腸時刻！` : b.shout
+    ctx.strokeText(text, x, y)
+    ctx.fillText(text, x, y)
     if (b.combo < 2) return
     // 每按一下彈跳一次，連擊越多字越大、顏色越熱
     const size = (17 + Math.min(b.combo, 30) * 0.5) * (1 + 0.45 * Math.exp(-age / 70))
@@ -490,6 +710,13 @@ export function createStreet(
       on.stars(got.size)
     })
 
+    snacks.forEach((sx, i) => {
+      if (now < readyAt[i] || Math.abs(sx - mine.x) > 20 || Math.abs(SNACK_Y - (mine.y - 28)) > 40) return
+      readyAt[i] = now + REGRILL_MS
+      addSausage(mine, BITE_MS, now)
+      dirty = true
+    })
+
     if (dirty ? now - lastSend > SEND_GAP : mine.dir !== 0 && now - lastSend > RESYNC) send(now)
 
     const target = clamp(mine.x - viewW / 2, 0, WORLD_W - viewW)
@@ -501,12 +728,15 @@ export function createStreet(
     drawSkyline(near, 0.5, '#15142a', 'rgba(255, 214, 140, 0.4)')
     drawPlaces()
     drawGround()
+    drawGrills(now)
     drawStars(now)
+    drawFeast(now)
     // 在線但沒進遊戲的人，在廣場旁打瞌睡
     idle.forEach((id, i) => drawPerson(id, spawn(600 + ((i * 74) % (WORLD_W - 700))), now, true))
     for (const id of walking) drawPerson(id, other(id), now)
     drawPerson(me, mine, now)
     drawMap()
+    drawFeastTitle(now)
   }
   raf = requestAnimationFrame(frame)
 
@@ -532,7 +762,11 @@ export function createStreet(
       const known = others.has(id)
       const b = other(id)
       const [px, py] = [b.x + b.ox, b.y + b.oy]
-      Object.assign(b, m)
+      const { sausage, ...move } = m
+      Object.assign(b, move)
+      const now = performance.now()
+      if (sausage && !isSausage(b, now)) b.sausageFrom = now
+      b.sausageUntil = now + sausage
       const near = known && Math.abs(px - m.x) < 300
       b.ox = near ? px - m.x : 0
       b.oy = near ? py - m.y : 0
@@ -545,6 +779,12 @@ export function createStreet(
       b.shout = name
       b.combo = combo
       b.comboAt = performance.now()
+    },
+    feast() {
+      const now = performance.now()
+      feastUntil = Math.max(feastUntil, now) + FEAST_MS
+      addSausage(mine, FEAST_MS, now)
+      for (const id of walking) addSausage(other(id), FEAST_MS, now)
     },
     setCrowd(w, i) {
       walking = w

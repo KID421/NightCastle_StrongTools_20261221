@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { ArrowBigUp, ArrowLeft, ArrowRight, Flame, RotateCcw, Star, Users, WifiOff } from 'lucide-react'
+import { Flame, RotateCcw, Smartphone, Star, Users, WifiOff } from 'lucide-react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
@@ -8,7 +8,8 @@ import { useUI } from '../lib/ui'
 import { joinPrivate, type ChannelState } from '../lib/online'
 import { playSound, useStreetSounds, type StreetSound } from '../lib/sounds'
 import SoundBoard from '../components/SoundBoard'
-import { createStreet, parseMove, COMBO_MS, EMOTES, STAR_TOTAL, type Person, type Street as Game } from '../lib/street'
+import { JumpButton, Joystick, StreetHud, useMedia } from '../components/StreetTouch'
+import { createStreet, parseMove, COMBO_MS, EMOTES, FEAST_COMBO, STAR_TOTAL, type Person, type Street as Game } from '../lib/street'
 
 const keyMap: Record<string, 'left' | 'right' | 'jump'> = {
   ArrowLeft: 'left',
@@ -52,6 +53,7 @@ export default function Street() {
       stars: setStars,
     })
     game.current = g
+    const feasts = new Map<string, number>()
     const timers = new Set<ReturnType<typeof setTimeout>>()
     const leave = joinPrivate(
       'nc-street',
@@ -74,6 +76,13 @@ export default function Street() {
           })
           .on('broadcast', { event: 'emote' }, ({ payload }) => {
             if (typeof payload?.id === 'string') g.receiveEmote(payload.id, payload.i)
+          })
+          .on('broadcast', { event: 'feast' }, ({ payload }) => {
+            // 100 連擊不可能這麼快再來一次，太密集的不理會
+            const id = payload?.id
+            if (typeof id !== 'string' || id === me || Date.now() - (feasts.get(id) ?? 0) < 5000) return
+            feasts.set(id, Date.now())
+            g.feast()
           })
           .on('broadcast', { event: 'sound' }, ({ payload }) => {
             const { id, n, s } = (payload ?? {}) as { id?: unknown; n?: unknown; s?: unknown }
@@ -142,6 +151,10 @@ export default function Street() {
       c.at = now
       setBest((b) => Math.max(b, c.n))
       game.current?.shout(me, s.name, c.n)
+      if (c.n % FEAST_COMBO === 0) {
+        game.current?.feast()
+        void channel.current?.send({ type: 'broadcast', event: 'feast', payload: { id: me } })
+      }
       playSound(s, me).catch(() => toast(`「${s.name}」無法播放`, 'error'))
       c.queue.push(s.id)
       const flush = () => {
@@ -207,28 +220,41 @@ export default function Street() {
     if (stars === STAR_TOTAL) toast('🎉 整條街的星星都被你收集完了！')
   }, [stars, toast])
 
-  const hold = (key: 'left' | 'right') => ({
-    onPointerDown: (e: React.PointerEvent) => {
-      e.currentTarget.setPointerCapture(e.pointerId)
-      press(key, true)
-    },
-    onPointerUp: () => press(key, false),
-    onPointerCancel: () => press(key, false),
-    onLostPointerCapture: () => press(key, false),
-  })
+  const steer = (d: -1 | 0 | 1) => {
+    held.current = { left: d < 0, right: d > 0 }
+    game.current?.setDir(d)
+  }
+  const jump = () => game.current?.jump()
+
+  // 手機：橫向滿版。手機直拿時把畫面轉 90 度，所以鎖定直向也能玩
+  const phone = useMedia('(pointer: coarse) and (max-width: 640px), (pointer: coarse) and (max-height: 500px)')
+  const portrait = useMedia('(orientation: portrait)')
+  const [left, setLeft] = useState(false)
+  const immersive = phone && !left
+  useEffect(() => {
+    if (!immersive) return
+    document.documentElement.classList.add('street-lock')
+    return () => document.documentElement.classList.remove('street-lock')
+  }, [immersive])
+
   const nameOf = (id: string) => people[id]?.display_name ?? '…'
 
   return (
-    <div className="page street">
+    <div className={`page street ${immersive ? 'immersive' : ''}`}>
       <div className="page-head">
         <div>
           <h1>夜城街道</h1>
           <p className="muted sub">
             <span className="fine-only">← → 或 A D 走路，空白鍵跳躍，數字鍵 1–5 做表情，Z X C… 播語音</span>
-            <span className="coarse-only">按住下方箭頭走路，右邊按鈕跳躍</span>
+            <span className="coarse-only">推動搖桿走路，右邊按鈕跳躍</span>
           </p>
         </div>
         <div className="row-left">
+          {phone && (
+            <button className="small" onClick={() => setLeft(false)}>
+              <Smartphone size={14} style={{ transform: 'rotate(90deg)' }} /> 橫向遊玩
+            </button>
+          )}
           {best > 1 && (
             <span className="chip" title="這次進來的最高連擊">
               <Flame size={13} /> 最高 {best} 連擊
@@ -250,17 +276,26 @@ export default function Street() {
           <WifiOff size={15} /> 多人連線還沒開啟（請管理員先執行 0029 的 SQL），目前可以自己先逛逛。
         </p>
       )}
-      <canvas ref={canvas} className="street-canvas" role="img" aria-label="夜城街道遊戲畫面" />
+      <div className={`street-stage ${immersive && portrait ? 'rotated' : ''}`}>
+        <canvas ref={canvas} className="street-canvas" role="img" aria-label="夜城街道遊戲畫面" />
+        {immersive && (
+          <StreetHud
+            rotated={portrait}
+            stars={stars}
+            best={best}
+            walking={others.length + 1}
+            sounds={active ?? []}
+            onDir={steer}
+            onJump={jump}
+            onEmote={emote}
+            onPlay={shout}
+            onExit={() => setLeft(true)}
+          />
+        )}
+      </div>
 
       <div className="street-controls" onContextMenu={(e) => e.preventDefault()}>
-        <div className="street-pad coarse-pad">
-          <button className="ghost" aria-label="往左走" {...hold('left')}>
-            <ArrowLeft size={26} />
-          </button>
-          <button className="ghost" aria-label="往右走" {...hold('right')}>
-            <ArrowRight size={26} />
-          </button>
-        </div>
+        <div className="street-pad">{!immersive && <Joystick onDir={steer} />}</div>
         <div className="street-emotes">
           {EMOTES.map((e, i) => (
             <button
@@ -275,10 +310,8 @@ export default function Street() {
             </button>
           ))}
         </div>
-        <div className="street-pad coarse-pad">
-          <button aria-label="跳" onPointerDown={() => game.current?.jump()}>
-            <ArrowBigUp size={26} />
-          </button>
+        <div className="street-pad">
+          <JumpButton onJump={jump} />
         </div>
       </div>
 
