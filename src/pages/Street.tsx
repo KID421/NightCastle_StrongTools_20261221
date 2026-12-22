@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { CalendarClock, Clock, Flame, RotateCcw, Smartphone, Star, Users, WifiOff } from 'lucide-react'
+import { CalendarClock, Clock, Flame, MapPin, RotateCcw, Smartphone, Star, Users, WifiOff } from 'lucide-react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
@@ -8,6 +8,7 @@ import { useUI } from '../lib/ui'
 import { joinPrivate, type ChannelState } from '../lib/online'
 import { duration, formatDateTime } from '../lib/date'
 import { useStreetRecorder } from '../lib/streetStats'
+import { useStreetLooks } from '../lib/streetLooks'
 import { useStreetEvent } from '../lib/streetEvent'
 import { freshText, syncBadges } from '../lib/badges'
 import { playSound, useStreetSounds, type StreetSound } from '../lib/sounds'
@@ -43,6 +44,7 @@ export default function Street() {
   const [people, setPeople] = useState<Record<string, Person>>({ [me]: profile! })
   const [stars, setStars] = useState(0)
   const { total, eat } = useStreetRecorder(me, session?.access_token)
+  const { looks, reload: reloadLooks } = useStreetLooks()
   const { live, next, roast } = useStreetEvent()
   const [near, setNear] = useState(false)
   const { sounds, error: soundError } = useStreetSounds()
@@ -66,6 +68,12 @@ export default function Street() {
     game.current = g
     const feasts = new Map<string, number>()
     const timers = new Set<ReturnType<typeof setTimeout>>()
+    // 有人進來或搬了裝飾：重讀一次外觀，合併連續的變動
+    let lookTimer: ReturnType<typeof setTimeout> | undefined
+    const refreshLooks = () => {
+      clearTimeout(lookTimer)
+      lookTimer = setTimeout(() => void reloadLooks(), 1000 + Math.random() * 1000)
+    }
     const leave = joinPrivate(
       'nc-street',
       me,
@@ -80,7 +88,9 @@ export default function Street() {
               g.sync()
             }, Math.random() * 600)
             timers.add(t)
+            refreshLooks()
           })
+          .on('broadcast', { event: 'look' }, refreshLooks)
           .on('broadcast', { event: 'move' }, ({ payload }) => {
             const move = parseMove(payload)
             if (move && typeof payload.id === 'string') g.receiveMove(payload.id, move)
@@ -116,12 +126,13 @@ export default function Street() {
     )
     return () => {
       timers.forEach(clearTimeout)
+      clearTimeout(lookTimer)
       channel.current = null
       leave()
       g.destroy()
       game.current = null
     }
-  }, [me, eat, roast])
+  }, [me, eat, roast, reloadLooks])
 
   // 限時活動；巨大香腸烤好的那一刻，全街一起進入香腸時刻
   const roasting = useRef<string | null>(null)
@@ -153,7 +164,23 @@ export default function Street() {
   const others = useMemo(() => walking.filter((id) => id !== me), [walking, me])
   const idle = useMemo(() => online.filter((id) => id !== me && !walking.includes(id)), [online, walking, me])
   useEffect(() => game.current?.setCrowd(others, idle), [others, idle])
-  useEffect(() => game.current?.setPeople(Object.values(people)), [people])
+  useEffect(() => {
+    const by = new Map(looks.map((l) => [l.user_id, l]))
+    game.current?.setPeople(Object.values(people).map((p) => ({ ...p, look: by.get(p.id) })))
+  }, [people, looks])
+  useEffect(() => {
+    game.current?.setDecors(
+      looks.flatMap((l) => (l.decor && l.decor_x !== null ? [{ code: l.decor, x: l.decor_x, label: l.name }] : [])),
+    )
+  }, [looks])
+  const placeDecor = async () => {
+    const { error } = await supabase.rpc('shop_place_decor', { p_x: game.current?.position() ?? null })
+    if (error) return toast(error.message, 'error')
+    toast('裝飾搬到這裡了')
+    void reloadLooks()
+    void channel.current?.send({ type: 'broadcast', event: 'look', payload: {} })
+  }
+  const hasDecor = looks.some((l) => l.user_id === me && l.decor)
 
   // 還沒看過的人才去查名字與頭像
   const asked = useRef(new Set([me]))
@@ -314,6 +341,11 @@ export default function Street() {
           <span className="chip">
             <Star size={13} /> {stars} / {STAR_TOTAL}
           </span>
+          {hasDecor && (
+            <button className="ghost small" title="把你的街道裝飾搬到角色站的地方" onClick={() => void placeDecor()}>
+              <MapPin size={13} /> 裝飾搬到這裡
+            </button>
+          )}
           {stars > 0 && (
             <button className="ghost small" onClick={() => game.current?.resetStars()}>
               <RotateCcw size={13} /> 重新收集

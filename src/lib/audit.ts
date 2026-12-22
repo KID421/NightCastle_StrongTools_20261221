@@ -34,6 +34,9 @@ export const auditTables: Record<string, string> = {
   equipment: '器材',
   equipment_loans: '器材借用',
   street_sounds: '街道語音',
+  shop_items: '夜幣商店商品',
+  shop_orders: '周邊兌換',
+  quest_settings: '夜幣任務設定',
   street_events: '街道活動',
   ...financeTables,
   profiles: '成員',
@@ -181,6 +184,16 @@ const fieldLabels: Record<string, string> = {
   source_url: '來源連結',
   source_author: '來源作者',
   volume: '音量',
+  stock: '總數量',
+  per_person: '每人最多',
+  checkin: '每日簽到',
+  streak_bonus: '連續 7 天加送',
+  survey: '問卷獎勵',
+  poll: '投票獎勵',
+  event: '活動獎勵',
+  sausage: '香腸任務獎勵',
+  sausage_goal: '香腸任務根數',
+  daily_cap: '每天上限',
   quantity: '數量',
   sponsor: '贊助',
   allow_repeat: '中過獎的人也能抽',
@@ -203,6 +216,7 @@ const statusLabels: Record<string, Record<string, string>> = {
   surveys: { draft: '草稿', open: '開放中', closed: '已關閉' },
   raffle_winners: { won: '中獎', forfeited: '不在場' },
   equipment: { available: '可借用', maintenance: '送修中', retired: '已報廢' },
+  shop_orders: { owned: '已擁有', pending: '待領取', done: '已領取', cancelled: '已取消' },
   equipment_loans: { reserved: '已預約', out: '已借出', returned: '已歸還', cancelled: '已取消' },
 }
 const enumLabels: Record<string, Record<string, string>> = {
@@ -255,6 +269,7 @@ function fmt(field: string, v: unknown, table: string, ctx: AuditContext): strin
     return '（空白）'
   if (field === 'status') return statusLabels[table]?.[String(v)] ?? String(v)
   if (enumLabels[field]) return enumLabels[field][String(v)] ?? String(v)
+  if (table === 'shop_items' && field === 'price') return `${Number(v).toLocaleString('zh-TW')} 夜幣`
   if (moneyFields.has(field)) return money(v)
   if (peopleFields.has(field)) {
     const ids = Array.isArray(v) ? v : [v]
@@ -319,6 +334,7 @@ export function describeRecord(e: AuditEntry, ctx: AuditContext) {
     case 'app_settings':
     case 'notify_settings':
     case 'discord_sync':
+    case 'quest_settings':
       return ''
     case 'raffle_settings': {
       const name = ctx.projects?.find((p) => p.id === r.project_id)?.name
@@ -372,6 +388,10 @@ export function auditPath(e: AuditEntry): string | null {
     case 'street_sounds':
     case 'street_events':
       return '/street'
+    case 'shop_items':
+    case 'shop_orders':
+    case 'quest_settings':
+      return '/coins?tab=admin'
     case 'equipment_loans':
       return `/equipment?loan=${id}`
     case 'transactions':

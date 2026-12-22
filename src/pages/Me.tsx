@@ -15,6 +15,7 @@ import {
 import { useAuth } from '../auth/AuthProvider'
 import { isStaff, supabase, type Project, type Todo, type Transaction } from '../lib/supabase'
 import { coinText, useCoinBalance } from '../lib/coins'
+import { useStreetLooks } from '../lib/streetLooks'
 import { useStreetStats } from '../lib/streetStats'
 import { dueState, duration, relativeDue, shortDate, twd } from '../lib/date'
 import { roleLabel } from '../lib/members'
@@ -46,6 +47,8 @@ export default function Me() {
   const { profile, session, signOut } = useAuth()
   const { balance, error: coinError } = useCoinBalance(profile?.id)
   const street = useStreetStats(profile?.id)
+  const { looks } = useStreetLooks()
+  const title = looks.find((l) => l.user_id === profile?.id)?.title
   const [activity, setActivity] = useState<Activity | null>(null)
   const [work, setWork] = useState<Work | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -110,6 +113,7 @@ export default function Me() {
         <div className="me-hero-text">
           <h1>{profile.display_name ?? '未命名'}</h1>
           <div className="chips">
+            {title && <span className="tag me-title">{title}</span>}
             <span className="tag">{roleLabel[profile.role]}</span>
             <span className="tag">{longDate(profile.created_at)}加入</span>
           </div>
@@ -159,6 +163,9 @@ export default function Me() {
         <div className="panel">
           <div className="panel-head">
             <h3>夜幣明細</h3>
+            <Link to="/coins" className="link">
+              賺夜幣、逛商店 <ArrowRight size={14} />
+            </Link>
           </div>
           {coinError ? (
             <p className="error small-text">夜幣還沒啟用：{coinError}（請先執行 0028 的 SQL）</p>
