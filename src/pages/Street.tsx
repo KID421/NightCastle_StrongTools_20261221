@@ -9,7 +9,7 @@ import { joinPrivate, type ChannelState } from '../lib/online'
 import { playSound, useStreetSounds, type StreetSound } from '../lib/sounds'
 import SoundBoard from '../components/SoundBoard'
 import { JumpButton, Joystick, StreetHud, useMedia } from '../components/StreetTouch'
-import { createStreet, parseMove, COMBO_MS, EMOTES, STAR_TOTAL, type Person, type Street as Game } from '../lib/street'
+import { createStreet, parseMove, COMBO_MS, EMOTES, FEAST_COMBO, STAR_TOTAL, type Person, type Street as Game } from '../lib/street'
 
 const keyMap: Record<string, 'left' | 'right' | 'jump'> = {
   ArrowLeft: 'left',
@@ -53,6 +53,7 @@ export default function Street() {
       stars: setStars,
     })
     game.current = g
+    const feasts = new Map<string, number>()
     const timers = new Set<ReturnType<typeof setTimeout>>()
     const leave = joinPrivate(
       'nc-street',
@@ -75,6 +76,13 @@ export default function Street() {
           })
           .on('broadcast', { event: 'emote' }, ({ payload }) => {
             if (typeof payload?.id === 'string') g.receiveEmote(payload.id, payload.i)
+          })
+          .on('broadcast', { event: 'feast' }, ({ payload }) => {
+            // 100 連擊不可能這麼快再來一次，太密集的不理會
+            const id = payload?.id
+            if (typeof id !== 'string' || id === me || Date.now() - (feasts.get(id) ?? 0) < 5000) return
+            feasts.set(id, Date.now())
+            g.feast()
           })
           .on('broadcast', { event: 'sound' }, ({ payload }) => {
             const { id, n, s } = (payload ?? {}) as { id?: unknown; n?: unknown; s?: unknown }
@@ -143,6 +151,10 @@ export default function Street() {
       c.at = now
       setBest((b) => Math.max(b, c.n))
       game.current?.shout(me, s.name, c.n)
+      if (c.n % FEAST_COMBO === 0) {
+        game.current?.feast()
+        void channel.current?.send({ type: 'broadcast', event: 'feast', payload: { id: me } })
+      }
       playSound(s, me).catch(() => toast(`「${s.name}」無法播放`, 'error'))
       c.queue.push(s.id)
       const flush = () => {
