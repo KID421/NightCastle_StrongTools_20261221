@@ -44,7 +44,6 @@
 31. `0031_street_sounds.sql`：夜城街道語音（清單、語音檔空間 `street-sounds`；管理員在「通知設定」編輯）
 32. `0032_traffic.sql`：流量統計（造訪、瀏覽、點擊、登入、停留時間；沒執行時不會記錄）
 33. `0033_street_stats.sql`：夜城街道的個人紀錄（停留時間、吃過的香腸；沒執行時不會記錄）
-35. `0035_discord_sync.sql`：同步夜城 Discord 的活動、公告、人數（執行後照「Discord 同步」一節設定機器人）
 
 ### 綠界付款（活動報名收費才需要）
 1. Supabase Dashboard → **Edge Functions** → **Deploy a new function** → **Via Editor**。
@@ -56,6 +55,8 @@
 7. 信用卡退費在報名名單按「退費」→「綠界刷退」；ATM／超商付款請自行匯回，在同一處記錄「待匯回／已匯回」。
 
 ### Discord 同步（活動、公告、人數）
+先在 SQL Editor 執行 `0035_discord_sync.sql`（在 0034 之後），再設定機器人：
+
 1. [Discord Developer Portal](https://discord.com/developers/applications) 打開登入用的同一個 Application → **Bot**：按 **Reset Token** 複製 Token；打開 **Message Content Intent**（讀公告內容需要）。
 2. Supabase **Edge Functions → Secrets** 新增 `DISCORD_BOT_TOKEN`。Token 不要貼到網站、程式碼或聊天室。
 3. **Edge Functions → Deploy a new function → Via Editor**，名稱填 `discord-sync`，貼上 `supabase/functions/discord-sync/index.ts` → **Deploy**，再把 **Verify JWT** 關掉（函式自己檢查身分）。

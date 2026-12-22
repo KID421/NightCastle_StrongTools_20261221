@@ -624,6 +624,26 @@ table.members { table-layout: fixed; }
 .result-list li { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0; border-bottom: 1px solid var(--line); font-size: 0.88rem; }
 .result-list li:last-child { border-bottom: 0; }
 
+/* ---------- Discord 同步 ---------- */
+.pin-badge.discord { color: #a5adff; background: rgba(88, 101, 242, 0.18); }
+.button-link { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.9rem; border-radius: 10px; background: #5865f2; color: #fff; font-weight: 600; font-size: 0.92rem; }
+.button-link:hover { background: #4752c4; color: #fff; }
+.dc-cover { width: 100%; max-height: 200px; object-fit: cover; border-radius: 10px; }
+.dc-desc { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; }
+.dc-status { display: flex; align-items: flex-start; gap: 0.4rem; margin: 0; }
+.dc-status svg { flex: none; margin-top: 0.2em; }
+.dc-channels { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.45rem 1rem; max-height: 260px; overflow-y: auto; }
+.dc-channels .check { color: var(--text); }
+.site-cover.discord { background: linear-gradient(135deg, #5865f2, #3b2a7a); display: grid; place-items: center; color: rgba(255, 255, 255, 0.75); }
+.site-counts { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem 1.2rem; margin: 0; color: var(--muted); }
+.site-counts span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.site-counts i { width: 8px; height: 8px; border-radius: 50%; background: var(--pos); }
+.site-foot small a { color: inherit; text-decoration: underline; }
+.site-legal { max-width: 760px; margin: 0 auto; line-height: 1.8; }
+.site-legal h2 { font-size: 1.15rem; margin: 1.8rem 0 0.4rem; }
+.site-legal ul { padding-left: 1.3rem; }
+.site-legal a.link { font-size: inherit; color: var(--accent); }
+
 /* ---------- 報名與報到 ---------- */
 .tag.pos { color: var(--pos); border-color: rgba(62, 196, 126, 0.3); background: rgba(62, 196, 126, 0.08); }
 .tag.warn { color: var(--warn); border-color: rgba(242, 169, 59, 0.35); background: rgba(242, 169, 59, 0.08); }
@@ -1634,23 +1654,3 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
   .ins-table-wrap th, .ins-table-wrap td { padding-inline: 0.7rem; }
   .ins-table-wrap.tall td:first-child, .ins-table-wrap.tall th:first-child { position: sticky; left: 0; background: var(--panel); z-index: 1; }
 }
-
-/* ---------- Discord 同步 ---------- */
-.pin-badge.discord { color: #a5adff; background: rgba(88, 101, 242, 0.18); }
-.button-link { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.9rem; border-radius: 10px; background: #5865f2; color: #fff; font-weight: 600; font-size: 0.92rem; }
-.button-link:hover { background: #4752c4; color: #fff; }
-.dc-cover { width: 100%; max-height: 200px; object-fit: cover; border-radius: 10px; }
-.dc-desc { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; }
-.dc-status { display: flex; align-items: flex-start; gap: 0.4rem; margin: 0; }
-.dc-status svg { flex: none; margin-top: 0.2em; }
-.dc-channels { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.45rem 1rem; max-height: 260px; overflow-y: auto; }
-.dc-channels .check { color: var(--text); }
-.site-cover.discord { background: linear-gradient(135deg, #5865f2, #3b2a7a); display: grid; place-items: center; color: rgba(255, 255, 255, 0.75); }
-.site-counts { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem 1.2rem; margin: 0; color: var(--muted); }
-.site-counts span { display: inline-flex; align-items: center; gap: 0.4rem; }
-.site-counts i { width: 8px; height: 8px; border-radius: 50%; background: var(--pos); }
-.site-foot small a { color: inherit; text-decoration: underline; }
-.site-legal { max-width: 760px; margin: 0 auto; line-height: 1.8; }
-.site-legal h2 { font-size: 1.15rem; margin: 1.8rem 0 0.4rem; }
-.site-legal ul { padding-left: 1.3rem; }
-.site-legal a.link { font-size: inherit; color: var(--accent); }
