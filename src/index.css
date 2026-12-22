@@ -1397,6 +1397,8 @@ a.site-card:hover { transform: translateY(-3px); border-color: var(--line-2); }
 .me-coins { display: flex; flex-direction: column; align-items: flex-end; }
 .me-coins strong { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 1.9rem; line-height: 1.2; color: #f5c451; font-variant-numeric: tabular-nums; }
 .me-kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.me-kpis .kpi { padding: 0.9rem; column-gap: 0.7rem; }
+.me-kpis .kpi strong { font-size: 1.15rem; white-space: nowrap; }
 .me-info { display: grid; grid-template-columns: auto 1fr; gap: 0.45rem 1.25rem; margin: 0 0 0.8rem; }
 .me-info dt { color: var(--muted); }
 .me-info dd { margin: 0; overflow-wrap: anywhere; }
