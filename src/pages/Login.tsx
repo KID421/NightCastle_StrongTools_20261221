@@ -7,7 +7,7 @@ export default function Login() {
     <div className="center-card">
       <img className="login-logo" src="./icons/icon-192.png" alt="" />
       <h1>夜城工具人平台</h1>
-      <p>夜城夥伴專用的內部工具</p>
+      <p>登入後可以投票、填問卷、玩夜城街道，夥伴還能使用內部工具</p>
       <button className="discord" onClick={signIn}>
         使用 Discord 登入
       </button>

@@ -43,6 +43,8 @@ export interface Survey {
   cover?: string | null
   tags?: string[]
   mentions?: string[]
+  /** 公開到官網（0030） */
+  is_public?: boolean
   questions: Question[]
   status: SurveyStatus
   audience: Audience

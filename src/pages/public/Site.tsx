@@ -5,19 +5,23 @@ import {
   ArrowRight,
   CalendarDays,
   Camera,
+  ClipboardList,
   Gamepad2,
   Globe,
   Mail,
   MapPin,
+  Megaphone,
   MessageCircle,
   Play,
   Ticket,
   Trophy,
   Video,
+  Vote,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { colorHex } from '../../lib/colors'
 import { projectDates } from '../../lib/projects'
+import { announcements } from '../../lib/changelog'
 import { excerpt } from '../../lib/richtext'
 import { PHOTO_BUCKET, useSignedUrls } from '../../lib/receipts'
 import { useAuth } from '../../auth/AuthProvider'
@@ -47,6 +51,30 @@ interface SitePost {
   project_name: string | null
   body: string
 }
+interface SiteSurvey {
+  id: string
+  title: string
+  description: string | null
+  cover: string | null
+  audience: 'public' | 'community'
+  anonymous: boolean
+  closes_at: string | null
+  questions: number
+}
+interface SitePoll {
+  id: string
+  title: string
+  description: string | null
+  open: boolean
+  multi: boolean
+  max_choices: number | null
+  anonymous: boolean
+  show_results: 'always' | 'voted' | 'closed'
+  closes_at: string | null
+  total: number
+  /** count 為 null＝結果還沒公布 */
+  options: { label: string; count: number | null }[]
+}
 interface SiteData {
   title: string
   tagline: string | null
@@ -55,6 +83,9 @@ interface SiteData {
   upcoming: SiteEvent[]
   past: SiteEvent[]
   posts: SitePost[]
+  /** 0030 之後才有 */
+  surveys?: SiteSurvey[]
+  polls?: SitePoll[]
 }
 
 const linkInfo: { key: string; label: string; icon: typeof Globe }[] = [
@@ -66,7 +97,32 @@ const linkInfo: { key: string; label: string; icon: typeof Globe }[] = [
   { key: 'email', label: 'Email', icon: Mail },
 ]
 
+const fmtTime = (iso: string) =>
+  new Date(iso).toLocaleString('zh-TW', {
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+
 const year = (e: { starts_on: string | null }) => (e.starts_on ? e.starts_on.slice(0, 4) : '')
+
+/** 連到需要登入的頁面：沒登入就先登入，登入後直接到那一頁 */
+function MemberLink({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
+  const { session } = useAuth()
+  return (
+    <Link
+      to={session ? to : '/login'}
+      className={className}
+      onClick={() => {
+        if (!session) localStorage.setItem('nc_after_login', to)
+      }}
+    >
+      {children}
+    </Link>
+  )
+}
 
 /** 官網共用外框：品牌、導覽、夥伴登入、頁尾 */
 function SiteShell({
@@ -89,8 +145,14 @@ function SiteShell({
           {title ?? '夜城'}
         </Link>
         <span style={{ flex: 1 }} />
+        <MemberLink to="/street" className="site-nav-link">
+          <Gamepad2 size={16} /> 遊戲
+        </MemberLink>
+        <Link to="/site/updates" className="site-nav-link">
+          <Megaphone size={16} /> 更新
+        </Link>
         <Link to={session ? '/' : '/login'} className="site-login">
-          {session ? '回到工作區' : '夥伴登入'}
+          {session ? '回到工作區' : '登入'}
         </Link>
       </header>
       <main className="site-main">{children}</main>
@@ -187,12 +249,96 @@ function PostCard({ p, url }: { p: SitePost; url?: string }) {
   )
 }
 
+function PollCard({ p }: { p: SitePoll }) {
+  const { session } = useAuth()
+  const shown = p.options.some((o) => o.count !== null)
+  const max = Math.max(1, ...p.options.map((o) => o.count ?? 0))
+  return (
+    <article className="site-card static">
+      <div className="site-card-body">
+        <small className="muted">
+          <span className={`tag ${p.open ? 'pos' : 'muted'}`}>{p.open ? '投票中' : '已截止'}</span>
+          {p.multi ? (p.max_choices ? `可選 ${p.max_choices} 項` : '可複選') : '單選'} · {p.total} 人投票
+          {p.open && p.closes_at && ` · ${fmtTime(p.closes_at)} 截止`}
+        </small>
+        <strong>{p.title}</strong>
+        {p.description && <p className="site-clamp">{p.description}</p>}
+        <ul className="site-poll">
+          {p.options.map((o, i) => (
+            <li key={i} className={!p.open && o.count === max ? 'win' : ''}>
+              {o.count !== null && <span className="site-poll-fill" style={{ width: `${(o.count / max) * 100}%` }} />}
+              <span>{o.label}</span>
+              {o.count !== null && (
+                <span className="site-poll-count">
+                  {o.count} 票 <small>{p.total ? Math.round((o.count / p.total) * 100) : 0}%</small>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+        {p.open && !shown && (
+          <small className="muted">{p.show_results === 'closed' ? '截止後公布結果' : '投票後就能看到結果'}</small>
+        )}
+        {p.open && (
+          <MemberLink to={`/polls?open=${p.id}`} className="site-card-cta">
+            {session ? '去投票' : '登入後投票'} <ArrowRight size={14} />
+          </MemberLink>
+        )}
+      </div>
+    </article>
+  )
+}
+
+function SurveyCard({ s, url }: { s: SiteSurvey; url?: string }) {
+  const { session } = useAuth()
+  return (
+    <Link to={`/s/${s.id}`} className="site-card">
+      {s.cover && url && (
+        <div className="site-cover">
+          <img src={url} alt="" loading="lazy" />
+        </div>
+      )}
+      <div className="site-card-body">
+        <small className="muted">
+          {s.questions} 題{s.anonymous && ' · 匿名'}
+          {s.closes_at && ` · ${fmtTime(s.closes_at)} 截止`}
+        </small>
+        <strong>{s.title}</strong>
+        {s.description && <p className="site-clamp">{s.description}</p>}
+        <span className="site-card-cta">
+          {s.audience === 'community' && !session ? '登入後填寫' : '填寫問卷'} <ArrowRight size={14} />
+        </span>
+      </div>
+    </Link>
+  )
+}
+
+function UpdateList({ items }: { items: typeof announcements }) {
+  return (
+    <ol className="site-updates">
+      {items.map((a) => (
+        <li key={a.version}>
+          <div>
+            <span className="tag accent">v{a.version}</span>
+            <time className="muted" dateTime={a.date}>
+              {a.date.replaceAll('-', '/')}
+            </time>
+          </div>
+          <strong>{a.title}</strong>
+          <p>{a.text}</p>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
 /* ---------- 首頁 ---------- */
 export default function SiteHome() {
+  const { session } = useAuth()
   const { data, error } = useSiteData()
   const covers = useMemo(
     () =>
-      [...(data?.upcoming ?? []), ...(data?.past ?? []), ...(data?.posts ?? [])]
+      [...(data?.upcoming ?? []), ...(data?.past ?? []), ...(data?.posts ?? []), ...(data?.surveys ?? [])]
         .map((x) => x.cover)
         .filter((c): c is string => Boolean(c)),
     [data],
@@ -262,6 +408,45 @@ export default function SiteHome() {
         )}
       </section>
 
+      {data.polls && data.polls.length > 0 && (
+        <section className="site-section" id="polls">
+          <h2>
+            <Vote size={20} /> 投票
+          </h2>
+          <div className="site-grid">
+            {data.polls.map((p) => (
+              <PollCard key={p.id} p={p} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {data.surveys && data.surveys.length > 0 && (
+        <section className="site-section" id="surveys">
+          <h2>
+            <ClipboardList size={20} /> 問卷調查
+          </h2>
+          <div className="site-grid">
+            {data.surveys.map((s) => (
+              <SurveyCard key={s.id} s={s} url={s.cover ? urls[s.cover] : undefined} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="site-section">
+        <div className="site-game">
+          <Gamepad2 size={40} />
+          <div>
+            <h2>夜城街道</h2>
+            <p>用自己的 Discord 頭像走進夜城，跳平台、收集星星，遇見其他在線的成員。</p>
+          </div>
+          <MemberLink to="/street" className="site-btn">
+            <Play size={16} /> {session ? '開始玩' : '登入開始玩'}
+          </MemberLink>
+        </div>
+      </section>
+
       {data.posts.length > 0 && (
         <section className="site-section">
           <h2>最新文章</h2>
@@ -283,6 +468,41 @@ export default function SiteHome() {
           </div>
         </section>
       )}
+
+      {announcements.length > 0 && (
+        <section className="site-section">
+          <h2>
+            <Megaphone size={20} /> 版本更新
+          </h2>
+          <UpdateList items={announcements.slice(0, 3)} />
+          {announcements.length > 3 && (
+            <Link to="/site/updates" className="site-card-cta">
+              看全部更新 <ArrowRight size={14} />
+            </Link>
+          )}
+        </section>
+      )}
+    </SiteShell>
+  )
+}
+
+/* ---------- 版本更新公告 ---------- */
+export function SiteUpdatesPage() {
+  const site = useSiteData()
+  useEffect(() => {
+    document.title = '版本更新｜夜城'
+  }, [])
+  return (
+    <SiteShell title={site.data?.title} links={site.data?.links}>
+      <Link to="/site" className="site-back">
+        <ArrowLeft size={15} /> 回首頁
+      </Link>
+      <section className="site-section first">
+        <h2>
+          <Megaphone size={20} /> 版本更新
+        </h2>
+        <UpdateList items={announcements} />
+      </section>
     </SiteShell>
   )
 }
