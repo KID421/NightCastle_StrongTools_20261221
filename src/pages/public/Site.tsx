@@ -7,6 +7,7 @@ import {
   Camera,
   ClipboardList,
   Gamepad2,
+  Joystick,
   Globe,
   Mail,
   MapPin,
@@ -28,6 +29,7 @@ import { PHOTO_BUCKET, useSignedUrls } from '../../lib/receipts'
 import { useAuth } from '../../auth/AuthProvider'
 import RichContent from '../../components/RichContent'
 import SausageBoard from '../../components/SausageBoard'
+import SiteWorks from '../../components/SiteWorks'
 
 /* ---------- 資料型別（對應 0019 的公開函式） ---------- */
 interface SiteEvent {
@@ -130,7 +132,7 @@ const fmtTime = (iso: string) =>
 const year = (e: { starts_on: string | null }) => (e.starts_on ? e.starts_on.slice(0, 4) : '')
 
 /** 連到需要登入的頁面：沒登入就先登入，登入後直接到那一頁 */
-function MemberLink({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
+export function MemberLink({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
   const { session } = useAuth()
   return (
     <Link
@@ -169,6 +171,12 @@ export function SiteShell({
         <MemberLink to="/street" className="site-nav-link">
           <Gamepad2 size={16} /> 遊戲
         </MemberLink>
+        <Link to="/site/works" className="site-nav-link">
+          <Joystick size={16} /> 作品
+        </Link>
+        <Link to="/my" className="site-nav-link">
+          <Ticket size={16} /> 我的報名
+        </Link>
         <Link to="/site/updates" className="site-nav-link">
           <Megaphone size={16} /> 更新
         </Link>
@@ -533,6 +541,8 @@ export default function SiteHome() {
         </section>
       )}
 
+      <SiteWorks />
+
       <section className="site-section">
         <div className="site-game">
           <Gamepad2 size={40} />
@@ -790,7 +800,7 @@ export function SitePostPage() {
   )
 }
 
-function NotFound({ links, title }: { links?: Record<string, string>; title?: string }) {
+export function NotFound({ links, title }: { links?: Record<string, string>; title?: string }) {
   return (
     <SiteShell title={title} links={links}>
       <div className="center-card">

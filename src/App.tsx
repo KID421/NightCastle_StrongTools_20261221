@@ -25,8 +25,12 @@ const SiteHome = lazy(() => import('./pages/public/Site'))
 const SiteEventPage = lazy(() => import('./pages/public/Site').then((m) => ({ default: m.SiteEventPage })))
 const SitePostPage = lazy(() => import('./pages/public/Site').then((m) => ({ default: m.SitePostPage })))
 const SiteUpdatesPage = lazy(() => import('./pages/public/Site').then((m) => ({ default: m.SiteUpdatesPage })))
+const MyRegistrations = lazy(() => import('./pages/public/MyRegistrations'))
 const PrivacyPage = lazy(() => import('./pages/public/Privacy'))
+const SiteWorksPage = lazy(() => import('./pages/public/Works'))
+const SiteWorkPage = lazy(() => import('./pages/public/Works').then((m) => ({ default: m.SiteWorkPage })))
 const JamScreen = lazy(() => import('./pages/JamScreen'))
+const DrawScreen = lazy(() => import('./pages/DrawScreen'))
 const Equipment = lazy(() => import('./pages/Equipment'))
 const Surveys = lazy(() => import('./pages/Surveys'))
 const SurveyEditor = lazy(() => import('./pages/survey/SurveyEditor'))
@@ -36,6 +40,8 @@ const Polls = lazy(() => import('./pages/Polls'))
 const Changelog = lazy(() => import('./pages/Changelog'))
 const Activity = lazy(() => import('./pages/Activity'))
 const Street = lazy(() => import('./pages/Street'))
+const Works = lazy(() => import('./pages/Works'))
+const Coins = lazy(() => import('./pages/Coins'))
 const Me = lazy(() => import('./pages/Me'))
 const Insights = lazy(() => import('./pages/Insights'))
 
@@ -50,16 +56,17 @@ export default function App() {
 
   // 從需要登入的頁面（例如問卷）去登入，回來後帶回原頁
   useEffect(() => {
-    if (!profile || profile.role === 'pending') return
+    if (!profile) return
     const back = localStorage.getItem('nc_after_login')
-    if (back) {
+    // 還沒開通的人也能看自己的報名，其他頁面等開通後再帶過去
+    if (back && (profile.role !== 'pending' || back === '/my')) {
       localStorage.removeItem('nc_after_login')
       navigate(back, { replace: true })
     }
   }, [profile, navigate])
 
   // 流量統計：公開頁面不用等登入狀態，其他頁面等知道身份後才算
-  const known = /^\/(e|r|s|site)(\/|$)/.test(location.pathname) || (!loading && (!session || !!profile))
+  const known = /^\/(e|r|s|my|site)(\/|$)/.test(location.pathname) || (!loading && (!session || !!profile))
   useTraffic(
     isConfigured && known ? trafficPath(location.pathname, session ? profile?.role : null) : null,
     session?.user.id ?? null,
@@ -75,17 +82,20 @@ export default function App() {
     )
   }
   // 公開頁面：官網、活動報名與票券，不需要登入
-  if (/^\/(e|r|s|site)(\/|$)/.test(location.pathname)) {
+  if (/^\/(e|r|s|my|site)(\/|$)/.test(location.pathname)) {
     return (
       <Suspense fallback={<div className="site" />}>
         <Routes>
           <Route path="/e/:slug" element={<PublicEvent />} />
           <Route path="/r/:token" element={<PublicTicket />} />
           <Route path="/s/:id" element={<SurveyForm />} />
+          <Route path="/my" element={<MyRegistrations />} />
           <Route path="/site" element={<SiteHome />} />
           <Route path="/site/event/:id" element={<SiteEventPage />} />
           <Route path="/site/post/:id" element={<SitePostPage />} />
           <Route path="/site/updates" element={<SiteUpdatesPage />} />
+          <Route path="/site/works" element={<SiteWorksPage />} />
+          <Route path="/site/works/:id" element={<SiteWorkPage />} />
           <Route path="/site/privacy" element={<PrivacyPage />} />
           <Route path="*" element={<Navigate to="/site" replace />} />
         </Routes>
@@ -121,7 +131,7 @@ export default function App() {
   if (!profile) return <div className="center-card">讀取帳號資料中…</div>
   if (profile.role === 'pending') return <Pending />
 
-  // 一般成員：最新消息、投票、問卷、夜城街道、個人頁面
+  // 一般成員：最新消息、投票、問卷、作品牆、夜城街道、夜幣、個人頁面
   if (profile.role === 'guest') {
     return (
       <Routes>
@@ -130,8 +140,10 @@ export default function App() {
           <Route path="news" element={lazyPage(<News />)} />
           <Route path="polls" element={lazyPage(<Polls />)} />
           <Route path="surveys" element={lazyPage(<Surveys />)} />
+          <Route path="works" element={lazyPage(<Works />)} />
           <Route path="changelog" element={lazyPage(<Changelog />)} />
           <Route path="street" element={lazyPage(<Street />)} />
+          <Route path="coins" element={lazyPage(<Coins />)} />
           <Route path="me" element={lazyPage(<Me />)} />
           <Route path="*" element={<Navigate to="/news" replace />} />
         </Route>
@@ -146,6 +158,14 @@ export default function App() {
         element={
           <Suspense fallback={<div className="jam-screen" />}>
             <JamScreen />
+          </Suspense>
+        }
+      />
+      <Route
+        path="draw/:id"
+        element={
+          <Suspense fallback={null}>
+            <DrawScreen />
           </Suspense>
         }
       />
@@ -176,10 +196,12 @@ export default function App() {
         <Route path="polls" element={lazyPage(<Polls />)} />
         <Route path="surveys" element={lazyPage(<Surveys />)} />
         <Route path="street" element={lazyPage(<Street />)} />
+        <Route path="works" element={lazyPage(<Works />)} />
         <Route path="surveys/:id" element={lazyPage(<SurveyEditor />)} />
         <Route path="surveys/:id/results" element={lazyPage(<SurveyResults />)} />
         <Route path="activity" element={lazyPage(<Activity />)} />
         <Route path="changelog" element={lazyPage(<Changelog />)} />
+        <Route path="coins" element={lazyPage(<Coins />)} />
         <Route path="me" element={lazyPage(<Me />)} />
         <Route path="members" element={profile.role === 'admin' ? <Members /> : <Navigate to="/" replace />} />
         <Route path="insights" element={profile.role === 'admin' ? lazyPage(<Insights />) : <Navigate to="/" replace />} />

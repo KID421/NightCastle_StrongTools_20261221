@@ -7,7 +7,7 @@ export interface CoinEntry {
   user_id: string
   amount: number
   balance_after: number
-  /** base：身份預設；adjust：管理員增減 */
+  /** base：身份預設；adjust：管理員增減；checkin、quest：簽到與任務；shop：商店兌換；refund：取消兌換退回（0039） */
   kind: string
   note: string | null
   actor_id: string | null

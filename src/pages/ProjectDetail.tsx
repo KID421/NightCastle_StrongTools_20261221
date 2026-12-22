@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   BookOpen,
   Gamepad2,
+  Gift,
   CalendarDays,
   ChartColumn,
   Check,
@@ -44,6 +45,7 @@ import EventDialog, { draftFromEvent, newDraft, type EventDraft } from '../compo
 const PostsTab = lazy(() => import('./project/PostsTab'))
 const JamTab = lazy(() => import('./project/JamTab'))
 const ReportTab = lazy(() => import('./project/ReportTab'))
+const DrawTab = lazy(() => import('./project/DrawTab'))
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
 
@@ -59,7 +61,10 @@ export default function ProjectDetail() {
   const isAdmin = profile?.role === 'admin'
   const [params, setParams] = useSearchParams()
   const tabParam = params.get('tab')
-  const tab = tabParam === 'reg' || tabParam === 'posts' || tabParam === 'jam' || tabParam === 'report' ? tabParam : 'overview'
+  const tab =
+    tabParam === 'reg' || tabParam === 'posts' || tabParam === 'jam' || tabParam === 'draw' || tabParam === 'report'
+      ? tabParam
+      : 'overview'
 
   const [project, setProject] = useState<Project | null>(null)
   const [missing, setMissing] = useState(false)
@@ -254,6 +259,14 @@ export default function ProjectDetail() {
         >
           <BookOpen size={15} /> 活動日誌
         </button>
+        <button
+          role="tab"
+          aria-selected={tab === 'draw'}
+          className={tab === 'draw' ? 'on' : ''}
+          onClick={() => setParams({ tab: 'draw' }, { replace: true })}
+        >
+          <Gift size={15} /> 抽獎
+        </button>
         {(project.jam_enabled || tab === 'jam') && (
           <button
             role="tab"
@@ -277,6 +290,12 @@ export default function ProjectDetail() {
           </button>
         )}
       </div>
+
+      {tab === 'draw' && (
+        <Suspense fallback={<div className="skeleton" style={{ height: 260 }} />}>
+          <DrawTab project={project} isAdmin={isAdmin} />
+        </Suspense>
+      )}
 
       {tab === 'jam' && (
         <Suspense fallback={<div className="skeleton" style={{ height: 260 }} />}>

@@ -22,6 +22,7 @@ import {
   User,
   Vote,
   CircleUserRound,
+  Coins,
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
@@ -121,6 +122,15 @@ const pages: (Hit & { icon: LucideIcon; keywords: string })[] = [
   },
   {
     kind: 'page',
+    id: 'works',
+    title: '作品牆',
+    subtitle: null,
+    path: 'works',
+    icon: Gamepad2,
+    keywords: 'works game jam 作品 投稿',
+  },
+  {
+    kind: 'page',
     id: 'activity',
     title: '編輯紀錄',
     subtitle: '誰在什麼時候做了什麼',
@@ -145,6 +155,15 @@ const pages: (Hit & { icon: LucideIcon; keywords: string })[] = [
     path: 'street',
     icon: Gamepad2,
     keywords: 'game street 遊戲 街道',
+  },
+  {
+    kind: 'page',
+    id: 'coins',
+    title: '夜幣',
+    subtitle: '簽到、任務與商店',
+    path: 'coins',
+    icon: Coins,
+    keywords: 'coin shop 夜幣 簽到 任務 商店 周邊',
   },
   {
     kind: 'page',

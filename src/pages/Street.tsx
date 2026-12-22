@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { Clock, Flame, RotateCcw, Smartphone, Star, Users, WifiOff } from 'lucide-react'
+import { CalendarClock, Clock, Flame, MapPin, RotateCcw, Smartphone, Star, Users, WifiOff } from 'lucide-react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { useUI } from '../lib/ui'
 import { joinPrivate, type ChannelState } from '../lib/online'
-import { duration } from '../lib/date'
+import { duration, formatDateTime } from '../lib/date'
 import { useStreetRecorder } from '../lib/streetStats'
+import { useStreetLooks } from '../lib/streetLooks'
+import { useStreetEvent } from '../lib/streetEvent'
+import { freshText, syncBadges } from '../lib/badges'
 import { playSound, useStreetSounds, type StreetSound } from '../lib/sounds'
 import SausageBoard from '../components/SausageBoard'
 import SoundBoard from '../components/SoundBoard'
@@ -41,6 +44,9 @@ export default function Street() {
   const [people, setPeople] = useState<Record<string, Person>>({ [me]: profile! })
   const [stars, setStars] = useState(0)
   const { total, eat } = useStreetRecorder(me, session?.access_token)
+  const { looks, reload: reloadLooks } = useStreetLooks()
+  const { live, next, roast } = useStreetEvent()
+  const [near, setNear] = useState(false)
   const { sounds, error: soundError } = useStreetSounds()
   const active = useMemo(() => sounds?.filter((s) => s.active) ?? null, [sounds])
   const activeRef = useRef<StreetSound[]>([])
@@ -56,10 +62,18 @@ export default function Street() {
       move: (m) => void channel.current?.send({ type: 'broadcast', event: 'move', payload: { id: me, ...m } }),
       stars: setStars,
       eat,
+      near: setNear,
+      roast,
     })
     game.current = g
     const feasts = new Map<string, number>()
     const timers = new Set<ReturnType<typeof setTimeout>>()
+    // 有人進來或搬了裝飾：重讀一次外觀，合併連續的變動
+    let lookTimer: ReturnType<typeof setTimeout> | undefined
+    const refreshLooks = () => {
+      clearTimeout(lookTimer)
+      lookTimer = setTimeout(() => void reloadLooks(), 1000 + Math.random() * 1000)
+    }
     const leave = joinPrivate(
       'nc-street',
       me,
@@ -74,7 +88,9 @@ export default function Street() {
               g.sync()
             }, Math.random() * 600)
             timers.add(t)
+            refreshLooks()
           })
+          .on('broadcast', { event: 'look' }, refreshLooks)
           .on('broadcast', { event: 'move' }, ({ payload }) => {
             const move = parseMove(payload)
             if (move && typeof payload.id === 'string') g.receiveMove(payload.id, move)
@@ -110,17 +126,61 @@ export default function Street() {
     )
     return () => {
       timers.forEach(clearTimeout)
+      clearTimeout(lookTimer)
       channel.current = null
       leave()
       g.destroy()
       game.current = null
     }
-  }, [me, eat])
+  }, [me, eat, roast, reloadLooks])
+
+  // 限時活動；巨大香腸烤好的那一刻，全街一起進入香腸時刻
+  const roasting = useRef<string | null>(null)
+  useEffect(() => {
+    game.current?.setEvent(live)
+    if (!live?.goal) return
+    if (live.total < live.goal) roasting.current = live.id
+    else if (roasting.current === live.id) {
+      roasting.current = null
+      game.current?.feast()
+      toast('🎉 巨大香腸烤好了！')
+    }
+  }, [live, toast])
+
+  // 新徽章：進來時、之後每 3 分鐘檢查一次
+  useEffect(() => {
+    const check = () =>
+      void syncBadges().then((r) => {
+        if (r) freshText(r).forEach((t) => toast(t))
+      })
+    const first = setTimeout(check, 3000)
+    const timer = setInterval(() => !document.hidden && check(), 180_000)
+    return () => {
+      clearTimeout(first)
+      clearInterval(timer)
+    }
+  }, [toast])
 
   const others = useMemo(() => walking.filter((id) => id !== me), [walking, me])
   const idle = useMemo(() => online.filter((id) => id !== me && !walking.includes(id)), [online, walking, me])
   useEffect(() => game.current?.setCrowd(others, idle), [others, idle])
-  useEffect(() => game.current?.setPeople(Object.values(people)), [people])
+  useEffect(() => {
+    const by = new Map(looks.map((l) => [l.user_id, l]))
+    game.current?.setPeople(Object.values(people).map((p) => ({ ...p, look: by.get(p.id) })))
+  }, [people, looks])
+  useEffect(() => {
+    game.current?.setDecors(
+      looks.flatMap((l) => (l.decor && l.decor_x !== null ? [{ code: l.decor, x: l.decor_x, label: l.name }] : [])),
+    )
+  }, [looks])
+  const placeDecor = async () => {
+    const { error } = await supabase.rpc('shop_place_decor', { p_x: game.current?.position() ?? null })
+    if (error) return toast(error.message, 'error')
+    toast('裝飾搬到這裡了')
+    void reloadLooks()
+    void channel.current?.send({ type: 'broadcast', event: 'look', payload: {} })
+  }
+  const hasDecor = looks.some((l) => l.user_id === me && l.decor)
 
   // 還沒看過的人才去查名字與頭像
   const asked = useRef(new Set([me]))
@@ -195,6 +255,8 @@ export default function Street() {
         e.preventDefault()
         if (key !== 'jump') act.current.press(key, true)
         else if (!e.repeat) game.current?.jump()
+      } else if (e.code === 'KeyE') {
+        if (!e.repeat) game.current?.roast()
       } else if (!e.repeat && /^[1-5]$/.test(e.key)) act.current.emote(Number(e.key) - 1)
     }
     const onUp = (e: KeyboardEvent) => {
@@ -230,6 +292,7 @@ export default function Street() {
     game.current?.setDir(d)
   }
   const jump = () => game.current?.jump()
+  const turn = () => game.current?.roast()
 
   // 手機：橫向滿版。手機直拿時把畫面轉 90 度，所以鎖定直向也能玩
   const phone = useMedia('(pointer: coarse) and (max-width: 640px), (pointer: coarse) and (max-height: 500px)')
@@ -278,6 +341,11 @@ export default function Street() {
           <span className="chip">
             <Star size={13} /> {stars} / {STAR_TOTAL}
           </span>
+          {hasDecor && (
+            <button className="ghost small" title="把你的街道裝飾搬到角色站的地方" onClick={() => void placeDecor()}>
+              <MapPin size={13} /> 裝飾搬到這裡
+            </button>
+          )}
           {stars > 0 && (
             <button className="ghost small" onClick={() => game.current?.resetStars()}>
               <RotateCcw size={13} /> 重新收集
@@ -289,6 +357,11 @@ export default function Street() {
       {state === 'denied' && (
         <p className="street-note">
           <WifiOff size={15} /> 多人連線還沒開啟（請管理員先執行 0029 的 SQL），目前可以自己先逛逛。
+        </p>
+      )}
+      {!live && next && (
+        <p className="street-note next">
+          <CalendarClock size={15} /> 下一場活動：{next.name}，{formatDateTime(next.starts_at)} 開始
         </p>
       )}
       <div className={`street-stage ${immersive && portrait ? 'rotated' : ''}`}>
@@ -307,6 +380,11 @@ export default function Street() {
             onPlay={shout}
             onExit={() => setLeft(true)}
           />
+        )}
+        {near && (
+          <button className="roast-btn" onPointerDown={turn} onClick={(e) => e.detail === 0 && turn()}>
+            🔥 翻面{!immersive && <kbd className="fine-only">E</kbd>}
+          </button>
         )}
       </div>
 
