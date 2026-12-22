@@ -26,6 +26,7 @@ import { excerpt } from '../../lib/richtext'
 import { PHOTO_BUCKET, useSignedUrls } from '../../lib/receipts'
 import { useAuth } from '../../auth/AuthProvider'
 import RichContent from '../../components/RichContent'
+import SausageBoard from '../../components/SausageBoard'
 
 /* ---------- 資料型別（對應 0019 的公開函式） ---------- */
 interface SiteEvent {
@@ -446,6 +447,8 @@ export default function SiteHome() {
           </MemberLink>
         </div>
       </section>
+
+      <SausageBoard site />
 
       {data.posts.length > 0 && (
         <section className="site-section">
