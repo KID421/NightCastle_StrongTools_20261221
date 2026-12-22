@@ -1669,3 +1669,26 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 .sausage-head { flex-wrap: wrap; gap: 0.5rem; }
 .sausage-note { margin: -0.5rem 0 1rem; }
 .sausage-panel { margin-top: 1rem; }
+
+/* 街道限時活動 */
+.street-stage { position: relative; }
+.street-note.next { color: var(--text); background: var(--accent-soft); border-color: var(--line-2); }
+.roast-btn { position: absolute; right: 1rem; bottom: 1rem; min-height: 52px; padding: 0.6rem 1.1rem; border-radius: 18px; font-size: 1.05rem; font-weight: 700; touch-action: none; background: rgba(226, 92, 40, 0.88); border: 2px solid rgba(255, 255, 255, 0.3); color: #fff; }
+.roast-btn:hover { background: rgba(226, 92, 40, 0.88); }
+.roast-btn:active { background: #ff7a30; transform: scale(0.95); }
+.roast-btn kbd { margin-left: 0.35rem; background: rgba(0, 0, 0, 0.3); color: #fff; border-color: rgba(255, 255, 255, 0.3); }
+.immersive .roast-btn { right: calc(1rem + var(--pad-r)); bottom: calc(0.8rem + 78px + 0.6rem + var(--pad-b)); }
+.street-event-row > div { flex: 1; min-width: 0; }
+.street-event-row small { display: block; margin-top: 0.15rem; }
+
+/* 成就徽章 */
+.badge-panel { margin-bottom: 1rem; }
+.badge-wall { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0.6rem; }
+.badge-wall li { display: flex; align-items: center; gap: 0.7rem; padding: 0.65rem 0.75rem; border: 1px solid var(--line); border-radius: 12px; }
+.badge-wall li > div { min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+.badge-wall small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.badge-wall li.earned { border-color: var(--accent); background: var(--accent-soft); }
+.badge-icon { flex: none; width: 42px; height: 42px; display: grid; place-items: center; font-size: 1.5rem; border-radius: 50%; background: var(--hover); }
+.badge-wall li:not(.earned) .badge-icon { filter: grayscale(1); opacity: 0.5; }
+.badge-wall progress { width: 70px; height: 6px; accent-color: var(--accent); }
+.badge-wall .badge-date { color: var(--accent); }

@@ -29,6 +29,7 @@ export const auditTables: Record<string, string> = {
   equipment: '器材',
   equipment_loans: '器材借用',
   street_sounds: '街道語音',
+  street_events: '街道活動',
   ...financeTables,
   profiles: '成員',
   app_settings: '平台設定',
@@ -165,6 +166,8 @@ const fieldLabels: Record<string, string> = {
   site_url: '網站網址',
   webhook_url: 'Webhook 網址',
   path: '語音檔',
+  costume: '全街變裝',
+  goal: '巨大香腸翻面次數',
   channel_ids: '公告頻道',
   events_public: '官網顯示活動',
   posts_public: '公告公開到官網',
@@ -192,6 +195,7 @@ const statusLabels: Record<string, Record<string, string>> = {
   equipment_loans: { reserved: '已預約', out: '已借出', returned: '已歸還', cancelled: '已取消' },
 }
 const enumLabels: Record<string, Record<string, string>> = {
+  costume: { none: '不變裝', party: '派對帽', santa: '聖誕帽', sausage: '全街香腸人' },
   role: { pending: '待審核', guest: '一般成員', member: '夥伴', admin: '管理員' },
   default_role: { pending: '待審核', guest: '一般成員' },
   priority: { '0': '無', '1': '低', '2': '中', '3': '高' },
@@ -344,6 +348,7 @@ export function auditPath(e: AuditEntry): string | null {
     case 'equipment':
       return `/equipment?item=${id}`
     case 'street_sounds':
+    case 'street_events':
       return '/street'
     case 'equipment_loans':
       return `/equipment?loan=${id}`

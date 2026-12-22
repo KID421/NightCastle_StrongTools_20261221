@@ -55,3 +55,10 @@ export function duration(sec: number) {
   const h = Math.floor(m / 60)
   return m % 60 ? `${h.toLocaleString('zh-TW')} 小時 ${m % 60} 分` : `${h.toLocaleString('zh-TW')} 小時`
 }
+
+/** 給 <input type="datetime-local"> 用的本地時間 */
+export function toLocalInput(iso: string | null) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return `${ymd(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}

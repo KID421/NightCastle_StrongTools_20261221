@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { Clock, Flame, RotateCcw, Smartphone, Star, Users, WifiOff } from 'lucide-react'
+import { CalendarClock, Clock, Flame, RotateCcw, Smartphone, Star, Users, WifiOff } from 'lucide-react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { useUI } from '../lib/ui'
 import { joinPrivate, type ChannelState } from '../lib/online'
-import { duration } from '../lib/date'
+import { duration, formatDateTime } from '../lib/date'
 import { useStreetRecorder } from '../lib/streetStats'
+import { useStreetEvent } from '../lib/streetEvent'
+import { freshText, syncBadges } from '../lib/badges'
 import { playSound, useStreetSounds, type StreetSound } from '../lib/sounds'
 import SausageBoard from '../components/SausageBoard'
 import SoundBoard from '../components/SoundBoard'
@@ -41,6 +43,8 @@ export default function Street() {
   const [people, setPeople] = useState<Record<string, Person>>({ [me]: profile! })
   const [stars, setStars] = useState(0)
   const { total, eat } = useStreetRecorder(me, session?.access_token)
+  const { live, next, roast } = useStreetEvent()
+  const [near, setNear] = useState(false)
   const { sounds, error: soundError } = useStreetSounds()
   const active = useMemo(() => sounds?.filter((s) => s.active) ?? null, [sounds])
   const activeRef = useRef<StreetSound[]>([])
@@ -56,6 +60,8 @@ export default function Street() {
       move: (m) => void channel.current?.send({ type: 'broadcast', event: 'move', payload: { id: me, ...m } }),
       stars: setStars,
       eat,
+      near: setNear,
+      roast,
     })
     game.current = g
     const feasts = new Map<string, number>()
@@ -115,7 +121,34 @@ export default function Street() {
       g.destroy()
       game.current = null
     }
-  }, [me, eat])
+  }, [me, eat, roast])
+
+  // 限時活動；巨大香腸烤好的那一刻，全街一起進入香腸時刻
+  const roasting = useRef<string | null>(null)
+  useEffect(() => {
+    game.current?.setEvent(live)
+    if (!live?.goal) return
+    if (live.total < live.goal) roasting.current = live.id
+    else if (roasting.current === live.id) {
+      roasting.current = null
+      game.current?.feast()
+      toast('🎉 巨大香腸烤好了！')
+    }
+  }, [live, toast])
+
+  // 新徽章：進來時、之後每 3 分鐘檢查一次
+  useEffect(() => {
+    const check = () =>
+      void syncBadges().then((r) => {
+        if (r) freshText(r).forEach((t) => toast(t))
+      })
+    const first = setTimeout(check, 3000)
+    const timer = setInterval(() => !document.hidden && check(), 180_000)
+    return () => {
+      clearTimeout(first)
+      clearInterval(timer)
+    }
+  }, [toast])
 
   const others = useMemo(() => walking.filter((id) => id !== me), [walking, me])
   const idle = useMemo(() => online.filter((id) => id !== me && !walking.includes(id)), [online, walking, me])
@@ -195,6 +228,8 @@ export default function Street() {
         e.preventDefault()
         if (key !== 'jump') act.current.press(key, true)
         else if (!e.repeat) game.current?.jump()
+      } else if (e.code === 'KeyE') {
+        if (!e.repeat) game.current?.roast()
       } else if (!e.repeat && /^[1-5]$/.test(e.key)) act.current.emote(Number(e.key) - 1)
     }
     const onUp = (e: KeyboardEvent) => {
@@ -230,6 +265,7 @@ export default function Street() {
     game.current?.setDir(d)
   }
   const jump = () => game.current?.jump()
+  const turn = () => game.current?.roast()
 
   // 手機：橫向滿版。手機直拿時把畫面轉 90 度，所以鎖定直向也能玩
   const phone = useMedia('(pointer: coarse) and (max-width: 640px), (pointer: coarse) and (max-height: 500px)')
@@ -291,6 +327,11 @@ export default function Street() {
           <WifiOff size={15} /> 多人連線還沒開啟（請管理員先執行 0029 的 SQL），目前可以自己先逛逛。
         </p>
       )}
+      {!live && next && (
+        <p className="street-note next">
+          <CalendarClock size={15} /> 下一場活動：{next.name}，{formatDateTime(next.starts_at)} 開始
+        </p>
+      )}
       <div className={`street-stage ${immersive && portrait ? 'rotated' : ''}`}>
         <canvas ref={canvas} className="street-canvas" role="img" aria-label="夜城街道遊戲畫面" />
         {immersive && (
@@ -307,6 +348,11 @@ export default function Street() {
             onPlay={shout}
             onExit={() => setLeft(true)}
           />
+        )}
+        {near && (
+          <button className="roast-btn" onPointerDown={turn} onClick={(e) => e.detail === 0 && turn()}>
+            🔥 翻面{!immersive && <kbd className="fine-only">E</kbd>}
+          </button>
         )}
       </div>
 
