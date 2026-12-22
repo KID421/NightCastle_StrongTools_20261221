@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { CheckSquare, ChevronLeft, ChevronRight, MapPin, Plus } from 'lucide-react'
-import { supabase, type CalendarEvent, type Todo } from '../lib/supabase'
+import { CheckSquare, ChevronLeft, ChevronRight, MapPin, MessageCircle, Plus } from 'lucide-react'
+import { supabase, type CalendarEvent, type DiscordEvent, type Todo } from '../lib/supabase'
 import { addDays, formatTime, ymd } from '../lib/date'
 import { colorHex } from '../lib/colors'
 import { useRealtime } from '../lib/realtime'
 import { useUI } from '../lib/ui'
+import DiscordEventDialog from '../components/DiscordEventDialog'
 import EventDialog, { draftFromEvent, newDraft, type EventDraft } from '../components/EventDialog'
 
 type View = 'month' | 'week' | 'list'
@@ -37,6 +38,7 @@ interface Item {
   time?: string
   ev?: CalendarEvent
   todo?: Todo
+  dc?: DiscordEvent
 }
 
 interface Placed extends Item {
@@ -46,6 +48,20 @@ interface Placed extends Item {
   contL: boolean
   contR: boolean
 }
+
+/** Discord 活動套用行程的格式，月、週、列表檢視就能共用 */
+const fromDiscord = (e: DiscordEvent): CalendarEvent => ({
+  id: `dc-${e.id}`,
+  title: e.name,
+  description: e.description,
+  location: e.location,
+  starts_at: e.starts_at,
+  ends_at: e.ends_at,
+  all_day: false,
+  color: '',
+  project_id: null,
+  created_by: '',
+})
 
 const evStart = (ev: CalendarEvent) => ymd(new Date(ev.starts_at))
 const evEnd = (ev: CalendarEvent) => ymd(new Date(ev.ends_at ?? ev.starts_at))
@@ -90,6 +106,9 @@ export default function Calendar() {
   const [cursor, setCursor] = useState(() => new Date())
   const [events, setEvents] = useState<CalendarEvent[]>([])
   const [todos, setTodos] = useState<Todo[]>([])
+  const [dcEvents, setDcEvents] = useState<DiscordEvent[]>([])
+  const [dcOpen, setDcOpen] = useState<DiscordEvent | null>(null)
+  const [showDiscord, setShowDiscord] = useState(() => localStorage.getItem('cal-discord') !== '0')
   const [showTodos, setShowTodos] = useState(() => localStorage.getItem('cal-todos') !== '0')
   const [draft, setDraft] = useState<EventDraft | null>(null)
   const [dayList, setDayList] = useState<string | null>(null)
@@ -117,6 +136,7 @@ export default function Calendar() {
 
   useEffect(() => localStorage.setItem('cal-view', view), [view])
   useEffect(() => localStorage.setItem('cal-todos', showTodos ? '1' : '0'), [showTodos])
+  useEffect(() => localStorage.setItem('cal-discord', showDiscord ? '1' : '0'), [showDiscord])
 
   // 目前檢視的日期範圍
   const range = useMemo(() => {
@@ -132,7 +152,7 @@ export default function Calendar() {
   const load = useCallback(async () => {
     const from = range.days[0]
     const to = addDays(range.days[range.days.length - 1], 1)
-    const [evRes, todoRes] = await Promise.all([
+    const [evRes, todoRes, dcRes] = await Promise.all([
       supabase
         .from('calendar_events')
         .select('*')
@@ -140,10 +160,18 @@ export default function Calendar() {
         .or(`ends_at.gte.${from.toISOString()},starts_at.gte.${from.toISOString()}`)
         .order('starts_at'),
       supabase.from('todos').select('*').gte('due_date', ymd(from)).lt('due_date', ymd(to)).neq('status', 'done'),
+      supabase
+        .from('discord_events')
+        .select('*')
+        .lt('starts_at', to.toISOString())
+        .or(`ends_at.gte.${from.toISOString()},starts_at.gte.${from.toISOString()}`)
+        .order('starts_at'),
     ])
     if (evRes.error) toast(evRes.error.message, 'error')
     else setEvents(evRes.data as CalendarEvent[])
     if (!todoRes.error) setTodos(todoRes.data as Todo[])
+    // 還沒執行 0035 時沒有這張表，直接略過
+    if (!dcRes.error) setDcEvents(dcRes.data as DiscordEvent[])
   }, [range, toast])
 
   useEffect(() => {
@@ -178,8 +206,24 @@ export default function Calendar() {
           todo: t,
         }))
       : []
-    return [...evItems, ...todoItems]
-  }, [events, todos, showTodos])
+    const dcItems: Item[] = showDiscord
+      ? dcEvents.map((e) => {
+          const ev = fromDiscord(e)
+          return {
+            id: ev.id,
+            title: ev.title,
+            start: evStart(ev),
+            end: evEnd(ev),
+            spanning: isSpanning(ev),
+            color: '#5865f2',
+            time: formatTime(ev.starts_at),
+            ev,
+            dc: e,
+          }
+        })
+      : []
+    return [...evItems, ...dcItems, ...todoItems]
+  }, [events, todos, showTodos, dcEvents, showDiscord])
 
   // 拖曳選取多天（月檢視）
   useEffect(() => {
@@ -197,7 +241,7 @@ export default function Calendar() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || draft || dayList) return
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || draft || dayList || dcOpen) return
       if (e.key === 't' || e.key === 'T') setCursor(new Date())
       else if (e.key === 'ArrowLeft') shift(-1)
       else if (e.key === 'ArrowRight') shift(1)
@@ -221,7 +265,8 @@ export default function Calendar() {
   }
 
   const openItem = (it: Item) => {
-    if (it.ev) setDraft(draftFromEvent(it.ev))
+    if (it.dc) setDcOpen(it.dc)
+    else if (it.ev) setDraft(draftFromEvent(it.ev))
     else navigate('/todos')
   }
 
@@ -256,7 +301,8 @@ export default function Calendar() {
       onMouseDown={(e) => e.stopPropagation()}
       onClick={() => openItem(p)}
     >
-      {p.todo ? <CheckSquare size={12} className="muted" /> : !p.spanning && <span className="dot" />}
+      {p.dc && <MessageCircle size={12} aria-label="Discord 活動" />}
+      {p.todo ? <CheckSquare size={12} className="muted" /> : !p.dc && !p.spanning && <span className="dot" />}
       {!p.spanning && p.time && !compact && <span className="bar-time">{p.time}</span>}
       <span className="bar-title">{p.title}</span>
     </button>
@@ -291,6 +337,12 @@ export default function Calendar() {
           <input type="checkbox" checked={showTodos} onChange={(e) => setShowTodos(e.target.checked)} />
           顯示待辦截止日
         </label>
+        {(dcEvents.length > 0 || !showDiscord) && (
+          <label className="check">
+            <input type="checkbox" checked={showDiscord} onChange={(e) => setShowDiscord(e.target.checked)} />
+            顯示 Discord 活動
+          </label>
+        )}
         <div className="seg">
           {(
             [
@@ -408,6 +460,16 @@ export default function Calendar() {
         </div>
       )}
 
+      {dcOpen && (
+        <DiscordEventDialog
+          event={dcOpen}
+          onClose={() => setDcOpen(null)}
+          onChanged={(e) => {
+            setDcOpen(e)
+            void load()
+          }}
+        />
+      )}
       {draft && <EventDialog key={draft.id ?? 'new'} draft={draft} onClose={() => setDraft(null)} onSaved={saved} />}
     </section>
   )

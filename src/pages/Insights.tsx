@@ -5,13 +5,14 @@ import { supabase } from '../lib/supabase'
 import { useMembers } from '../lib/members'
 import { formatDateTime } from '../lib/date'
 import Avatar from '../components/Avatar'
+import DiscordTab from './insights/DiscordTab'
 import { Bars, ChartPanel, Heatmap, Legend, Spark, TrendChart, type Table } from './insights/charts'
 import {
   audienceLabel, dayCount, deviceLabel, downloadCsv, duration, metricKeys, metrics, num, pageLabel, shiftDay, slotLabel,
   taipeiToday, weekdays, type Audience, type MetricKey, type PageRow, type PersonRow, type Report, type Slot,
 } from './insights/report'
 
-const tabs = { overview: '總覽', pages: '互動', audience: '受眾', members: '成員' } as const
+const tabs = { overview: '總覽', pages: '互動', audience: '受眾', members: '成員', discord: 'Discord' } as const
 type Tab = keyof typeof tabs
 
 const presets = [
@@ -204,31 +205,33 @@ export default function Insights() {
             <input type="date" value={range.to} max={taipeiToday()} onChange={(e) => setDate('to', e.target.value)} aria-label="結束日期" />
           </span>
         )}
-        <select value={audience} onChange={(e) => setAudience(e.target.value as Audience)} aria-label="對象">
+        {tab !== 'discord' && <select value={audience} onChange={(e) => setAudience(e.target.value as Audience)} aria-label="對象">
           {(Object.keys(audienceLabel) as Audience[]).map((k) => (
             <option key={k} value={k}>{audienceLabel[k]}</option>
           ))}
-        </select>
-        <button className="ghost small ins-export" onClick={exportCsv} disabled={!r?.totals}>
+        </select>}
+        {tab !== 'discord' && <button className="ghost small ins-export" onClick={exportCsv} disabled={!r?.totals}>
           <Download size={14} /> 匯出 CSV
-        </button>
+        </button>}
       </div>
 
-      {error && (
+      {tab === 'discord' && <DiscordTab from={range.from} to={range.to} />}
+
+      {tab !== 'discord' && error && (
         <div className="empty-state">
           <ChartColumn size={26} />
           <p>{error}</p>
         </div>
       )}
-      {!error && !r && <div className="skeleton" style={{ height: 420 }} />}
-      {!error && r && !r.totals && (
+      {tab !== 'discord' && !error && !r && <div className="skeleton" style={{ height: 420 }} />}
+      {tab !== 'discord' && !error && r && !r.totals && (
         <div className="empty-state">
           <ChartColumn size={26} />
           <p>{r.since ? '這段期間沒有符合條件的造訪。' : '已經開始記錄，有人打開網站後就會出現數據。'}</p>
         </div>
       )}
 
-      {!error && r?.totals && (
+      {tab !== 'discord' && !error && r?.totals && (
         <div className={`ins-body ${busy ? 'busy' : ''}`}>
           {tab === 'overview' && (
             <>

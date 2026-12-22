@@ -25,6 +25,7 @@ const SiteHome = lazy(() => import('./pages/public/Site'))
 const SiteEventPage = lazy(() => import('./pages/public/Site').then((m) => ({ default: m.SiteEventPage })))
 const SitePostPage = lazy(() => import('./pages/public/Site').then((m) => ({ default: m.SitePostPage })))
 const SiteUpdatesPage = lazy(() => import('./pages/public/Site').then((m) => ({ default: m.SiteUpdatesPage })))
+const PrivacyPage = lazy(() => import('./pages/public/Privacy'))
 const JamScreen = lazy(() => import('./pages/JamScreen'))
 const Equipment = lazy(() => import('./pages/Equipment'))
 const Surveys = lazy(() => import('./pages/Surveys'))
@@ -85,6 +86,7 @@ export default function App() {
           <Route path="/site/event/:id" element={<SiteEventPage />} />
           <Route path="/site/post/:id" element={<SitePostPage />} />
           <Route path="/site/updates" element={<SiteUpdatesPage />} />
+          <Route path="/site/privacy" element={<PrivacyPage />} />
           <Route path="*" element={<Navigate to="/site" replace />} />
         </Routes>
       </Suspense>

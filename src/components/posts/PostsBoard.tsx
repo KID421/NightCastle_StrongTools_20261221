@@ -17,6 +17,7 @@ import {
   Trash2,
   X,
   Globe,
+  MessageCircle,
 } from 'lucide-react'
 import { supabase, type Profile, type ProjectPost } from '../../lib/supabase'
 import { PHOTO_BUCKET, removeReceipts, uploadReceipt, useSignedUrls } from '../../lib/receipts'
@@ -331,6 +332,11 @@ function PostList({
                       <Globe size={12} /> 公開
                     </span>
                   )}
+                  {p.source === 'discord' && (
+                    <span className="pin-badge discord" title="從 Discord 公告頻道同步">
+                      <MessageCircle size={12} /> Discord
+                    </span>
+                  )}
                   {p.title}
                 </h3>
                 {(p.tags?.length ?? 0) > 0 && (
@@ -342,7 +348,7 @@ function PostList({
                 )}
                 <p className="post-excerpt">{excerpt(p.body, i === 0 ? 140 : 70) || '（只有圖片）'}</p>
                 <div className="post-author muted small-text">
-                  <Avatar profile={author} size={18} /> {author?.display_name ?? '已離開的夥伴'}
+                  <Avatar profile={author} size={18} /> {author?.display_name ?? p.source_author ?? '已離開的夥伴'}
                 </div>
               </div>
             </button>
@@ -433,8 +439,13 @@ function PostReader({
         <h1>{post.title}</h1>
         <div className="post-author muted">
           <Avatar profile={author} size={24} />
-          <span>{author?.display_name ?? '已離開的夥伴'}</span>
-          {edited && <span>・已編輯</span>}
+          <span>{author?.display_name ?? post.source_author ?? '已離開的夥伴'}</span>
+          {edited && post.source !== 'discord' && <span>・已編輯</span>}
+          {post.source_url && (
+            <a className="link" href={post.source_url} target="_blank" rel="noreferrer noopener">
+              <MessageCircle size={13} /> 在 Discord 查看
+            </a>
+          )}
         </div>
         {(post.tags?.length ?? 0) > 0 && (
           <div className="post-tags big">
@@ -759,6 +770,12 @@ function PostEditor({
             />
           </label>
         </div>
+
+        {post?.source === 'discord' && (
+          <p className="muted small-text">
+            這則公告從 Discord 同步。之後如果在 Discord 編輯原文，標題、內文和圖片會以 Discord 的版本為準。
+          </p>
+        )}
 
         {initial === null ? (
           <div className="skeleton" style={{ height: 300 }} />
