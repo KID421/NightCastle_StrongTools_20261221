@@ -1205,6 +1205,14 @@ a.site-card:hover { transform: translateY(-3px); border-color: var(--line-2); }
 .site-game h2 { margin: 0 0 0.3rem; }
 .site-game p { margin: 0; color: var(--muted); }
 .site-game .site-btn { flex: none; }
+.site-staff-note { margin: 0; padding: 0.9rem 1.1rem; border: 1px dashed var(--line-2); border-radius: 12px; }
+.poll-site-bar { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 1rem; }
+.poll-site-bar > svg { flex: none; color: var(--accent); }
+.poll-site-bar > span { flex: 1; }
+.poll-site-bar small { display: block; }
+.poll-site-bar .button-like { flex: none; }
+.poll-publish { display: inline-flex; align-items: center; gap: 0.3rem; }
+.poll-publish.on { color: var(--pos); border-color: currentColor; }
 .site-updates { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.8rem; }
 .site-updates li { display: flex; flex-direction: column; gap: 0.35rem; padding: 1rem 1.1rem; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
 .site-updates li > div { display: flex; align-items: center; gap: 0.6rem; font-size: 0.85rem; }
