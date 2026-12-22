@@ -1,5 +1,6 @@
 {
   "date": "2026-12-23",
+  "pr": 38,
   "title": "作品牆開放所有作品",
   "items": [
     { "kind": "new", "text": "作品牆不再限定 Game Jam：itch.io、Steam、App Store、Google Play 或自己網站上的作品都能投稿" },
