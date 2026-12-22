@@ -19,6 +19,7 @@ import {
   Search,
   Ticket,
   User,
+  CircleUserRound,
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
@@ -121,6 +122,15 @@ const pages: (Hit & { icon: LucideIcon; keywords: string })[] = [
     path: 'changelog',
     icon: Rocket,
     keywords: 'changelog version 版本 更新',
+  },
+  {
+    kind: 'page',
+    id: 'me',
+    title: '個人頁面',
+    subtitle: '我的資訊與夜幣',
+    path: 'me',
+    icon: CircleUserRound,
+    keywords: 'me profile 我 夜幣 coin 個人',
   },
   {
     kind: 'page',

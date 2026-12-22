@@ -25,6 +25,8 @@ export interface Profile {
   discord_id: string | null
   role: Role
   created_at: string
+  /** 上次同步伺服器暱稱的時間（0014） */
+  guild_synced_at?: string | null
 }
 
 export type TodoStatus = 'todo' | 'doing' | 'done'

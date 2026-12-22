@@ -1,8 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { Coins } from 'lucide-react'
 import { supabase, type Profile, type Role } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
+import { roleLabel } from '../lib/members'
+import { coinText } from '../lib/coins'
+import { useRealtime } from '../lib/realtime'
+import CoinDialog from '../components/CoinDialog'
+import CoinDefaults from '../components/CoinDefaults'
 
-const roleLabel: Record<Role, string> = { pending: '待審核', guest: '一般成員', member: '夥伴', admin: '管理員' }
 const roleHint: Record<Role, string> = {
   pending: '還不能使用',
   guest: '看最新消息、填問卷、投票',
@@ -17,6 +22,19 @@ export default function Members() {
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState<RoleFilter>('all')
   const [defaultRole, setDefaultRole] = useState<'pending' | 'guest' | null>(null)
+
+  // 夜幣餘額；null＝還沒執行 0028，不顯示夜幣欄位
+  const [coins, setCoins] = useState<Map<string, number> | null>(null)
+  const [coinFor, setCoinFor] = useState<Profile | null>(null)
+
+  const loadCoins = useCallback(async () => {
+    const { data, error } = await supabase.from('coin_wallets').select('user_id, balance')
+    if (!error) setCoins(new Map((data as { user_id: string; balance: number }[]).map((w) => [w.user_id, w.balance])))
+  }, [])
+  useEffect(() => {
+    void loadCoins()
+  }, [loadCoins])
+  useRealtime('coin_wallets', loadCoins)
 
   const load = async () => {
     const { data, error } = await supabase.from('profiles').select('*').order('created_at', { ascending: true })
@@ -98,6 +116,7 @@ export default function Members() {
           </div>
         )}
       </div>
+      {coins && <CoinDefaults onSaved={loadCoins} />}
       <div className="seg members-filter">
         {(['all', 'pending', 'guest', 'member', 'admin'] as RoleFilter[]).map((r) => (
           <button key={r} className={filter === r ? 'on' : ''} onClick={() => setFilter(r)}>
@@ -110,12 +129,14 @@ export default function Members() {
           <colgroup>
             <col />
             <col style={{ width: '180px' }} />
+            {coins && <col style={{ width: '130px' }} />}
             <col style={{ width: '140px' }} />
           </colgroup>
           <thead>
             <tr>
               <th>成員</th>
               <th>角色</th>
+              {coins && <th>夜幣</th>}
               <th>加入時間</th>
             </tr>
           </thead>
@@ -148,12 +169,34 @@ export default function Members() {
                     ))}
                   </select>
                 </td>
-                <td className="muted">{new Date(p.created_at).toLocaleDateString('zh-TW')}</td>
+                {coins && (
+                  <td className="coin-cell">
+                    {p.role !== 'pending' && (
+                      <button
+                        className="ghost small"
+                        title="發放、扣除或查看明細"
+                        aria-label={`調整 ${p.display_name ?? '成員'} 的夜幣`}
+                        onClick={() => setCoinFor(p)}
+                      >
+                        <Coins size={14} /> {coinText(coins.get(p.id) ?? 0)}
+                      </button>
+                    )}
+                  </td>
+                )}
+                <td className="muted joined-cell">{new Date(p.created_at).toLocaleDateString('zh-TW')}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {coinFor && coins && (
+        <CoinDialog
+          member={coinFor}
+          balance={coins.get(coinFor.id) ?? 0}
+          onChanged={(b) => setCoins((m) => new Map(m).set(coinFor.id, b))}
+          onClose={() => setCoinFor(null)}
+        />
+      )}
     </section>
   )
 }

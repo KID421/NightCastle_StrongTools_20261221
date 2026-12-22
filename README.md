@@ -36,7 +36,8 @@
 23. `0023_guest_role.sql`：新增「一般成員」角色（**這個檔要單獨先執行**，執行成功後再跑 0024）
 24. `0024_community.sql`：一般成員可看最新消息、成員名單；新登入者預設身份設定
 25. `0025_surveys_polls.sql`：問卷（統計分析、交叉分析）與投票
-- `0027_activity_log.sql`：全站編輯紀錄（沿用 `audit_log`，擴大到待辦、活動、文章、報名、器材、問卷、投票、成員與設定）
+27. `0027_activity_log.sql`：全站編輯紀錄（沿用 `audit_log`，擴大到待辦、活動、文章、報名、器材、問卷、投票、成員與設定）
+28. `0028_night_coins.sql`：夜幣（錢包、明細、各身份預設額度；管理員在「成員管理」發放、扣除與修改預設）
 
 ### 綠界付款（活動報名收費才需要）
 1. Supabase Dashboard → **Edge Functions** → **Deploy a new function** → **Via Editor**。
