@@ -1,0 +1,541 @@
+/** 夜城街道：橫向卷軸小遊戲的世界、物理與繪圖（不含 React 與連線） */
+
+export const WORLD_W = 4800
+const VIEW_H = 360
+const GROUND = 300
+const SPEED = 200
+const GRAVITY = 1500
+const JUMP = 580
+const STEP = 1 / 60
+const SEND_GAP = 200 // 連續變換方向時，最多每 0.2 秒送一次
+const RESYNC = 3000 // 一直走的時候，每 3 秒校正一次
+
+export const EMOTES = ['👋', '😂', '❤️', '🔥', '🎉']
+
+/** 傳給其他人的狀態：只在方向改變或跳躍時送，其他人的畫面自己往下算 */
+export interface MoveState {
+  x: number
+  y: number
+  vy: number
+  dir: -1 | 0 | 1
+  face: -1 | 1
+}
+
+interface Body extends MoveState {
+  grounded: boolean
+  /** 校正位置時的視覺誤差，慢慢歸零，避免瞬移 */
+  ox: number
+  oy: number
+  emote: number
+  emoteUntil: number
+}
+
+export interface Person {
+  id: string
+  display_name: string | null
+  avatar_url: string | null
+}
+
+const platforms = [
+  { x: 900, y: 232, w: 130 },
+  { x: 1080, y: 168, w: 120 },
+  { x: 1480, y: 226, w: 110 },
+  { x: 1640, y: 160, w: 110 },
+  { x: 1800, y: 226, w: 110 },
+  { x: 2300, y: 230, w: 160 },
+  { x: 2520, y: 166, w: 140 },
+  { x: 3020, y: 228, w: 120 },
+  { x: 3190, y: 164, w: 110 },
+  { x: 3860, y: 230, w: 120 },
+  { x: 4020, y: 164, w: 120 },
+  { x: 4180, y: 100, w: 150 },
+]
+const stars = [
+  [450, 270],
+  [965, 202],
+  [1140, 138],
+  [1535, 196],
+  [1695, 130],
+  [2000, 270],
+  [2590, 136],
+  [2900, 270],
+  [3245, 134],
+  [3620, 210],
+  [4080, 134],
+  [4255, 70],
+]
+export const STAR_TOTAL = stars.length
+
+const places = [
+  { x: 60, w: 210, h: 170, label: '夜城大門', color: '#8b7bff' },
+  { x: 640, w: 190, h: 120, label: '夜城廣場', color: '#5fb8ff' },
+  { x: 1230, w: 200, h: 140, label: '深夜食堂', color: '#ff9d5c' },
+  { x: 2040, w: 220, h: 165, label: 'GAME JAM 基地', color: '#4fe0a0' },
+  { x: 2700, w: 200, h: 135, label: '器材倉庫', color: '#f2c94c' },
+  { x: 3390, w: 260, h: 170, label: '尾牙會場', color: '#ff6f91' },
+  { x: 4420, w: 240, h: 150, label: '觀星台', color: '#8be0ff' },
+]
+
+// 固定亂數：每個人看到的街景都一樣
+function rng(seed: number) {
+  let s = seed
+  return () => {
+    s = (s * 16807) % 2147483647
+    return s / 2147483647
+  }
+}
+function skyline(seed: number, minH: number, maxH: number) {
+  const r = rng(seed)
+  const list: { x: number; w: number; h: number; lights: [number, number][] }[] = []
+  for (let x = 0; x < WORLD_W; ) {
+    const w = 50 + r() * 70
+    const h = minH + r() * (maxH - minH)
+    const lights: [number, number][] = []
+    for (let lx = 9; lx < w - 10; lx += 14)
+      for (let ly = 12; ly < h - 8; ly += 18) if (r() < 0.28) lights.push([lx, ly])
+    list.push({ x, w, h, lights })
+    x += w + r() * 14
+  }
+  return list
+}
+const far = skyline(7, 90, 190)
+const near = skyline(42, 50, 130)
+const skyStars = (() => {
+  const r = rng(99)
+  return Array.from({ length: 90 }, () => [r(), r() * 170, 0.5 + r() * 1.1, r() * 6])
+})()
+
+const coats = ['#8b7bff', '#5fb8ff', '#3ec47e', '#f2a93b', '#f0746b', '#e879c7', '#4dd0c4']
+const coatOf = (id: string) => coats[[...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 0) % coats.length]
+
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
+const spawn = (x: number): Body => ({
+  x,
+  y: GROUND,
+  vy: 0,
+  dir: 0,
+  face: 1,
+  grounded: true,
+  ox: 0,
+  oy: 0,
+  emote: -1,
+  emoteUntil: 0,
+})
+
+function tick(b: Body) {
+  b.x = clamp(b.x + b.dir * SPEED * STEP, 20, WORLD_W - 20)
+  const before = b.y
+  b.vy += GRAVITY * STEP
+  b.y += b.vy * STEP
+  b.grounded = false
+  if (b.vy < 0) return
+  // 平台只能從上面踩，從下面可以穿過去
+  let floor = GROUND
+  for (const p of platforms)
+    if (before <= p.y && b.y >= p.y && b.x > p.x - 8 && b.x < p.x + p.w + 8) floor = Math.min(floor, p.y)
+  if (b.y >= floor) {
+    b.y = floor
+    b.vy = 0
+    b.grounded = true
+  }
+}
+
+/** 其他人傳來的資料不能盡信，格式不對就丟掉 */
+export function parseMove(raw: unknown): MoveState | null {
+  const m = raw as Partial<MoveState> | null
+  if (!m || ![m.x, m.y, m.vy, m.dir].every((n) => Number.isFinite(n))) return null
+  return {
+    x: clamp(m.x!, 20, WORLD_W - 20),
+    y: clamp(m.y!, -400, GROUND),
+    vy: clamp(m.vy!, -JUMP, 2000),
+    dir: Math.sign(m.dir!) as MoveState['dir'],
+    face: m.face === -1 ? -1 : 1,
+  }
+}
+
+export interface Street {
+  setDir: (dir: -1 | 0 | 1) => void
+  jump: () => void
+  /** 自己做表情 */
+  emote: (i: number) => void
+  receiveMove: (id: string, move: MoveState) => void
+  receiveEmote: (id: string, i: number) => void
+  /** 街上的人、在線但沒在街上的人（都不含自己） */
+  setCrowd: (walking: string[], idle: string[]) => void
+  setPeople: (people: Person[]) => void
+  resetStars: () => void
+  /** 立刻送出目前位置（有人剛進來、剛連上線、切走分頁） */
+  sync: () => void
+  destroy: () => void
+}
+
+export function createStreet(
+  canvas: HTMLCanvasElement,
+  me: string,
+  on: { move: (m: MoveState) => void; stars: (count: number) => void },
+): Street {
+  const ctx = canvas.getContext('2d')!
+  const mine = spawn(300 + Math.random() * 220)
+  const others = new Map<string, Body>()
+  const people = new Map<string, { name: string; img: HTMLImageElement | null; url: string | null }>()
+  const got = new Set<number>()
+  let walking: string[] = []
+  let idle: string[] = []
+  let jumpUntil = 0
+  let dirty = false
+  let lastSend = 0
+  let last = performance.now()
+  let left = 0
+  let raf = 0
+  let cam = 0
+  let scale = 1
+  let viewW = 640
+
+  const resize = () => {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const { clientWidth: w, clientHeight: h } = canvas
+    if (!w || !h) return
+    canvas.width = Math.round(w * dpr)
+    canvas.height = Math.round(h * dpr)
+    scale = canvas.height / VIEW_H
+    viewW = canvas.width / scale
+    cam = clamp(mine.x - viewW / 2, 0, WORLD_W - viewW)
+  }
+  const observer = new ResizeObserver(resize)
+  observer.observe(canvas)
+  resize()
+
+  const other = (id: string) => {
+    let b = others.get(id)
+    if (!b) others.set(id, (b = spawn(300)))
+    return b
+  }
+
+  const send = (now: number) => {
+    dirty = false
+    lastSend = now
+    on.move({ x: Math.round(mine.x), y: Math.round(mine.y), vy: Math.round(mine.vy), dir: mine.dir, face: mine.face })
+  }
+
+  // ---------- 繪圖 ----------
+  const box = (x: number, y: number, w: number, h: number, r: number | number[]) => {
+    ctx.beginPath()
+    ctx.roundRect(x, y, w, h, r)
+  }
+
+  const drawSky = (now: number) => {
+    const g = ctx.createLinearGradient(0, 0, 0, GROUND)
+    g.addColorStop(0, '#0a0b1a')
+    g.addColorStop(0.65, '#1c1740')
+    g.addColorStop(1, '#3a2560')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, viewW, VIEW_H)
+    ctx.fillStyle = '#fff'
+    for (const [x, y, r, phase] of skyStars) {
+      ctx.globalAlpha = 0.45 + 0.35 * Math.sin(now / 900 + phase)
+      ctx.fillRect(x * viewW, y, r, r)
+    }
+    ctx.globalAlpha = 1
+    const mx = viewW * 0.78
+    ctx.fillStyle = 'rgba(255, 240, 200, 0.08)'
+    ctx.beginPath()
+    ctx.arc(mx, 74, 46, 0, 7)
+    ctx.fill()
+    ctx.fillStyle = '#f8ecc8'
+    ctx.beginPath()
+    ctx.arc(mx, 74, 27, 0, 7)
+    ctx.fill()
+  }
+
+  const drawSkyline = (list: typeof far, speed: number, wall: string, light: string) => {
+    const off = cam * speed
+    for (const b of list) {
+      const x = b.x - off
+      if (x > viewW) break
+      if (x + b.w < 0) continue
+      ctx.fillStyle = wall
+      ctx.fillRect(x, GROUND - b.h, b.w, b.h)
+      ctx.fillStyle = light
+      for (const [lx, ly] of b.lights) ctx.fillRect(x + lx, GROUND - b.h + ly, 5, 7)
+    }
+  }
+
+  const drawPlaces = () => {
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    for (const p of places) {
+      const x = p.x - cam
+      if (x > viewW + 20 || x + p.w < -20) continue
+      const top = GROUND - p.h
+      ctx.fillStyle = '#171629'
+      box(x, top, p.w, p.h, [8, 8, 0, 0])
+      ctx.fill()
+      ctx.fillStyle = p.color
+      ctx.fillRect(x, top, p.w, 3)
+      // 招牌
+      ctx.fillStyle = '#0d0d18'
+      box(x + 14, top + 16, p.w - 28, 32, 6)
+      ctx.fill()
+      ctx.strokeStyle = p.color
+      ctx.lineWidth = 1.5
+      ctx.stroke()
+      ctx.fillStyle = p.color
+      ctx.font = '700 16px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
+      ctx.fillText(p.label, x + p.w / 2, top + 33)
+      // 門窗
+      ctx.fillStyle = 'rgba(255, 214, 140, 0.75)'
+      ctx.fillRect(x + 20, GROUND - 56, 34, 26)
+      ctx.fillRect(x + p.w - 54, GROUND - 56, 34, 26)
+      ctx.fillStyle = '#0d0d18'
+      box(x + p.w / 2 - 19, GROUND - 56, 38, 56, 4)
+      ctx.fill()
+    }
+    // 路燈
+    for (let lx = 380; lx < WORLD_W; lx += 420) {
+      const x = lx - cam
+      if (x < -60 || x > viewW + 60) continue
+      ctx.fillStyle = 'rgba(255, 220, 150, 0.07)'
+      ctx.beginPath()
+      ctx.moveTo(x, 196)
+      ctx.lineTo(x - 48, GROUND)
+      ctx.lineTo(x + 48, GROUND)
+      ctx.fill()
+      ctx.fillStyle = '#4a4768'
+      ctx.fillRect(x - 2, 196, 4, GROUND - 196)
+      ctx.fillStyle = '#ffe2a0'
+      box(x - 9, 189, 18, 8, 4)
+      ctx.fill()
+    }
+  }
+
+  const drawGround = () => {
+    ctx.fillStyle = '#211f38'
+    ctx.fillRect(0, GROUND, viewW, VIEW_H - GROUND)
+    ctx.fillStyle = '#4b4572'
+    ctx.fillRect(0, GROUND, viewW, 3)
+    ctx.fillStyle = '#39355a'
+    for (let x = -(cam % 80); x < viewW; x += 80) ctx.fillRect(x, 332, 40, 3)
+    for (const p of platforms) {
+      const x = p.x - cam
+      if (x > viewW || x + p.w < 0) continue
+      ctx.fillStyle = '#2d2950'
+      box(x, p.y, p.w, 13, 5)
+      ctx.fill()
+      ctx.fillStyle = '#8b7bff'
+      box(x, p.y, p.w, 3, 2)
+      ctx.fill()
+    }
+  }
+
+  const drawStars = (now: number) => {
+    ctx.font = '20px sans-serif'
+    stars.forEach(([sx, sy], i) => {
+      const x = sx - cam
+      if (got.has(i) || x < -20 || x > viewW + 20) return
+      ctx.fillText('⭐', x, sy + Math.sin(now / 350 + i) * 4)
+    })
+  }
+
+  const drawPerson = (id: string, b: Body, now: number, asleep = false) => {
+    const x = b.x + b.ox - cam
+    const y = b.y + b.oy
+    if (x < -60 || x > viewW + 60) return
+    const info = people.get(id)
+    const name = info?.name ?? '…'
+    ctx.save()
+    if (asleep) ctx.globalAlpha = 0.5
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)'
+    ctx.beginPath()
+    ctx.ellipse(x, y + 1, 14, 3.5, 0, 0, 7)
+    ctx.fill()
+    // 腳：依照走過的距離擺動
+    const swing = b.grounded ? (b.dir ? Math.sin(b.x / 9) * 6 : 0) : 5
+    ctx.strokeStyle = '#d9d6ee'
+    ctx.lineWidth = 5
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(x - 4, y - 13)
+    ctx.lineTo(x - 4 + swing, y - 3)
+    ctx.moveTo(x + 4, y - 13)
+    ctx.lineTo(x + 4 - swing, y - 3)
+    ctx.stroke()
+    // 披風與身體
+    ctx.fillStyle = coatOf(id)
+    ctx.beginPath()
+    ctx.moveTo(x, y - 31)
+    ctx.lineTo(x - b.face * (b.dir || !b.grounded ? 20 : 12), y - 10)
+    ctx.lineTo(x + b.face * 4, y - 11)
+    ctx.fill()
+    box(x - 9, y - 32, 18, 22, 7)
+    ctx.fill()
+    // 頭：用成員頭像
+    const hy = y - 45
+    ctx.save()
+    ctx.beginPath()
+    ctx.arc(x, hy, 16, 0, 7)
+    ctx.fillStyle = '#30334a'
+    ctx.fill()
+    ctx.clip()
+    const img = info?.img
+    if (img?.complete && img.naturalWidth) ctx.drawImage(img, x - 16, hy - 16, 32, 32)
+    else {
+      ctx.fillStyle = '#eceaf6'
+      ctx.font = '700 15px "Noto Sans TC", sans-serif'
+      ctx.fillText([...name][0] ?? '?', x, hy + 1)
+    }
+    ctx.restore()
+    ctx.strokeStyle = id === me ? '#fff' : coatOf(id)
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.arc(x, hy, 16, 0, 7)
+    ctx.stroke()
+    // 名字
+    const label = [...name].length > 12 ? [...name].slice(0, 11).join('') + '…' : name
+    ctx.font = '600 12px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
+    const w = ctx.measureText(label).width + 12
+    ctx.fillStyle = id === me ? '#7262f5' : 'rgba(11, 12, 19, 0.75)'
+    box(x - w / 2, hy - 38, w, 18, 6)
+    ctx.fill()
+    ctx.fillStyle = '#fff'
+    ctx.fillText(label, x, hy - 28.5)
+    if (asleep) {
+      ctx.font = '15px sans-serif'
+      ctx.fillText('💤', x + 21, hy - 12 + Math.sin(now / 700) * 2)
+    } else if (b.emote >= 0 && now < b.emoteUntil) {
+      ctx.font = '28px sans-serif'
+      ctx.fillText(EMOTES[b.emote], x, hy - 58 + Math.sin(now / 130) * 3)
+    }
+    ctx.restore()
+  }
+
+  // 上方小地圖：看得出大家在街上哪裡
+  const drawMap = () => {
+    const w = Math.min(viewW * 0.5, 320)
+    const x0 = (viewW - w) / 2
+    ctx.fillStyle = 'rgba(139, 123, 255, 0.18)'
+    box(x0 - 8, 10, w + 16, 14, 7)
+    ctx.fill()
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)'
+    box(x0 + (cam / WORLD_W) * w, 12, (viewW / WORLD_W) * w, 10, 5)
+    ctx.fill()
+    const dot = (b: Body, color: string, r: number) => {
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.arc(x0 + ((b.x + b.ox) / WORLD_W) * w, 17, r, 0, 7)
+      ctx.fill()
+    }
+    for (const id of walking) dot(other(id), coatOf(id), 3)
+    dot(mine, '#fff', 4)
+  }
+
+  const frame = (now: number) => {
+    raf = requestAnimationFrame(frame)
+    // 切走分頁再回來時，最多補算 0.25 秒
+    const dt = Math.min((now - last) / 1000, 0.25)
+    last = now
+    left += dt
+    while (left >= STEP) {
+      left -= STEP
+      if (mine.grounded && now < jumpUntil) {
+        mine.vy = -JUMP
+        jumpUntil = 0
+        dirty = true
+      }
+      tick(mine)
+      for (const id of walking) tick(other(id))
+    }
+    const ease = Math.exp(-dt * 10)
+    for (const id of walking) {
+      const b = other(id)
+      b.ox *= ease
+      b.oy *= ease
+    }
+
+    stars.forEach(([sx, sy], i) => {
+      if (got.has(i) || Math.abs(sx - mine.x) > 24 || Math.abs(sy - (mine.y - 28)) > 38) return
+      got.add(i)
+      on.stars(got.size)
+    })
+
+    if (dirty ? now - lastSend > SEND_GAP : mine.dir !== 0 && now - lastSend > RESYNC) send(now)
+
+    const target = clamp(mine.x - viewW / 2, 0, WORLD_W - viewW)
+    cam += (target - cam) * (1 - Math.exp(-dt * 8))
+
+    ctx.setTransform(scale, 0, 0, scale, 0, 0)
+    drawSky(now)
+    drawSkyline(far, 0.25, '#1d1a3a', 'rgba(255, 214, 140, 0.22)')
+    drawSkyline(near, 0.5, '#15142a', 'rgba(255, 214, 140, 0.4)')
+    drawPlaces()
+    drawGround()
+    drawStars(now)
+    // 在線但沒進遊戲的人，在廣場旁打瞌睡
+    idle.forEach((id, i) => drawPerson(id, spawn(600 + ((i * 74) % (WORLD_W - 700))), now, true))
+    for (const id of walking) drawPerson(id, other(id), now)
+    drawPerson(me, mine, now)
+    drawMap()
+  }
+  raf = requestAnimationFrame(frame)
+
+  const showEmote = (b: Body, i: number) => {
+    if (!EMOTES[i]) return
+    b.emote = i
+    b.emoteUntil = performance.now() + 2500
+  }
+
+  return {
+    setDir(dir) {
+      if (dir === mine.dir) return
+      mine.dir = dir
+      if (dir) mine.face = dir
+      dirty = true
+    },
+    jump() {
+      jumpUntil = performance.now() + 130
+    },
+    emote: (i) => showEmote(mine, i),
+    receiveMove(id, m) {
+      if (id === me) return
+      const known = others.has(id)
+      const b = other(id)
+      const [px, py] = [b.x + b.ox, b.y + b.oy]
+      Object.assign(b, m)
+      const near = known && Math.abs(px - m.x) < 300
+      b.ox = near ? px - m.x : 0
+      b.oy = near ? py - m.y : 0
+    },
+    receiveEmote(id, i) {
+      if (id !== me) showEmote(other(id), i)
+    },
+    setCrowd(w, i) {
+      walking = w
+      idle = i
+      for (const id of others.keys()) if (!w.includes(id)) others.delete(id)
+    },
+    setPeople(list) {
+      for (const p of list) {
+        const old = people.get(p.id)
+        const name = p.display_name ?? '未命名'
+        if (old && old.url === p.avatar_url) {
+          old.name = name
+          continue
+        }
+        let img: HTMLImageElement | null = null
+        if (p.avatar_url) {
+          img = new Image()
+          img.src = p.avatar_url
+        }
+        people.set(p.id, { name, img, url: p.avatar_url })
+      }
+    },
+    resetStars() {
+      got.clear()
+      on.stars(0)
+    },
+    sync: () => send(performance.now()),
+    destroy() {
+      cancelAnimationFrame(raf)
+      observer.disconnect()
+    },
+  }
+}

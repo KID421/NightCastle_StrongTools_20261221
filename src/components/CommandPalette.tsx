@@ -119,6 +119,15 @@ const pages: (Hit & { icon: LucideIcon; keywords: string })[] = [
   },
   {
     kind: 'page',
+    id: 'street',
+    title: '夜城街道',
+    subtitle: '小遊戲',
+    path: 'street',
+    icon: Gamepad2,
+    keywords: 'game street 遊戲 街道',
+  },
+  {
+    kind: 'page',
     id: 'me',
     title: '個人頁面',
     subtitle: '我的資訊與夜幣',

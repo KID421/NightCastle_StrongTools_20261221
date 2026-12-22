@@ -1,0 +1,247 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useOutletContext } from 'react-router-dom'
+import { ArrowBigUp, ArrowLeft, ArrowRight, RotateCcw, Star, Users, WifiOff } from 'lucide-react'
+import type { RealtimeChannel } from '@supabase/supabase-js'
+import { supabase } from '../lib/supabase'
+import { useAuth } from '../auth/AuthProvider'
+import { useUI } from '../lib/ui'
+import { joinPrivate, type ChannelState } from '../lib/online'
+import { createStreet, parseMove, EMOTES, STAR_TOTAL, type Person, type Street as Game } from '../lib/street'
+
+const keyMap: Record<string, 'left' | 'right' | 'jump'> = {
+  ArrowLeft: 'left',
+  KeyA: 'left',
+  ArrowRight: 'right',
+  KeyD: 'right',
+  ArrowUp: 'jump',
+  KeyW: 'jump',
+  Space: 'jump',
+}
+
+/** 夜城街道：橫向卷軸小遊戲，看得到其他在線成員走動 */
+export default function Street() {
+  const { profile } = useAuth()
+  const me = profile!.id
+  const online = useOutletContext<string[]>()
+  const { toast } = useUI()
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const game = useRef<Game | null>(null)
+  const channel = useRef<RealtimeChannel | null>(null)
+  const held = useRef({ left: false, right: false })
+  const [state, setState] = useState<ChannelState>('joining')
+  const [walking, setWalking] = useState<string[]>([])
+  const [people, setPeople] = useState<Record<string, Person>>({ [me]: profile! })
+  const [stars, setStars] = useState(0)
+
+  // 遊戲與連線
+  useEffect(() => {
+    const g = createStreet(canvas.current!, me, {
+      move: (m) => void channel.current?.send({ type: 'broadcast', event: 'move', payload: { id: me, ...m } }),
+      stars: setStars,
+    })
+    game.current = g
+    const timers = new Set<ReturnType<typeof setTimeout>>()
+    const leave = joinPrivate(
+      'nc-street',
+      me,
+      (c) =>
+        c
+          .on('presence', { event: 'sync' }, () => setWalking(Object.keys(c.presenceState()).sort()))
+          .on('presence', { event: 'join' }, ({ key }) => {
+            if (key === me) return
+            // 有人剛進來：告訴他我在哪裡，稍微錯開避免大家同時送
+            const t = setTimeout(() => {
+              timers.delete(t)
+              g.sync()
+            }, Math.random() * 600)
+            timers.add(t)
+          })
+          .on('broadcast', { event: 'move' }, ({ payload }) => {
+            const move = parseMove(payload)
+            if (move && typeof payload.id === 'string') g.receiveMove(payload.id, move)
+          })
+          .on('broadcast', { event: 'emote' }, ({ payload }) => {
+            if (typeof payload?.id === 'string') g.receiveEmote(payload.id, payload.i)
+          }),
+      (s, c) => {
+        setState(s)
+        channel.current = s === 'joined' ? c : null
+        if (s === 'joined') g.sync()
+        else setWalking([])
+      },
+    )
+    return () => {
+      timers.forEach(clearTimeout)
+      channel.current = null
+      leave()
+      g.destroy()
+      game.current = null
+    }
+  }, [me])
+
+  const others = useMemo(() => walking.filter((id) => id !== me), [walking, me])
+  const idle = useMemo(() => online.filter((id) => id !== me && !walking.includes(id)), [online, walking, me])
+  useEffect(() => game.current?.setCrowd(others, idle), [others, idle])
+  useEffect(() => game.current?.setPeople(Object.values(people)), [people])
+
+  // 還沒看過的人才去查名字與頭像
+  const asked = useRef(new Set([me]))
+  useEffect(() => {
+    const missing = [...others, ...idle].filter((id) => !asked.current.has(id))
+    if (!missing.length) return
+    missing.forEach((id) => asked.current.add(id))
+    void supabase
+      .from('profiles')
+      .select('id,display_name,avatar_url')
+      .in('id', missing)
+      .then(({ data, error }) => {
+        if (error) missing.forEach((id) => asked.current.delete(id))
+        else setPeople((p) => ({ ...p, ...Object.fromEntries((data as Person[]).map((x) => [x.id, x])) }))
+      })
+  }, [others, idle])
+
+  const press = (key: 'left' | 'right', down: boolean) => {
+    held.current[key] = down
+    const { left, right } = held.current
+    game.current?.setDir(left === right ? 0 : left ? -1 : 1)
+  }
+  const emote = (i: number) => {
+    game.current?.emote(i)
+    void channel.current?.send({ type: 'broadcast', event: 'emote', payload: { id: me, i } })
+  }
+
+  // 鍵盤：打字或開著視窗時不搶按鍵
+  const act = useRef({ press, emote })
+  useEffect(() => {
+    act.current = { press, emote }
+  })
+  useEffect(() => {
+    const onDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if ((e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable="true"]')) return
+      if (document.querySelector('.modal-backdrop')) return
+      const key = keyMap[e.code]
+      if (key) {
+        e.preventDefault()
+        if (key !== 'jump') act.current.press(key, true)
+        else if (!e.repeat) game.current?.jump()
+      } else if (!e.repeat && /^[1-5]$/.test(e.key)) act.current.emote(Number(e.key) - 1)
+    }
+    const onUp = (e: KeyboardEvent) => {
+      const key = keyMap[e.code]
+      if (key === 'left' || key === 'right') act.current.press(key, false)
+    }
+    // 切走視窗時停下來，不然角色會一直走
+    const stop = () => {
+      if (!held.current.left && !held.current.right) return
+      act.current.press('left', false)
+      act.current.press('right', false)
+      game.current?.sync()
+    }
+    const onHide = () => document.hidden && stop()
+    window.addEventListener('keydown', onDown)
+    window.addEventListener('keyup', onUp)
+    window.addEventListener('blur', stop)
+    document.addEventListener('visibilitychange', onHide)
+    return () => {
+      window.removeEventListener('keydown', onDown)
+      window.removeEventListener('keyup', onUp)
+      window.removeEventListener('blur', stop)
+      document.removeEventListener('visibilitychange', onHide)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (stars === STAR_TOTAL) toast('🎉 整條街的星星都被你收集完了！')
+  }, [stars, toast])
+
+  const hold = (key: 'left' | 'right') => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      e.currentTarget.setPointerCapture(e.pointerId)
+      press(key, true)
+    },
+    onPointerUp: () => press(key, false),
+    onPointerCancel: () => press(key, false),
+    onLostPointerCapture: () => press(key, false),
+  })
+  const nameOf = (id: string) => people[id]?.display_name ?? '…'
+
+  return (
+    <div className="page street">
+      <div className="page-head">
+        <div>
+          <h1>夜城街道</h1>
+          <p className="muted sub">
+            <span className="fine-only">← → 或 A D 走路，空白鍵跳躍，數字鍵 1–5 做表情</span>
+            <span className="coarse-only">按住下方箭頭走路，右邊按鈕跳躍</span>
+          </p>
+        </div>
+        <div className="row-left">
+          <span className="chip">
+            <Star size={13} /> {stars} / {STAR_TOTAL}
+          </span>
+          {stars > 0 && (
+            <button className="ghost small" onClick={() => game.current?.resetStars()}>
+              <RotateCcw size={13} /> 重新收集
+            </button>
+          )}
+        </div>
+      </div>
+
+      {state === 'denied' && (
+        <p className="street-note">
+          <WifiOff size={15} /> 多人連線還沒開啟（請管理員先執行 0029 的 SQL），目前可以自己先逛逛。
+        </p>
+      )}
+      <canvas ref={canvas} className="street-canvas" role="img" aria-label="夜城街道遊戲畫面" />
+
+      <div className="street-controls" onContextMenu={(e) => e.preventDefault()}>
+        <div className="street-pad coarse-pad">
+          <button className="ghost" aria-label="往左走" {...hold('left')}>
+            <ArrowLeft size={26} />
+          </button>
+          <button className="ghost" aria-label="往右走" {...hold('right')}>
+            <ArrowRight size={26} />
+          </button>
+        </div>
+        <div className="street-emotes">
+          {EMOTES.map((e, i) => (
+            <button
+              key={e}
+              className="ghost"
+              aria-label={`表情 ${e}`}
+              onClick={(ev) => {
+                emote(i)
+                ev.currentTarget.blur()
+              }}
+            >
+              {e}
+            </button>
+          ))}
+        </div>
+        <div className="street-pad coarse-pad">
+          <button aria-label="跳" onPointerDown={() => game.current?.jump()}>
+            <ArrowBigUp size={26} />
+          </button>
+        </div>
+      </div>
+
+      <div className="street-people">
+        <Users size={15} className="muted" />
+        {state === 'joining' && <span className="muted">連線中…</span>}
+        <span className="chip on">{nameOf(me)}（你）</span>
+        {others.map((id) => (
+          <span key={id} className="chip on">
+            {nameOf(id)}
+          </span>
+        ))}
+        {idle.map((id) => (
+          <span key={id} className="chip" title="在線，但沒有在街上">
+            💤 {nameOf(id)}
+          </span>
+        ))}
+        {state === 'joined' && !others.length && !idle.length && <span className="muted">目前只有你在線</span>}
+      </div>
+    </div>
+  )
+}
