@@ -13,6 +13,7 @@ import Projects from './pages/Projects'
 import ProjectDetail from './pages/ProjectDetail'
 import Settings from './pages/Settings'
 import { lazy, Suspense, useEffect } from 'react'
+import { isSitePreview } from './lib/site'
 import { trafficPath, useTraffic } from './lib/traffic'
 
 // 最新消息含編輯器，點進去才載入
@@ -29,6 +30,7 @@ const MyRegistrations = lazy(() => import('./pages/public/MyRegistrations'))
 const PrivacyPage = lazy(() => import('./pages/public/Privacy'))
 const SiteWorksPage = lazy(() => import('./pages/public/Works'))
 const SiteWorkPage = lazy(() => import('./pages/public/Works').then((m) => ({ default: m.SiteWorkPage })))
+const SiteEditor = lazy(() => import('./pages/SiteEditor'))
 const JamScreen = lazy(() => import('./pages/JamScreen'))
 const DrawScreen = lazy(() => import('./pages/DrawScreen'))
 const Equipment = lazy(() => import('./pages/Equipment'))
@@ -68,7 +70,8 @@ export default function App() {
   // 流量統計：公開頁面不用等登入狀態，其他頁面等知道身份後才算
   const known = /^\/(e|r|s|my|site)(\/|$)/.test(location.pathname) || (!loading && (!session || !!profile))
   useTraffic(
-    isConfigured && known ? trafficPath(location.pathname, session ? profile?.role : null) : null,
+    // 官網編輯器裡的草稿預覽不算瀏覽
+    isConfigured && known && !isSitePreview ? trafficPath(location.pathname, session ? profile?.role : null) : null,
     session?.user.id ?? null,
     session?.access_token ?? null,
   )
@@ -169,6 +172,16 @@ export default function App() {
           </Suspense>
         }
       />
+      {profile.role === 'admin' && (
+        <Route
+          path="site-editor"
+          element={
+            <Suspense fallback={<div className="center-card">載入中…</div>}>
+              <SiteEditor />
+            </Suspense>
+          }
+        />
+      )}
       <Route path="login" element={<Navigate to="/" replace />} />
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />

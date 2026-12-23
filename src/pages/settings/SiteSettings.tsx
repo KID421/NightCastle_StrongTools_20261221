@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ExternalLink, Globe } from 'lucide-react'
+import { ExternalLink, Globe, LayoutTemplate } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useUI } from '../../lib/ui'
@@ -81,6 +81,9 @@ export default function SiteSettings() {
             沒登入的訪客打開網站會看到官網。活動要在「編輯活動專案」勾「公開到官網」，文章、問卷、投票也要在編輯時勾「公開到官網」才會出現。
           </small>
         </div>
+        <Link to="/site-editor" className="small button-like primary">
+          <LayoutTemplate size={14} /> 可視化編輯
+        </Link>
         <Link to="/site" className="ghost small button-like">
           <ExternalLink size={14} /> 預覽
         </Link>

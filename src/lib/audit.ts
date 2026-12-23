@@ -43,6 +43,7 @@ export const auditTables: Record<string, string> = {
   ...financeTables,
   profiles: '成員',
   app_settings: '平台設定',
+  site_layouts: '官網排版',
   notify_settings: '通知設定',
   discord_sync: 'Discord 同步設定',
 }
@@ -180,6 +181,7 @@ const fieldLabels: Record<string, string> = {
   digest_hour: '每日提醒時間',
   site_url: '網站網址',
   webhook_url: 'Webhook 網址',
+  published: '發布內容',
   path: '語音檔',
   costume: '全街變裝',
   goal: '巨大香腸翻面次數',
@@ -260,6 +262,7 @@ const richFields = new Set([
   'webhook_url',
   'path',
   'channel_ids',
+  'published',
 ])
 
 // 不顯示的技術欄位
@@ -342,6 +345,7 @@ export function describeRecord(e: AuditEntry, ctx: AuditContext) {
     case 'account_transfers':
       return `${fmt('account_id', r.from_account, '', ctx)} → ${fmt('account_id', r.to_account, '', ctx)} ${money(r.amount)}`
     case 'app_settings':
+    case 'site_layouts':
     case 'notify_settings':
     case 'discord_sync':
     case 'quest_settings':
@@ -401,6 +405,8 @@ export function auditPath(e: AuditEntry): string | null {
     case 'street_events':
     case 'street_mutes':
       return '/street'
+    case 'site_layouts':
+      return '/site'
     case 'shop_items':
     case 'shop_orders':
     case 'quest_settings':

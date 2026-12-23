@@ -217,6 +217,7 @@ export const trafficPages: Record<string, string> = {
   '/members': '成員管理',
   '/settings': '通知設定',
   '/insights': '數據洞察',
+  '/site-editor': '官網編輯器',
   '/jam/:id': 'Game Jam 大螢幕',
   '/draw/:id': '抽獎大螢幕',
   '/site': '公開官網首頁',
