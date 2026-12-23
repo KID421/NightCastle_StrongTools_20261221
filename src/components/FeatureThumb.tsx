@@ -36,6 +36,29 @@ const Person = ({ x, y, c, s = 1 }: { x: number; y: number; c: string; s?: numbe
 )
 const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 
+const BoardArt = () => (
+  <>
+    {range(8).map((i) => range(5).map((j) => <Dot key={`${i}-${j}`} x={20 + i * 40} y={14 + j * 38} r={1.6} />))}
+    <g transform="rotate(-4 66 62)">
+      <Box x={34} y={30} w={64} h={64} c="#ffe98a" r={3} />
+      <Ln x={43} y={46} w={44} c="#8a7a34" />
+      <Ln x={43} y={59} w={30} c="#8a7a34" />
+    </g>
+    <g transform="rotate(3 70 134)">
+      <Box x={42} y={106} w={56} h={56} c="#ffc2d9" r={3} />
+      <Ln x={50} y={122} w={36} c="#96506c" />
+    </g>
+    <path d="M106 62C130 62 126 88 146 88M104 134c24 0 20-34 42-34M224 92h30" fill="none" stroke={T} strokeWidth={2.5} strokeLinecap="round" />
+    <path d="M248 86l8 6-8 6" fill="none" stroke={T} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+    <rect x={150} y={68} width={72} height={48} rx={10} fill="#2b2650" stroke={V} strokeWidth={2.5} />
+    <Ln x={166} y={89} w={40} c={T} />
+    <Box x={260} y={64} w={44} h={56} c="#b5e0ff" r={3} />
+    <Ln x={267} y={80} w={28} c="#3d6d8f" />
+    <path d="M196 130l5 22 6-8 10-1z" fill={G} />
+    <Box x={214} y={148} w={40} h={14} c={G} r={7} />
+  </>
+)
+
 const thumbs: Record<string, ReactNode> = {
   // 總覽：四個數字卡＋三欄清單
   '/': (
@@ -84,6 +107,9 @@ const thumbs: Record<string, ReactNode> = {
       ))}
     </>
   ),
+  // 白板與活動白板：便利貼、圖形和連線
+  '/boards': <BoardArt />,
+  boards: <BoardArt />,
   // 投票：選項長條
   '/polls': (
     <>

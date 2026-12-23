@@ -17,6 +17,7 @@ import {
   Megaphone,
   Package,
   Plus,
+  Presentation,
   Rocket,
   Search,
   Ticket,
@@ -101,6 +102,15 @@ const pages: (Hit & { icon: LucideIcon; keywords: string })[] = [
     path: 'calendar',
     icon: CalendarDays,
     keywords: 'calendar 行程',
+  },
+  {
+    kind: 'page',
+    id: 'boards',
+    title: '白板',
+    subtitle: '無限畫布，一起編輯',
+    path: 'boards',
+    icon: Presentation,
+    keywords: 'whiteboard board miro 白板 便利貼 流程圖 畫布',
   },
   {
     kind: 'page',

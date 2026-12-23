@@ -12,6 +12,7 @@ import {
   MapPin,
   Pencil,
   Plus,
+  Presentation,
   Ticket,
   Undo2,
 } from 'lucide-react'
@@ -46,6 +47,7 @@ const PostsTab = lazy(() => import('./project/PostsTab'))
 const JamTab = lazy(() => import('./project/JamTab'))
 const ReportTab = lazy(() => import('./project/ReportTab'))
 const DrawTab = lazy(() => import('./project/DrawTab'))
+const BoardList = lazy(() => import('../components/BoardList'))
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
 
@@ -62,7 +64,7 @@ export default function ProjectDetail() {
   const [params, setParams] = useSearchParams()
   const tabParam = params.get('tab')
   const tab =
-    tabParam === 'reg' || tabParam === 'posts' || tabParam === 'jam' || tabParam === 'draw' || tabParam === 'report'
+    tabParam === 'reg' || tabParam === 'posts' || tabParam === 'jam' || tabParam === 'draw' || tabParam === 'boards' || tabParam === 'report'
       ? tabParam
       : 'overview'
 
@@ -261,6 +263,14 @@ export default function ProjectDetail() {
         </button>
         <button
           role="tab"
+          aria-selected={tab === 'boards'}
+          className={tab === 'boards' ? 'on' : ''}
+          onClick={() => setParams({ tab: 'boards' }, { replace: true })}
+        >
+          <Presentation size={15} /> 白板
+        </button>
+        <button
+          role="tab"
           aria-selected={tab === 'draw'}
           className={tab === 'draw' ? 'on' : ''}
           onClick={() => setParams({ tab: 'draw' }, { replace: true })}
@@ -290,6 +300,17 @@ export default function ProjectDetail() {
           </button>
         )}
       </div>
+
+      {tab === 'boards' && (
+        <Suspense fallback={<div className="skeleton" style={{ height: 260 }} />}>
+          <BoardList
+            projects={[project]}
+            projectId={project.id}
+            members={members}
+            heading={<p className="muted page-sub">這場活動的討論、流程和場地規劃都可以畫在這裡。</p>}
+          />
+        </Suspense>
+      )}
 
       {tab === 'draw' && (
         <Suspense fallback={<div className="skeleton" style={{ height: 260 }} />}>

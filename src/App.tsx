@@ -49,6 +49,13 @@ const Features = lazy(() => import('./pages/Features'))
 const Resources = lazy(() => import('./pages/Resources'))
 const Insights = lazy(() => import('./pages/Insights'))
 
+const Boards = lazy(() => import('./pages/Boards'))
+const Board = lazy(() => {
+  // 白板的字型和網站放在一起（vite.config.ts 會複製），不從外部網站載入；要在白板元件載入前設定
+  ;(window as { EXCALIDRAW_ASSET_PATH?: string }).EXCALIDRAW_ASSET_PATH = new URL('./excalidraw/', document.baseURI).href
+  return import('./pages/Board')
+})
+
 const lazyPage = (el: React.ReactNode) => (
   <Suspense fallback={<div className="skeleton" style={{ height: 260 }} />}>{el}</Suspense>
 )
@@ -175,6 +182,14 @@ export default function App() {
           </Suspense>
         }
       />
+      <Route
+        path="boards/:id"
+        element={
+          <Suspense fallback={<div className="center-card">載入白板…</div>}>
+            <Board />
+          </Suspense>
+        }
+      />
       {profile.role === 'admin' && (
         <Route
           path="site-editor"
@@ -210,6 +225,7 @@ export default function App() {
             </Suspense>
           }
         />
+        <Route path="boards" element={lazyPage(<Boards />)} />
         <Route path="polls" element={lazyPage(<Polls />)} />
         <Route path="surveys" element={lazyPage(<Surveys />)} />
         <Route path="street" element={lazyPage(<Street />)} />
