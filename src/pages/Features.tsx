@@ -6,6 +6,7 @@ import FeatureThumb from '../components/FeatureThumb'
 import { isStaff, type Project } from '../lib/supabase'
 import { featuresFor, FEATURES_PATH, type FeatureGroup } from '../lib/nav'
 import { useProjects } from '../lib/projects'
+import { projectLeads } from '../lib/todo'
 import { ymd } from '../lib/date'
 import './features.css'
 
@@ -88,7 +89,7 @@ function EventTools({ isAdmin, meId }: { isAdmin: boolean; meId?: string }) {
   if (!project) return null
 
   // 結算報告只有管理員和活動負責人能看，和活動專案內頁一致
-  const canReport = isAdmin || (!!meId && (project.lead_ids?.includes(meId) || project.lead_id === meId))
+  const canReport = isAdmin || (!!meId && projectLeads(project).includes(meId))
   return (
     <div className="feature-tools">
       <label className="feature-tools-head">

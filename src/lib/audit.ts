@@ -45,6 +45,7 @@ export const auditTables: Record<string, string> = {
   app_settings: '平台設定',
   site_layouts: '官網排版',
   notify_settings: '通知設定',
+  resource_links: '資料區',
   discord_sync: 'Discord 同步設定',
 }
 
@@ -179,6 +180,8 @@ const fieldLabels: Record<string, string> = {
   enabled: '啟用',
   events: '通知項目',
   media_folder_url: '活動雲端連結',
+  icon: '圖示',
+  url: '連結',
   digest_hour: '每日提醒時間',
   site_url: '網站網址',
   webhook_url: 'Webhook 網址',
@@ -262,6 +265,8 @@ const richFields = new Set([
   'ticket_ids',
   'webhook_url',
   'media_folder_url',
+  'icon',
+  'url',
   'path',
   'channel_ids',
   'published',
@@ -401,6 +406,8 @@ export function auditPath(e: AuditEntry): string | null {
       return `/polls?open=${id}`
     case 'works':
       return `/works?open=${id}`
+    case 'resource_links':
+      return '/resources'
     case 'equipment':
       return `/equipment?item=${id}`
     case 'street_sounds':

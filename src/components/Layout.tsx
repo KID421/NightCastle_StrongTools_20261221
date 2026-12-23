@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
-  ExternalLink,
-  FolderOpen,
   LogOut,
   Coins,
   Share,
@@ -19,7 +17,6 @@ import Avatar from './Avatar'
 import { useInstall } from '../lib/pwa'
 import { useOnline } from '../lib/online'
 import { APP_VERSION, useNewVersion } from '../lib/version'
-import { useMediaFolder } from '../lib/mediaFolder'
 import { coinText, useCoinBalance } from '../lib/coins'
 import { roleLabel } from '../lib/members'
 import { featuresFor } from '../lib/nav'
@@ -56,8 +53,6 @@ export default function Layout() {
   }, [])
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
 
-  const admin = profile?.role === 'admin'
-  const mediaFolder = useMediaFolder(admin)
   const nav = featuresFor(profile?.role).filter((f) => !f.hidden)
 
   return (
@@ -103,20 +98,6 @@ export default function Layout() {
               )}
             </NavLink>
           ))}
-          {admin &&
-            (mediaFolder ? (
-              <a href={mediaFolder} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>
-                <FolderOpen size={17} />
-                活動雲端
-                <ExternalLink size={13} className="nav-ext" aria-label="另開分頁" />
-              </a>
-            ) : (
-              <Link to="/settings" state={{ focus: 'media-folder' }} onClick={() => setOpen(false)}>
-                <FolderOpen size={17} />
-                活動雲端
-                <span className="nav-hint">待設定</span>
-              </Link>
-            ))}
           <div className="nav-label">對外</div>
           <Link to="/my">
             <Ticket size={17} />

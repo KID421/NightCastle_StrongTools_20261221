@@ -350,6 +350,22 @@ const thumbs: Record<string, ReactNode> = {
       ))}
     </>
   ),
+  // 資料區：資料夾圖示
+  '/resources': (
+    <>
+      {[V, B, Y, G, R, L].map((c, i) => {
+        const x = 20 + (i % 3) * 96
+        const y = 18 + Math.floor(i / 3) * 84
+        return (
+          <g key={c}>
+            <Box x={x} y={y} w={88} h={76} />
+            <path transform={`translate(${x + 22} ${y + 14})`} d="M4 0h12l5 6h19a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4z" fill={c} />
+            <Ln x={x + 20} y={y + 58} w={48} c={T} />
+          </g>
+        )
+      })}
+    </>
+  ),
   // 數據洞察：折線圖與熱力圖
   '/insights': (
     <>
