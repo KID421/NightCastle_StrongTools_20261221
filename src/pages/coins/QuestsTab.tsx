@@ -16,7 +16,7 @@ const taskLabels: Record<QuestTask, string> = { survey: '填問卷', poll: '參�
 
 export default function QuestsTab() {
   const { status: q, error, setStatus } = useQuests()
-  const { toast } = useUI()
+  const { toast, confirm } = useUI()
   const [busy, setBusy] = useState(false)
 
   if (error) return <p className="error">任務還沒啟用：{error}（請先執行 0039 的 SQL）</p>
@@ -33,9 +33,17 @@ export default function QuestsTab() {
     toast(`簽到完成，今天是連續第 ${next.streak} 天`)
   }
 
+  // 這一輪 7 天：今天還沒簽到時，把今天算成下一格
+  const day = q.checked ? q.streak : q.streak + 1
+  const start = Math.floor((day - 1) / 7) * 7
+
+  // 今天還能領多少；還沒簽到時，領獎勵會先自動簽到，要先扣掉簽到的份
+  const checkinLeft = q.checked ? 0 : s.checkin + (day % 7 === 0 ? s.streak_bonus : 0)
+  const room = Math.max(0, s.daily_cap - q.earned - checkinLeft)
+
   const claim = async (list: QuestReward[]) => {
     setBusy(true)
-    let sum = 0
+    let now = q
     let failed: string | null = null
     for (const r of list) {
       const { data, error } = await supabase.rpc('quest_claim', { p_task: r.task, p_ref: r.ref })
@@ -43,17 +51,35 @@ export default function QuestsTab() {
         failed = error.message
         break
       }
-      sum += r.amount
-      setStatus(data as QuestStatus)
+      now = data as QuestStatus
+      setStatus(now)
     }
     setBusy(false)
-    if (sum) toast(`領到 ${coinText(sum)} 夜幣`)
+    if (now.earned > q.earned) toast(`領到 ${coinText(now.earned - q.earned)} 夜幣`)
     if (failed) toast(failed, 'error')
   }
 
-  // 這一輪 7 天：今天還沒簽到時，把今天算成下一格
-  const day = q.checked ? q.streak : q.streak + 1
-  const start = Math.floor((day - 1) / 7) * 7
+  const claimOne = async (r: QuestReward) => {
+    // 香腸任務過了今天就沒有，直接領；其他的明天可以領完整，先問過
+    if (r.amount > room && r.task !== 'sausage') {
+      const ok = await confirm({
+        title: `今天只能再領 ${coinText(room)} 夜幣`,
+        body: `現在領會少拿 ${coinText(r.amount - room)} 夜幣，之後不會補發。明天再來，可以領到完整的 ${coinText(r.amount)} 夜幣。`,
+        okLabel: `現在領 ${coinText(room)}`,
+      })
+      if (!ok) return
+    }
+    await claim([r])
+  }
+
+  // 全部領取：只領放得下的，放不下的留到明天領完整；香腸任務只有今天有效，所以最先領
+  const batch: QuestReward[] = []
+  let rest = room
+  for (const r of [...q.rewards].sort((a, b) => Number(b.task === 'sausage') - Number(a.task === 'sausage'))) {
+    if (rest <= 0 || (r.amount > rest && r.task !== 'sausage')) continue
+    batch.push(r)
+    rest -= Math.min(rest, r.amount)
+  }
 
   return (
     <div className="quest-grid">
@@ -89,8 +115,8 @@ export default function QuestsTab() {
       <div className="panel">
         <div className="panel-head">
           <h3>可以領取</h3>
-          {q.rewards.length > 1 && (
-            <button className="small" disabled={busy} onClick={() => void claim(q.rewards)}>
+          {batch.length > 1 && (
+            <button className="small" disabled={busy} onClick={() => void claim(batch)}>
               全部領取
             </button>
           )}
@@ -112,8 +138,8 @@ export default function QuestsTab() {
                   <span>{r.title}</span>
                   <small className="muted">{taskLabels[r.task]}</small>
                 </div>
-                <button className="small" disabled={busy} onClick={() => void claim([r])}>
-                  領 {coinText(r.amount)}
+                <button className="small" disabled={busy || room === 0} onClick={() => void claimOne(r)}>
+                  {room === 0 ? '今天已滿' : `領 ${coinText(Math.min(r.amount, room))}`}
                 </button>
               </li>
             ))}
@@ -157,7 +183,7 @@ export default function QuestsTab() {
             </Way>
           )}
         </ul>
-        <p className="muted small-text">問卷、投票和活動的獎勵保留 30 天，超過今天的上限可以明天再領。</p>
+        <p className="muted small-text">問卷、投票和活動的獎勵保留 30 天，今天的額度不夠時，可以明天再領完整的獎勵。</p>
       </div>
     </div>
   )
