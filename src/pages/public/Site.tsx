@@ -7,7 +7,6 @@ import {
   Camera,
   ClipboardList,
   Gamepad2,
-  Joystick,
   Globe,
   Mail,
   MapPin,
@@ -31,6 +30,7 @@ import RichContent from '../../components/RichContent'
 import SausageBoard from '../../components/SausageBoard'
 import StreetEventBoard from '../../components/StreetEventBoard'
 import MemberLink from '../../components/MemberLink'
+import SiteNav from '../../components/SiteNav'
 import SiteWorks from '../../components/SiteWorks'
 
 /* ---------- 資料型別（對應 0019 的公開函式） ---------- */
@@ -145,31 +145,9 @@ export function SiteShell({
   children: ReactNode
   color?: string
 }) {
-  const { session } = useAuth()
   return (
     <div className="site" style={color ? { ['--pc' as string]: colorHex(color) } : undefined}>
-      <header className="site-nav">
-        <Link to="/site" className="site-brand">
-          <img src="./icons/logo-64.png" alt="" />
-          {title ?? '夜城'}
-        </Link>
-        <span style={{ flex: 1 }} />
-        <MemberLink to="/street" className="site-nav-link">
-          <Gamepad2 size={16} /> 遊戲
-        </MemberLink>
-        <Link to="/site/works" className="site-nav-link">
-          <Joystick size={16} /> 作品
-        </Link>
-        <Link to="/my" className="site-nav-link">
-          <Ticket size={16} /> 我的報名
-        </Link>
-        <Link to="/site/updates" className="site-nav-link">
-          <Megaphone size={16} /> 更新
-        </Link>
-        <Link to={session ? '/' : '/login'} className="site-login">
-          {session ? '回到工作區' : '登入'}
-        </Link>
-      </header>
+      <SiteNav title={title} discord={links?.discord} />
       <main className="site-main">{children}</main>
       <footer className="site-foot">
         <div className="site-links">
@@ -468,7 +446,7 @@ export default function SiteHome() {
       </StreetEventBoard>
 
       {data.about && (
-        <section className="site-section site-about">
+        <section className="site-section site-about" id="about">
           <h2>關於我們</h2>
           <p>{data.about}</p>
         </section>
@@ -551,7 +529,7 @@ export default function SiteHome() {
       <SausageBoard site />
 
       {data.posts.length > 0 && (
-        <section className="site-section">
+        <section className="site-section" id="posts">
           <h2>最新文章</h2>
           <div className="site-posts">
             {data.posts.map((p) => (
@@ -562,7 +540,7 @@ export default function SiteHome() {
       )}
 
       {data.past.length > 0 && (
-        <section className="site-section">
+        <section className="site-section" id="past">
           <h2>活動回顧</h2>
           <div className="site-grid">
             {data.past.map((e) => (
