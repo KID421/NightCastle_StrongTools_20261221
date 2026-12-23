@@ -1,30 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
-  Bell,
-  CalendarDays,
-  ChartColumn,
-  CheckSquare,
-  FolderKanban,
-  FolderOpen,
-  Gamepad2,
-  Joystick,
-  LayoutDashboard,
   LogOut,
   Coins,
-  Megaphone,
   Share,
   Smartphone,
   Ticket,
   Menu,
-  Package,
   Search,
   Globe,
-  Users,
-  Wallet,
-  Vote,
-  ClipboardList,
-  History,
 } from 'lucide-react'
 import NotificationBell, { useNotifications } from './NotificationBell'
 import CommandPalette from './CommandPalette'
@@ -35,22 +19,7 @@ import { useOnline } from '../lib/online'
 import { APP_VERSION, useNewVersion } from '../lib/version'
 import { coinText, useCoinBalance } from '../lib/coins'
 import { roleLabel } from '../lib/members'
-
-const links = [
-  { to: '/', label: '總覽', icon: LayoutDashboard, end: true },
-  { to: '/news', label: '最新消息', icon: Megaphone },
-  { to: '/polls', label: '投票', icon: Vote },
-  { to: '/surveys', label: '問卷', icon: ClipboardList },
-  { to: '/works', label: '作品牆', icon: Joystick },
-  { to: '/projects', label: '活動專案', icon: FolderKanban },
-  { to: '/todos', label: '待辦', icon: CheckSquare },
-  { to: '/calendar', label: '行事曆', icon: CalendarDays },
-  { to: '/ledger', label: '記帳', icon: Wallet },
-  { to: '/equipment', label: '器材借用', icon: Package },
-  { to: '/street', label: '夜城街道', icon: Gamepad2 },
-  { to: '/coins', label: '夜幣', icon: Coins },
-  { to: '/activity', label: '編輯紀錄', icon: History },
-]
+import { featuresFor } from '../lib/nav'
 
 export default function Layout() {
   const { profile, signOut } = useAuth()
@@ -84,18 +53,7 @@ export default function Layout() {
   }, [])
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
 
-  const guest = profile?.role === 'guest'
-  const nav = [
-    ...(guest ? links.filter((l) => ['/news', '/polls', '/surveys', '/works', '/street', '/coins'].includes(l.to)) : links),
-    ...(profile?.role === 'admin'
-      ? [
-          { to: '/resources', label: '資料區', icon: FolderOpen },
-          { to: '/insights', label: '數據洞察', icon: ChartColumn },
-          { to: '/members', label: '成員管理', icon: Users },
-          { to: '/settings', label: '通知設定', icon: Bell },
-        ]
-      : []),
-  ]
+  const nav = featuresFor(profile?.role).filter((f) => !f.hidden)
 
   return (
     <div className="shell">
@@ -129,8 +87,8 @@ export default function Layout() {
         </button>
         <nav>
           <div className="nav-label">工作區</div>
-          {nav.map(({ to, label, icon: Icon, ...rest }) => (
-            <NavLink key={to} to={to} end={'end' in rest ? rest.end : undefined}>
+          {nav.map(({ to, label, icon: Icon, end }) => (
+            <NavLink key={to} to={to} end={end}>
               <Icon size={17} />
               {label}
               {to === '/street' && online.length > 0 && (

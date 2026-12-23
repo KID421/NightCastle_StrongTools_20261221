@@ -197,6 +197,7 @@ export function trafficPath(pathname: string, role: Role | null | undefined): st
 
 export const trafficPages: Record<string, string> = {
   '/': '總覽',
+  '/features': '所有功能',
   '/news': '最新消息',
   '/polls': '投票',
   '/surveys': '問卷',

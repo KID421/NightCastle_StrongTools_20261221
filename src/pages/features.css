@@ -1,0 +1,30 @@
+/* 所有功能：縮圖卡片 */
+.feature-group { margin-bottom: 2.25rem; }
+.feature-group > h2 { font-size: 1.05rem; font-weight: 600; margin: 0 0 0.75rem; }
+.feature-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; }
+.feature-grid.small { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.feature-card { display: flex; flex-direction: column; min-width: 0; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; transition: border-color 0.15s, background 0.15s; }
+.feature-card:hover { border-color: var(--accent); background: var(--panel-2); }
+.feature-card:active { background: var(--hover); }
+.feature-text { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.1rem 0.5rem; padding: 0.7rem 0.85rem 0.8rem; }
+.feature-text svg { color: var(--accent); }
+.feature-text strong { font-weight: 600; }
+.feature-text small { grid-column: 1 / -1; color: var(--muted); line-height: 1.45; }
+
+.feature-tools { margin-top: 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.feature-tools-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.85rem; }
+.feature-tools-head h3 { margin: 0; }
+.feature-tools-head select { max-width: min(100%, 280px); }
+.feature-tools-loading { height: 210px; margin-top: 1rem; }
+
+/* 縮圖：畫的是版面示意，不含任何真實資料 */
+.thumb { display: block; width: 100%; aspect-ratio: 16 / 9; background: #0e0f19; border-bottom: 1px solid var(--line); }
+.thumb text { font-family: inherit; font-weight: 700; }
+.thumb-blank { display: grid; place-items: center; color: var(--accent); }
+
+@media (max-width: 640px) {
+  .feature-grid, .feature-grid.small { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
+  .feature-text { padding: 0.55rem 0.65rem 0.65rem; }
+  .feature-text small { font-size: 0.78rem; }
+  .feature-tools { padding: 0.75rem; }
+}
