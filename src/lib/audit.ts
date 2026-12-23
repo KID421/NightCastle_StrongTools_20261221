@@ -32,6 +32,7 @@ export const auditTables: Record<string, string> = {
   raffle_guests: '抽獎手動名單',
   raffle_exclusions: '不參加抽獎',
   raffle_settings: '抽獎設定',
+  whiteboards: '白板',
   equipment: '器材',
   equipment_loans: '器材借用',
   street_sounds: '街道語音',
@@ -408,6 +409,8 @@ export function auditPath(e: AuditEntry): string | null {
       return `/works?open=${id}`
     case 'resource_links':
       return '/resources'
+    case 'whiteboards':
+      return `/boards/${id}`
     case 'equipment':
       return `/equipment?item=${id}`
     case 'street_sounds':

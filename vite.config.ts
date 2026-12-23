@@ -1,5 +1,7 @@
 import { execSync } from 'node:child_process'
-import { readdirSync, readFileSync } from 'node:fs'
+import { cpSync, createReadStream, existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join, normalize } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
@@ -30,10 +32,33 @@ function versionFile(): Plugin {
   }
 }
 
+// 白板用的字型（含中文手寫體）跟網站放在一起，不從外部網站載入；用到哪些字才下載那一小塊
+const fontSource = fileURLToPath(new URL('./node_modules/@excalidraw/excalidraw/dist/prod/fonts', import.meta.url))
+function boardFonts(): Plugin {
+  let outDir = 'dist'
+  return {
+    name: 'board-fonts',
+    configResolved(config) {
+      outDir = join(config.root, config.build.outDir)
+    },
+    configureServer(server) {
+      server.middlewares.use('/excalidraw/fonts', (req, res, next) => {
+        const file = join(fontSource, normalize(decodeURIComponent((req.url ?? '').split('?')[0])))
+        if (!file.startsWith(fontSource) || !file.endsWith('.woff2') || !existsSync(file)) return next()
+        res.setHeader('Content-Type', 'font/woff2')
+        createReadStream(file).pipe(res)
+      })
+    },
+    closeBundle() {
+      cpSync(fontSource, join(outDir, 'excalidraw/fonts'), { recursive: true })
+    },
+  }
+}
+
 // 使用相對路徑，部署在 GitHub Pages 子路徑下也能正常載入
 export default defineConfig({
   base: './',
-  plugins: [react(), versionFile()],
+  plugins: [react(), versionFile(), boardFonts()],
   define: {
     __APP_VERSION__: JSON.stringify(version),
     __APP_COMMIT__: JSON.stringify(commit()),

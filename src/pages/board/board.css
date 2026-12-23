@@ -1,0 +1,36 @@
+/* 白板內頁：上方工具列＋滿版畫布 */
+.board-page { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.board-bar { display: flex; align-items: center; gap: 0.6rem; min-height: 50px; padding: 0.35rem 0.75rem; background: var(--panel); border-bottom: 1px solid var(--line); }
+.board-bar .icon-btn { display: inline-flex; }
+.board-title { flex: 0 1 320px; min-width: 0; background: transparent; border-color: transparent; font-weight: 600; padding: 0.35rem 0.5rem; text-overflow: ellipsis; }
+.board-title:hover { border-color: var(--line-2); }
+.board-save { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
+.board-save.saving svg { animation: board-spin 1s linear infinite; }
+.board-save.error { color: var(--neg); }
+@keyframes board-spin { to { transform: rotate(360deg); } }
+.board-gap { flex: 1; }
+.board-notes { display: flex; align-items: center; gap: 0.35rem; color: var(--muted); font-size: 0.85rem; }
+.board-notes-label { margin-right: 0.2rem; white-space: nowrap; }
+.board-note { width: 26px; height: 26px; padding: 0; border-radius: 5px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35); }
+.board-note:hover { transform: translateY(-2px) rotate(-3deg); }
+.board-people { display: flex; gap: 0.25rem; }
+.board-person { padding: 2px; border-radius: 50%; background: var(--pc); }
+.board-person:hover { background: var(--pc); filter: brightness(1.15); }
+.board-warn { margin: 0; padding: 0.4rem 0.9rem; font-size: 0.85rem; color: var(--warn); background: var(--panel-2); }
+.board-stage { position: relative; flex: 1; min-height: 0; }
+.board-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
+
+/* 在場的人已經顯示在上方；素材庫會連到外部網站，平台用不到 */
+.board-stage .UserList, .board-stage .default-sidebar-trigger, .board-stage .sidebar-trigger, .board-stage .excalidraw .default-sidebar .sidebar-triggers { display: none; }
+
+/* 網站的輸入框樣式不要套到白板的滑桿、開關和選項（對話框掛在 body 下，所以不限定 .board-stage） */
+.excalidraw input:is([type='range'], [type='checkbox'], [type='radio']) { border: 0; padding: 0; box-shadow: none; }
+.excalidraw input:is([type='checkbox'], [type='radio']) { background: transparent; }
+
+@media (max-width: 720px) {
+  .board-bar { flex-wrap: wrap; gap: 0.35rem; padding: 0.3rem 0.5rem; }
+  .board-title { flex: 1 1 120px; }
+  .board-save span, .board-notes-label { display: none; }
+  .board-gap { display: none; }
+  .board-note { width: 30px; height: 30px; }
+}

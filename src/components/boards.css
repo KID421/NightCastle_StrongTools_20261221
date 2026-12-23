@@ -1,0 +1,17 @@
+/* 白板列表 */
+.board-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; }
+.board-card { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; transition: border-color 0.15s, transform 0.15s; }
+.board-card:hover { border-color: var(--line-2); transform: translateY(-2px); }
+.board-open { display: flex; flex-direction: column; gap: 0.25rem; padding-bottom: 0.85rem; color: var(--text); }
+.board-open > :not(.board-thumb) { margin: 0 0.95rem; }
+.board-open strong { margin-top: 0.55rem; padding-right: 3.6rem; overflow-wrap: anywhere; }
+.board-thumb { display: grid; place-items: center; aspect-ratio: 16 / 10; background: #fff; color: #b9b6d3; border-bottom: 1px solid var(--line); overflow: hidden; }
+.board-thumb img { width: 100%; height: 100%; object-fit: contain; min-height: 0; }
+.board-project { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; color: var(--accent); }
+.board-actions { position: absolute; right: 0.5rem; bottom: 0.6rem; display: flex; }
+.board-templates { display: grid; grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); gap: 0.5rem; }
+.board-templates label { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.6rem 0.7rem; border: 1px solid var(--line-2); border-radius: 10px; cursor: pointer; }
+.board-templates label:hover { background: var(--hover); }
+.board-templates label.on { border-color: var(--accent); background: var(--accent-soft); }
+.board-templates label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.board-templates input { position: absolute; opacity: 0; pointer-events: none; }
