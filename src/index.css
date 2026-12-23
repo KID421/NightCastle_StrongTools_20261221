@@ -765,8 +765,21 @@ table.members { table-layout: fixed; }
 @media (pointer: coarse) { .receipt-add.camera-only { display: flex; } }
 .install-btn { margin: 0.6rem 0.5rem 0.5rem; background: var(--accent-soft); color: var(--text); border: 1px solid rgba(139, 123, 255, 0.35); font-size: 0.86rem; justify-content: flex-start; }
 .install-btn:hover { background: rgba(139, 123, 255, 0.22); }
-.ios-help ol { padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.5rem; line-height: 1.6; }
-.ios-help li svg { vertical-align: -2px; }
+.install-help ol { padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.5rem; line-height: 1.6; }
+.install-help li svg { vertical-align: -2px; }
+/* 有新版本：只在手機或從主畫面打開時提醒，固定在畫面下方 */
+.update-banner { display: none; position: fixed; left: 0.75rem; right: 0.75rem; bottom: calc(0.75rem + env(safe-area-inset-bottom)); max-width: 460px; margin: 0 auto; z-index: 19; align-items: center; gap: 0.6rem; padding: 0.7rem 0.75rem 0.7rem 0.9rem; background: #22243a; border: 1px solid var(--accent); border-radius: 14px; box-shadow: var(--shadow-pop); animation: update-in 0.25s var(--ease); }
+.update-banner > svg { color: var(--accent); flex: none; }
+.update-text { flex: 1; min-width: 0; line-height: 1.4; }
+.update-text strong { display: block; font-size: 0.92rem; }
+.update-text small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.update-banner button { flex: none; }
+@keyframes update-in { from { opacity: 0; transform: translateY(12px); } }
+@media (max-width: 860px), (pointer: coarse), (display-mode: standalone) {
+  .update-banner { display: flex; }
+  .content:has(~ .update-banner) { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+}
+@media print { .update-banner { display: none; } }
 @media (display-mode: standalone) {
   .topbar { padding-top: env(safe-area-inset-top); height: calc(52px + env(safe-area-inset-top)); }
   .content { padding-bottom: calc(2rem + env(safe-area-inset-bottom)); }

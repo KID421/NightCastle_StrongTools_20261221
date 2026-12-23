@@ -1,7 +1,7 @@
 import { execSync } from 'node:child_process'
-import { readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 
 // 目前版本＝src/changelog 裡最大的版本號，發新版只要新增一個檔案
 const version = readdirSync(new URL('./src/changelog', import.meta.url))
@@ -18,10 +18,22 @@ function commit() {
   }
 }
 
+// 線上目前的版本，開著舊版的手機用它判斷要不要提醒更新
+function versionFile(): Plugin {
+  return {
+    name: 'version-file',
+    apply: 'build',
+    generateBundle() {
+      const { title } = JSON.parse(readFileSync(new URL(`./src/changelog/${version}.json`, import.meta.url), 'utf8'))
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version, title }) })
+    },
+  }
+}
+
 // 使用相對路徑，部署在 GitHub Pages 子路徑下也能正常載入
 export default defineConfig({
   base: './',
-  plugins: [react()],
+  plugins: [react(), versionFile()],
   define: {
     __APP_VERSION__: JSON.stringify(version),
     __APP_COMMIT__: JSON.stringify(commit()),
