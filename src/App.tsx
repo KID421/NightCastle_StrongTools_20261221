@@ -42,6 +42,7 @@ const Polls = lazy(() => import('./pages/Polls'))
 const Changelog = lazy(() => import('./pages/Changelog'))
 const Activity = lazy(() => import('./pages/Activity'))
 const Street = lazy(() => import('./pages/Street'))
+const Assistant = lazy(() => import('./pages/Assistant'))
 const Works = lazy(() => import('./pages/Works'))
 const Coins = lazy(() => import('./pages/Coins'))
 const Me = lazy(() => import('./pages/Me'))
@@ -143,7 +144,7 @@ export default function App() {
   if (!profile) return <div className="center-card">讀取帳號資料中…</div>
   if (profile.role === 'pending') return <Pending />
 
-  // 一般成員：所有功能、最新消息、投票、問卷、作品牆、夜城街道、夜幣、個人頁面
+  // 一般成員：所有功能、最新消息、工具人 AI、投票、問卷、作品牆、夜城街道、夜幣、個人頁面
   if (profile.role === 'guest') {
     return (
       <Routes>
@@ -151,6 +152,7 @@ export default function App() {
         <Route element={<Layout />}>
           <Route path="features" element={lazyPage(<Features />)} />
           <Route path="news" element={lazyPage(<News />)} />
+          <Route path="ai" element={lazyPage(<Assistant />)} />
           <Route path="polls" element={lazyPage(<Polls />)} />
           <Route path="surveys" element={lazyPage(<Surveys />)} />
           <Route path="works" element={lazyPage(<Works />)} />
@@ -226,6 +228,7 @@ export default function App() {
           }
         />
         <Route path="boards" element={lazyPage(<Boards />)} />
+        <Route path="ai" element={lazyPage(<Assistant />)} />
         <Route path="polls" element={lazyPage(<Polls />)} />
         <Route path="surveys" element={lazyPage(<Surveys />)} />
         <Route path="street" element={lazyPage(<Street />)} />

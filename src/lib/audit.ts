@@ -47,6 +47,8 @@ export const auditTables: Record<string, string> = {
   site_layouts: '官網排版',
   notify_settings: '通知設定',
   resource_links: '資料區',
+  ai_docs: 'AI 資料',
+  ai_settings: '工具人 AI 設定',
   discord_sync: 'Discord 同步設定',
 }
 
@@ -214,6 +216,10 @@ const fieldLabels: Record<string, string> = {
   name_style: '大螢幕名字',
   claimed_at: '領獎',
   until: '禁聲到',
+  content: '內容',
+  instructions: '回答方式',
+  user_daily: '每人每天題數',
+  total_daily: '全站每天題數',
 }
 
 const statusLabels: Record<string, Record<string, string>> = {
@@ -240,7 +246,7 @@ const enumLabels: Record<string, Record<string, string>> = {
   role: { pending: '待審核', guest: '一般成員', member: '夥伴', admin: '管理員' },
   default_role: { pending: '待審核', guest: '一般成員' },
   priority: { '0': '無', '1': '低', '2': '中', '3': '高' },
-  audience: { public: '任何人', community: '一般成員以上', staff: '只有夥伴' },
+  audience: { public: '任何人', community: '一般成員以上', staff: '只有夥伴', admin: '只有管理員' },
   show_results: { always: '隨時', voted: '投票後', closed: '截止後' },
   refund_method: { card: '綠界刷退', transfer: '匯款', cash: '現金', other: '其他' },
   refund_status: { pending: '待匯回', done: '已匯回' },
@@ -271,6 +277,8 @@ const richFields = new Set([
   'path',
   'channel_ids',
   'published',
+  'content',
+  'instructions',
 ])
 
 // 不顯示的技術欄位
@@ -357,6 +365,7 @@ export function describeRecord(e: AuditEntry, ctx: AuditContext) {
     case 'notify_settings':
     case 'discord_sync':
     case 'quest_settings':
+    case 'ai_settings':
       return ''
     case 'raffle_settings': {
       const name = ctx.projects?.find((p) => p.id === r.project_id)?.name
@@ -409,6 +418,10 @@ export function auditPath(e: AuditEntry): string | null {
       return `/works?open=${id}`
     case 'resource_links':
       return '/resources'
+    case 'ai_docs':
+      return '/ai?tab=docs'
+    case 'ai_settings':
+      return '/ai?tab=settings'
     case 'whiteboards':
       return `/boards/${id}`
     case 'equipment':

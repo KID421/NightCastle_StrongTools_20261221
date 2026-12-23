@@ -110,6 +110,26 @@ const thumbs: Record<string, ReactNode> = {
   // 白板與活動白板：便利貼、圖形和連線
   '/boards': <BoardArt />,
   boards: <BoardArt />,
+  // 工具人 AI：對話
+  '/ai': (
+    <>
+      <Box x={150} y={18} w={150} h={32} c={V} r={12} />
+      <Ln x={166} y={31} w={112} c="#fff" />
+      <path d="M44 64v-8" stroke={V} strokeWidth={3} />
+      <Dot x={44} y={53} r={4} c={GOLD} />
+      <Box x={26} y={64} w={36} h={30} r={9} c={V} />
+      <Dot x={37} y={79} r={3.5} c="#fff" />
+      <Dot x={51} y={79} r={3.5} c="#fff" />
+      <Box x={74} y={64} w={186} h={66} r={12} />
+      <Ln x={90} y={79} w={148} c={T} />
+      <Ln x={90} y={94} w={122} c={T} />
+      <Box x={90} y={109} w={58} h={12} r={6} c={L} />
+      <Box x={20} y={146} w={236} h={26} r={9} />
+      <Ln x={34} y={156} w={90} />
+      <Box x={264} y={146} w={36} h={26} r={9} c={V} />
+      <path d="M275 152l15 7-15 7 3-7z" fill="#fff" />
+    </>
+  ),
   // 投票：選項長條
   '/polls': (
     <>

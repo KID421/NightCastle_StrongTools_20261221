@@ -199,6 +199,7 @@ export const trafficPages: Record<string, string> = {
   '/': '總覽',
   '/features': '所有功能',
   '/news': '最新消息',
+  '/ai': '工具人 AI',
   '/polls': '投票',
   '/surveys': '問卷',
   '/works': '作品牆',
