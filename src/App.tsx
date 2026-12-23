@@ -45,6 +45,7 @@ const Street = lazy(() => import('./pages/Street'))
 const Works = lazy(() => import('./pages/Works'))
 const Coins = lazy(() => import('./pages/Coins'))
 const Me = lazy(() => import('./pages/Me'))
+const Features = lazy(() => import('./pages/Features'))
 const Insights = lazy(() => import('./pages/Insights'))
 
 const lazyPage = (el: React.ReactNode) => (
@@ -134,12 +135,13 @@ export default function App() {
   if (!profile) return <div className="center-card">讀取帳號資料中…</div>
   if (profile.role === 'pending') return <Pending />
 
-  // 一般成員：最新消息、投票、問卷、作品牆、夜城街道、夜幣、個人頁面
+  // 一般成員：所有功能、最新消息、投票、問卷、作品牆、夜城街道、夜幣、個人頁面
   if (profile.role === 'guest') {
     return (
       <Routes>
         <Route path="login" element={<Navigate to="/news" replace />} />
         <Route element={<Layout />}>
+          <Route path="features" element={lazyPage(<Features />)} />
           <Route path="news" element={lazyPage(<News />)} />
           <Route path="polls" element={lazyPage(<Polls />)} />
           <Route path="surveys" element={lazyPage(<Surveys />)} />
@@ -185,6 +187,7 @@ export default function App() {
       <Route path="login" element={<Navigate to="/" replace />} />
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />
+        <Route path="features" element={lazyPage(<Features />)} />
         <Route
           path="news"
           element={

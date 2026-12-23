@@ -13,6 +13,7 @@ import {
   Hash,
   History,
   LayoutDashboard,
+  LayoutGrid,
   Megaphone,
   Package,
   Plus,
@@ -63,6 +64,15 @@ const pages: (Hit & { icon: LucideIcon; keywords: string })[] = [
     path: '',
     icon: LayoutDashboard,
     keywords: 'home dashboard 首頁',
+  },
+  {
+    kind: 'page',
+    id: 'features',
+    title: '所有功能',
+    subtitle: '用縮圖找功能',
+    path: 'features',
+    icon: LayoutGrid,
+    keywords: 'features menu 功能 縮圖 導覽 選單',
   },
   { kind: 'page', id: 'news', title: '最新消息', subtitle: null, path: 'news', icon: Megaphone, keywords: 'news 公告' },
   {

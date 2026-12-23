@@ -1,0 +1,619 @@
+import type { ReactNode } from 'react'
+import type { LucideIcon } from 'lucide-react'
+
+/**
+ * 「所有功能」頁的縮圖：依各頁實際版面畫的示意圖（320×180）。
+ * 程式庫是公開的，這裡不要放真實成員、活動或連結。
+ */
+const V = '#8b7bff' // 紫（重點色）
+const G = '#3ec47e'
+const R = '#f0746b'
+const Y = '#f2a93b'
+const B = '#4aa3e8'
+const GOLD = '#f5c451'
+const P = '#1b1d2c' // 卡片
+const L = '#30334a' // 線與未填滿
+const T = '#a9abc4' // 文字
+const D = '#4c4f69' // 次要文字
+
+/** 圓角方塊 */
+const Box = ({ x, y, w, h, c = P, r = 6, o }: { x: number; y: number; w: number; h: number; c?: string; r?: number; o?: number }) => (
+  <rect x={x} y={y} width={w} height={h} rx={r} fill={c} opacity={o} />
+)
+/** 一行文字 */
+const Ln = ({ x, y, w, c = D, h = 6 }: { x: number; y: number; w: number; c?: string; h?: number }) => (
+  <rect x={x} y={y} width={w} height={h} rx={h / 2} fill={c} />
+)
+const Dot = ({ x, y, r = 7, c = L }: { x: number; y: number; r?: number; c?: string }) => <circle cx={x} cy={y} r={r} fill={c} />
+const Tick = ({ x, y, c = '#fff', s = 1 }: { x: number; y: number; c?: string; s?: number }) => (
+  <path d={`M${x - 5 * s} ${y}l${3.5 * s} ${4 * s}l${6.5 * s} ${-8 * s}`} fill="none" stroke={c} strokeWidth={2.4 * s} strokeLinecap="round" strokeLinejoin="round" />
+)
+const Person = ({ x, y, c, s = 1 }: { x: number; y: number; c: string; s?: number }) => (
+  <g transform={`translate(${x} ${y}) scale(${s})`} fill={c}>
+    <circle cy={-9} r={8} />
+    <path d="M-14 16a14 14 0 0 1 28 0z" />
+  </g>
+)
+const range = (n: number) => Array.from({ length: n }, (_, i) => i)
+
+const thumbs: Record<string, ReactNode> = {
+  // 總覽：四個數字卡＋三欄清單
+  '/': (
+    <>
+      <Ln x={20} y={18} w={78} h={10} c={T} />
+      {[V, R, B, G].map((c, i) => (
+        <g key={c}>
+          <Box x={20 + i * 71} y={42} w={64} h={36} />
+          <Dot x={33 + i * 71} y={60} r={6} c={c} />
+          <Ln x={45 + i * 71} y={56} w={28} h={8} c={T} />
+        </g>
+      ))}
+      {range(3).map((i) => (
+        <g key={i}>
+          <Box x={20 + i * 95} y={88} w={88} h={92} />
+          {range(4).map((j) => (
+            <g key={j}>
+              <Box x={30 + i * 95} y={101 + j * 19} w={4} h={11} r={2} c={[V, Y, G, B][(i + j) % 4]} />
+              <Ln x={40 + i * 95} y={103 + j * 19} w={[52, 38, 46, 30][(i * 2 + j) % 4]} />
+            </g>
+          ))}
+        </g>
+      ))}
+    </>
+  ),
+  // 最新消息：置頂大文章＋列表
+  '/news': (
+    <>
+      <Box x={20} y={20} w={174} h={160} />
+      <path d="M20 26a6 6 0 0 1 6-6h162a6 6 0 0 1 6 6v74H20z" fill="#3b2f86" />
+      <g transform="translate(107 60) rotate(-12)" fill="#fff">
+        <path d="M-24-8h14l24-14v44l-24-14h-14z" />
+        <path d="M-18 10h9l4 15h-9z" />
+        <path d="M20-9a12 12 0 0 1 0 18" fill="none" stroke={GOLD} strokeWidth={4} strokeLinecap="round" />
+      </g>
+      <Ln x={34} y={114} w={112} h={10} c={T} />
+      <Ln x={34} y={134} w={140} />
+      <Ln x={34} y={148} w={118} />
+      {range(3).map((i) => (
+        <g key={i}>
+          <Box x={204} y={20 + i * 55} w={96} h={47} />
+          <Box x={212} y={28 + i * 55} w={26} h={31} r={4} c={[B, G, Y][i]} o={0.75} />
+          <Ln x={246} y={33 + i * 55} w={44} c={T} />
+          <Ln x={246} y={46 + i * 55} w={32} />
+        </g>
+      ))}
+    </>
+  ),
+  // 投票：選項長條
+  '/polls': (
+    <>
+      <Ln x={34} y={22} w={120} h={10} c={T} />
+      {[0.82, 0.5, 0.28].map((v, i) => (
+        <g key={v}>
+          <Box x={34} y={48 + i * 40} w={252} h={30} r={8} />
+          <Box x={34} y={48 + i * 40} w={252 * v} h={30} r={8} c={i ? L : V} />
+          <Ln x={62} y={60 + i * 40} w={[70, 48, 34][i]} c={i ? T : '#fff'} />
+          <circle cx={48} cy={63 + i * 40} r={6.5} fill={i ? 'none' : '#fff'} stroke={i ? T : '#fff'} strokeWidth={2} />
+          {i === 0 && <Tick x={47.5} y={63} c={V} s={0.7} />}
+        </g>
+      ))}
+    </>
+  ),
+  // 問卷：題目卡片
+  '/surveys': (
+    <>
+      <Box x={64} y={16} w={192} h={44} />
+      <Box x={64} y={16} w={192} h={6} r={3} c={V} />
+      <Ln x={80} y={34} w={96} h={10} c={T} />
+      <Box x={64} y={68} w={192} h={62} />
+      <Ln x={80} y={79} w={110} c={T} />
+      {range(5).map((i) => (
+        <path
+          key={i}
+          transform={`translate(${91 + i * 28} 109) scale(1.05)`}
+          d="M0-10l3 6.6 7.2.8-5.4 4.8 1.5 7.1L0 5.7l-6.3 3.6 1.5-7.1-5.4-4.8 7.2-.8z"
+          fill={i < 4 ? GOLD : L}
+        />
+      ))}
+      <Box x={64} y={138} w={192} h={42} />
+      <Dot x={85} y={152} r={5} c={V} />
+      <Ln x={98} y={149} w={84} />
+      <Dot x={85} y={168} r={5} />
+      <Ln x={98} y={165} w={62} />
+    </>
+  ),
+  // 作品牆：遊戲封面
+  '/works': (
+    <>
+      {[
+        ['#2a1f5c', V],
+        ['#5a2436', R],
+        ['#123f45', G],
+        ['#173a5e', B],
+        ['#54350f', Y],
+        ['#1d2a5a', '#7f9bff'],
+      ].map(([bg, c], i) => {
+        const x = 20 + (i % 3) * 96
+        const y = 18 + Math.floor(i / 3) * 84
+        return (
+          <g key={bg}>
+            <Box x={x} y={y} w={88} h={76} />
+            <Box x={x} y={y} w={88} h={50} c={bg} />
+            {i === 0 && <path d={`M${x + 34} ${y + 14}l24 12-24 12z`} fill={c} />}
+            {i === 1 && <path d={`M${x + 44} ${y + 38}c-26-16-12-32 0-20c12-12 26 4 0 20z`} fill={c} />}
+            {i === 2 && <path d={`M${x + 10} ${y + 44}l20-28 14 18 10-12 24 22z`} fill={c} />}
+            {i === 3 && range(5).map((j) => <Box key={j} x={x + 18 + (j % 3) * 18} y={y + 9 + Math.floor(j / 3) * 18} w={15} h={15} r={3} c={c} o={1 - j * 0.14} />)}
+            {i === 4 && <circle cx={x + 44} cy={y + 25} r={14} fill="none" stroke={c} strokeWidth={6} />}
+            {i === 5 && <path d={`M${x + 44} ${y + 8}l14 32-14-8-14 8z`} fill={c} />}
+            <Ln x={x + 10} y={y + 60} w={[52, 40, 58, 46, 36, 50][i]} c={T} />
+          </g>
+        )
+      })}
+    </>
+  ),
+  // 活動專案：專案卡與進度
+  '/projects': (
+    <>
+      {[V, Y, G, B].map((c, i) => {
+        const x = 20 + (i % 2) * 144
+        const y = 18 + Math.floor(i / 2) * 82
+        return (
+          <g key={c}>
+            <Box x={x} y={y} w={136} h={74} />
+            <Box x={x} y={y + 10} w={4} h={54} r={2} c={c} />
+            <Ln x={x + 16} y={y + 14} w={[74, 56, 66, 48][i]} h={9} c={T} />
+            <Ln x={x + 16} y={y + 31} w={42} />
+            <Ln x={x + 16} y={y + 54} w={78} h={7} c={L} />
+            <Ln x={x + 16} y={y + 54} w={[50, 22, 78, 34][i]} h={7} c={c} />
+            <Dot x={x + 120} y={y + 56} r={8} c={L} />
+          </g>
+        )
+      })}
+    </>
+  ),
+  // 待辦：三欄看板，中間一張正在拖曳
+  '/todos': (
+    <>
+      {[D, Y, G].map((c, i) => (
+        <g key={c}>
+          <Box x={20 + i * 96} y={18} w={88} h={150} r={8} c="#151724" />
+          <Dot x={32 + i * 96} y={32} r={4} c={c} />
+          <Ln x={41 + i * 96} y={29} w={34} c={T} />
+        </g>
+      ))}
+      {[
+        [27, 46, R],
+        [27, 82, B],
+        [27, 118, Y],
+        [123, 46, Y],
+        [219, 46, G],
+        [219, 82, G],
+      ].map(([x, y, c]) => (
+        <g key={`${x}-${y}`}>
+          <Box x={+x} y={+y} w={74} h={30} r={5} c="#22253a" />
+          <Box x={+x} y={+y} w={4} h={30} r={2} c={String(c)} />
+          <Ln x={+x + 11} y={+y + 8} w={46} h={5} c={T} />
+          <Ln x={+x + 11} y={+y + 18} w={24} h={5} />
+        </g>
+      ))}
+      <g transform="rotate(-6 164 104)">
+        <Box x={123} y={90} w={78} h={34} r={6} c={V} />
+        <Ln x={134} y={99} w={48} h={5} c="#fff" />
+        <Ln x={134} y={110} w={28} h={5} c="#c9c1ff" />
+      </g>
+    </>
+  ),
+  // 行事曆：月曆與橫跨多天的活動
+  '/calendar': (
+    <>
+      {range(35).map((i) => {
+        const x = 20 + (i % 7) * 40.4
+        const y = 16 + Math.floor(i / 7) * 30
+        return (
+          <g key={i}>
+            <rect x={x} y={y} width={38} height={28} rx={3} fill={P} />
+            <Ln x={x + 5} y={y + 5} w={7} h={4} c={i < 2 || i > 32 ? L : D} />
+          </g>
+        )
+      })}
+      <Dot x={150} y={84} r={8} c={V} />
+      <Box x={103} y={60} w={114} h={10} r={3} c={G} />
+      <Box x={183} y={90} w={117} h={10} r={3} c={Y} />
+      <Box x={20} y={120} w={74} h={10} r={3} c={Y} />
+      <Box x={143} y={120} w={35} h={10} r={3} c={B} />
+      <Box x={63} y={30} w={35} h={10} r={3} c={V} />
+      <Box x={223} y={150} w={77} h={10} r={3} c={R} />
+    </>
+  ),
+  // 記帳：餘額、收支長條、明細
+  '/ledger': (
+    <>
+      <Box x={20} y={18} w={136} h={50} c="#2b2559" />
+      <text x={32} y={52} fontSize={24} fill="#fff">
+        NT$
+      </text>
+      <Ln x={86} y={38} w={56} h={12} c="#fff" />
+      <Box x={164} y={18} w={136} h={50} />
+      <Ln x={176} y={31} w={34} />
+      <Ln x={176} y={47} w={62} h={9} c={G} />
+      <Box x={20} y={76} w={136} h={104} />
+      {[38, 52, 30, 66, 44].map((h, i) => (
+        <g key={h}>
+          <Box x={33 + i * 24} y={166 - h} w={8} h={h} r={2} c={G} />
+          <Box x={42 + i * 24} y={166 - [24, 36, 42, 30, 20][i]} w={8} h={[24, 36, 42, 30, 20][i]} r={2} c={R} />
+        </g>
+      ))}
+      <Box x={164} y={76} w={136} h={104} />
+      {range(5).map((i) => (
+        <g key={i}>
+          <Ln x={176} y={90 + i * 18} w={[52, 40, 60, 36, 48][i]} />
+          <Ln x={288 - [32, 24, 38, 28, 24][i]} y={90 + i * 18} w={[32, 24, 38, 28, 24][i]} c={i % 3 ? R : G} />
+        </g>
+      ))}
+    </>
+  ),
+  // 器材借用：投影機、相機、喇叭與狀態
+  '/equipment': (
+    <>
+      {range(3).map((i) => (
+        <g key={i}>
+          <Box x={20 + i * 96} y={24} w={88} h={132} r={8} />
+          <Box x={28 + i * 96} y={32} w={72} h={68} r={5} c="#262a42" />
+          <Ln x={30 + i * 96} y={112} w={[50, 40, 56][i]} c={T} />
+          <Box x={30 + i * 96} y={128} w={[36, 44, 36][i]} h={14} r={7} c={[G, Y, G][i]} />
+        </g>
+      ))}
+      <Box x={40} y={54} w={48} h={26} r={5} c={T} />
+      <Dot x={74} y={67} r={9} c="#0e0f19" />
+      <Dot x={74} y={67} r={5} c={B} />
+      <path d="M46 80h6v6h-6zM76 80h6v6h-6z" fill={T} />
+      <Box x={136} y={52} w={48} h={34} r={5} c={T} />
+      <path d="M150 52l4-7h12l4 7z" fill={T} />
+      <Dot x={160} y={69} r={12} c="#0e0f19" />
+      <Dot x={160} y={69} r={7} c={V} />
+      <Box x={240} y={38} w={32} h={56} r={5} c={T} />
+      <Dot x={256} y={52} r={6} c="#0e0f19" />
+      <Dot x={256} y={76} r={11} c="#0e0f19" />
+      <Dot x={256} y={76} r={5} c={R} />
+    </>
+  ),
+  // 夜城街道：夜景與兩個角色
+  '/street': (
+    <>
+      <rect width={320} height={180} fill="#1a1640" />
+      <circle cx={262} cy={38} r={18} fill="#ffe9b0" />
+      {[
+        [30, 22],
+        [84, 40],
+        [130, 18],
+        [196, 30],
+        [300, 70],
+      ].map(([x, y]) => (
+        <Dot key={x} x={x} y={y} r={1.6} c="#fff" />
+      ))}
+      <path d="M0 146V84h34V62h36v30h28V54h40v44h26V70h44v28h30V80h36v-14h46v80z" fill="#2a2360" />
+      {range(14).map((i) => (
+        <Box key={i} x={42 + ((i * 37) % 250)} y={104 + (i % 3) * 12} w={6} h={7} r={1} c={i % 4 ? '#4b3f95' : GOLD} />
+      ))}
+      <rect y={146} width={320} height={34} fill="#0f0d24" />
+      {range(5).map((i) => (
+        <Box key={i} x={16 + i * 66} y={162} w={34} h={4} r={2} c="#4b3f95" />
+      ))}
+      <Box x={40} y={78} w={74} h={24} r={4} c="#12102b" />
+      <rect x={40} y={78} width={74} height={24} rx={4} fill="none" stroke={B} strokeWidth={2.5} />
+      <Ln x={54} y={87} w={46} c={B} />
+      <path d="M74 102h5v44h-5z" fill="#4b3f95" />
+      {[
+        [150, G],
+        [196, '#ef6fae'],
+      ].map(([x, c]) => (
+        <g key={x} transform={`translate(${x} 146)`}>
+          <path d="M-7-12h5V0h-5zM2-12h5V0H2z" fill="#0b0a1c" />
+          <rect x={-10} y={-32} width={20} height={22} rx={6} fill={String(c)} />
+          <circle cy={-42} r={12} fill="#ffe0c2" />
+          <circle cx={-3} cy={-42} r={1.8} fill="#1a1640" />
+          <circle cx={5} cy={-42} r={1.8} fill="#1a1640" />
+        </g>
+      ))}
+      <path d="M214 82h38a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6h-30l-10 8 2-8a6 6 0 0 1-6-6V88a6 6 0 0 1 6-6z" fill="#fff" />
+      <path d="M222 95q12 8 24-2" fill="none" stroke="#c4552d" strokeWidth={7} strokeLinecap="round" />
+    </>
+  ),
+  // 夜幣：大金幣與七天簽到
+  '/coins': (
+    <>
+      <circle cx={160} cy={62} r={40} fill="#b9862a" />
+      <circle cx={160} cy={58} r={40} fill={GOLD} />
+      <circle cx={160} cy={58} r={31} fill="none" stroke="#b9862a" strokeWidth={3} />
+      <path d="M169 40a20 20 0 1 0 8 26a16 16 0 0 1-8-26z" fill="#8a5f13" />
+      {range(7).map((i) => (
+        <g key={i}>
+          <Box x={22 + i * 40} y={118} w={36} h={44} r={6} c={i < 4 ? '#4a3c1a' : P} />
+          {i < 4 ? <Tick x={39.5 + i * 40} y={140} c={GOLD} /> : <Dot x={40 + i * 40} y={140} r={3} c={D} />}
+        </g>
+      ))}
+      <rect x={142} y={118} width={36} height={44} rx={6} fill="none" stroke={GOLD} strokeWidth={2} />
+    </>
+  ),
+  // 編輯紀錄：時間軸
+  '/activity': (
+    <>
+      <path d="M44 14v166" stroke={L} strokeWidth={3} />
+      {[G, Y, V, R].map((c, i) => (
+        <g key={c}>
+          <Dot x={44} y={36 + i * 40} r={9} c={c} />
+          <Box x={66} y={20 + i * 40} w={234} h={33} />
+          <Ln x={78} y={33 + i * 40} w={36} h={7} c={T} />
+          <Box x={122} y={29 + i * 40} w={34} h={14} r={7} c={c} o={0.35} />
+          <Ln x={164} y={33 + i * 40} w={[92, 70, 104, 60][i]} h={7} />
+        </g>
+      ))}
+    </>
+  ),
+  // 數據洞察：折線圖與熱力圖
+  '/insights': (
+    <>
+      <Box x={20} y={18} w={184} h={144} />
+      {range(3).map((i) => (
+        <path key={i} d={`M32 ${54 + i * 34}h160`} stroke={L} strokeWidth={1} />
+      ))}
+      <path d="M32 116l27-24 26 14 27-44 27 22 26-40 27 18v84H32z" fill={V} opacity={0.25} />
+      <path d="M32 116l27-24 26 14 27-44 27 22 26-40 27 18" fill="none" stroke={V} strokeWidth={4} strokeLinejoin="round" strokeLinecap="round" />
+      <Dot x={165} y={44} r={6} c="#fff" />
+      <Box x={212} y={18} w={88} h={68} />
+      {[52, 38, 26].map((w, i) => (
+        <Ln key={w} x={224} y={33 + i * 16} w={w + 10} h={8} c={i ? '#5b4fc0' : V} />
+      ))}
+      <Box x={212} y={94} w={88} h={68} />
+      {range(24).map((i) => (
+        <Box key={i} x={221 + (i % 6) * 12} y={105 + Math.floor(i / 6) * 12} w={10} h={10} r={2} c={V} o={0.15 + ((i * 7) % 11) / 13} />
+      ))}
+    </>
+  ),
+  // 成員管理：成員列與身份
+  '/members': (
+    <>
+      {[V, B, G, Y].map((c, i) => (
+        <g key={c}>
+          <Box x={20} y={16 + i * 39} w={280} h={33} />
+          <Dot x={42} y={32.5 + i * 39} r={11} c={c} />
+          <Person x={42} y={34 + i * 39} c="#fff" s={0.42} />
+          <Ln x={64} y={29 + i * 39} w={[70, 54, 82, 60][i]} h={7} c={T} />
+          <Box x={222} y={24 + i * 39} w={64} h={17} r={5} c={L} />
+          <Ln x={230} y={30 + i * 39} w={30} h={5} c={T} />
+          <path d={`M271 ${30.5 + i * 39}l4 4 4-4`} fill="none" stroke={T} strokeWidth={2} strokeLinecap="round" />
+        </g>
+      ))}
+    </>
+  ),
+  // 通知設定：開關
+  '/settings': (
+    <>
+      <Box x={20} y={18} w={96} h={144} />
+      <path d="M68 58a22 22 0 0 0-22 22v16l-7 12h58l-7-12V80a22 22 0 0 0-22-22z" fill={V} />
+      <path d="M60 113a8 8 0 0 0 16 0z" fill={V} />
+      <Dot x={88} y={62} r={10} c={R} />
+      {[1, 1, 0, 1].map((on, i) => (
+        <g key={i}>
+          <Box x={124} y={18 + i * 37} w={176} h={32} />
+          <Ln x={138} y={31 + i * 37} w={[78, 58, 90, 66][i]} h={7} c={T} />
+          <Box x={258} y={26 + i * 37} w={30} h={16} r={8} c={on ? V : L} />
+          <Dot x={on ? 280 : 266} y={34 + i * 37} r={6} c="#fff" />
+        </g>
+      ))}
+    </>
+  ),
+  // 官網編輯器：左側積木、中間畫布、選取框
+  '/site-editor': (
+    <>
+      <rect width={76} height={180} fill={P} />
+      {range(8).map((i) => (
+        <Box key={i} x={10 + (i % 2) * 30} y={18 + Math.floor(i / 2) * 32} w={26} h={26} r={5} c={i === 3 ? V : L} />
+      ))}
+      <Box x={92} y={18} w={212} h={54} c="#2b2559" />
+      <Ln x={158} y={34} w={80} h={9} c="#fff" />
+      <Box x={178} y={52} w={40} h={12} r={6} c={V} />
+      <Box x={92} y={84} w={212} h={52} c="#22253a" />
+      <Box x={102} y={92} w={70} h={36} r={4} c={B} o={0.7} />
+      <Ln x={184} y={99} w={88} c={T} />
+      <Ln x={184} y={113} w={66} />
+      <rect x={89} y={81} width={218} height={58} rx={7} fill="none" stroke={V} strokeWidth={2.5} />
+      {[
+        [89, 81],
+        [307, 81],
+        [89, 139],
+        [307, 139],
+      ].map(([x, y]) => (
+        <rect key={`${x}${y}`} x={x - 4} y={y - 4} width={8} height={8} rx={1.5} fill="#fff" />
+      ))}
+      <Box x={92} y={150} w={102} h={30} />
+      <Box x={202} y={150} w={102} h={30} />
+      <path d="M262 118l20 8-9 3.5-3.5 9z" fill="#fff" stroke="#0e0f19" strokeWidth={2} strokeLinejoin="round" transform="translate(4 2)" />
+    </>
+  ),
+  // 個人頁面：大頭像與徽章
+  '/me': (
+    <>
+      <Box x={20} y={18} w={280} h={70} />
+      <Dot x={62} y={53} r={24} c={V} />
+      <Person x={62} y={56} c="#fff" s={0.9} />
+      <Ln x={100} y={40} w={84} h={11} c={T} />
+      <Ln x={100} y={60} w={50} />
+      <Dot x={244} y={53} r={9} c={GOLD} />
+      <Ln x={258} y={49} w={28} h={9} c={GOLD} />
+      {[GOLD, G, B, '#ef6fae', V, L].map((c, i) => (
+        <g key={c} transform={`translate(${44 + i * 46.5} 128)`}>
+          <path d="M0-21l18 10v22L0 21l-18-10v-22z" fill={c} opacity={i === 5 ? 1 : 0.3} />
+          <path d="M0-14l12 7V7L0 14-12 7V-7z" fill={c} />
+        </g>
+      ))}
+    </>
+  ),
+  // 我的報名：票券
+  '/my': (
+    <g transform="rotate(-5 160 90)">
+      <path d="M52 40h216a8 8 0 0 1 8 8v26a16 16 0 0 0 0 32v26a8 8 0 0 1-8 8H52a8 8 0 0 1-8-8v-26a16 16 0 0 0 0-32V48a8 8 0 0 1 8-8z" fill="#2b2559" />
+      <path d="M196 48v84" stroke="#0e0f19" strokeWidth={3} strokeDasharray="6 7" />
+      <Ln x={72} y={60} w={92} h={12} c="#fff" />
+      <Ln x={72} y={84} w={66} c={T} />
+      <Ln x={72} y={98} w={80} c={T} />
+      <Box x={72} y={114} w={48} h={14} r={7} c={G} />
+      <Box x={210} y={66} w={48} h={48} r={4} c="#fff" />
+      {[
+        [214, 70],
+        [242, 70],
+        [214, 98],
+      ].map(([x, y]) => (
+        <g key={`${x}${y}`}>
+          <rect x={x} y={y} width={12} height={12} fill="#0e0f19" />
+          <rect x={x + 3} y={y + 3} width={6} height={6} fill="#fff" />
+        </g>
+      ))}
+      <path d="M230 72h6v6h-6zM230 84h8v5h-8zM242 88h6v6h-6zM250 96h5v8h-5zM232 98h6v6h-6zM240 104h8v6h-8zM216 88h8v4h-8z" fill="#0e0f19" />
+    </g>
+  ),
+  // 公開官網：瀏覽器裡的城堡首頁
+  '/site': (
+    <>
+      <Box x={28} y={16} w={264} h={164} r={9} c="#17142f" />
+      <path d="M28 25a9 9 0 0 1 9-9h246a9 9 0 0 1 9 9v11H28z" fill={L} />
+      {[R, Y, G].map((c, i) => (
+        <Dot key={c} x={41 + i * 11} y={26} r={3.5} c={c} />
+      ))}
+      <path d="M124 102V62h10v8h9v-8h10v8h14v-8h10v8h9v-8h10v40z" fill={V} />
+      <path d="M150 102V90a10 10 0 0 1 20 0v12z" fill="#17142f" />
+      <circle cx={222} cy={60} r={9} fill="#ffe9b0" />
+      <Ln x={122} y={112} w={76} h={9} c="#fff" />
+      <Box x={138} y={128} w={44} h={14} r={7} c={V} />
+      {range(3).map((i) => (
+        <Box key={i} x={44 + i * 80} y={154} w={72} h={26} c="#2a2550" />
+      ))}
+    </>
+  ),
+  // 開發日誌：版本標籤
+  '/changelog': (
+    <>
+      {[V, L, L].map((c, i) => (
+        <g key={i}>
+          <Box x={20} y={18 + i * 54} w={52} h={20} r={10} c={c} />
+          <Ln x={32} y={25 + i * 54} w={28} c={i ? T : '#fff'} />
+          <Box x={84} y={18 + i * 54} w={216} h={46} />
+          {range(2).map((j) => (
+            <g key={j}>
+              <Box x={96} y={27 + i * 54 + j * 16} w={24} h={11} r={5.5} c={[G, B, Y][(i + j) % 3]} />
+              <Ln x={128} y={29.5 + i * 54 + j * 16} w={[130, 96, 112, 140, 88, 120][i * 2 + j]} c={j ? D : T} />
+            </g>
+          ))}
+        </g>
+      ))}
+    </>
+  ),
+  // 報名報到：手機掃碼
+  reg: (
+    <>
+      <Box x={112} y={10} w={96} h={180} r={12} c={L} />
+      <Box x={118} y={18} w={84} h={170} r={7} c="#17142f" />
+      <Box x={138} y={56} w={44} h={44} r={3} c="#fff" />
+      <path d="M142 60h12v12h-12zM166 60h12v12h-12zM142 84h12v12h-12zM160 78h6v6h-6zM168 84h10v5h-10zM160 90h6v6h-6z" fill="#0e0f19" />
+      <path d="M128 62V46h16M176 46h16v16M192 94v16h-16M144 110h-16V94" fill="none" stroke={G} strokeWidth={4} strokeLinecap="round" />
+      <Box x={128} y={126} w={64} h={22} r={11} c={G} />
+      <Tick x={160} y={137} />
+      {[36, 84].map((x, i) => (
+        <Person key={x} x={x - 4} y={112} c={[V, B][i]} s={1.1} />
+      ))}
+      {[244, 288].map((x, i) => (
+        <Person key={x} x={x} y={112} c={[Y, L][i]} s={1.1} />
+      ))}
+    </>
+  ),
+  // 活動日誌：照片與文字
+  posts: (
+    <>
+      <g transform="rotate(-5 86 86)">
+        <Box x={30} y={28} w={112} h={112} r={4} c="#f1eefb" />
+        <rect x={38} y={36} width={96} height={76} fill="#2b4a7a" />
+        <circle cx={112} cy={56} r={9} fill="#ffe9b0" />
+        <path d="M38 112V92l28-26 22 22 14-12 32 28v8z" fill={G} />
+      </g>
+      <Ln x={168} y={38} w={104} h={11} c={T} />
+      {[122, 110, 126, 92, 118, 64].map((w, i) => (
+        <Ln key={w} x={168} y={62 + i * 15} w={w} />
+      ))}
+    </>
+  ),
+  // 抽獎：禮物與彩帶
+  draw: (
+    <>
+      <path d="M160 180L60 0h200z" fill={V} opacity={0.16} />
+      <Box x={116} y={88} w={88} h={68} c={R} />
+      <Box x={108} y={70} w={104} h={24} r={5} c="#ff938b" />
+      <path d="M153 70h14v86h-14z" fill={GOLD} />
+      <path d="M160 70c-34 2-38-32-14-28c10 2 14 16 14 28c0-12 4-26 14-28c24-4 20 30-14 28z" fill="none" stroke={GOLD} strokeWidth={7} strokeLinejoin="round" />
+      {range(18).map((i) => (
+        <rect
+          key={i}
+          x={18 + ((i * 53) % 284)}
+          y={14 + ((i * 31) % 120)}
+          width={9}
+          height={5}
+          rx={1}
+          fill={[GOLD, G, B, '#ef6fae'][i % 4]}
+          transform={`rotate(${i * 40} ${22 + ((i * 53) % 284)} ${16 + ((i * 31) % 120)})`}
+          opacity={((i * 53) % 284) > 84 && ((i * 53) % 284) < 200 ? 0 : 1}
+        />
+      ))}
+    </>
+  ),
+  // Game Jam：倒數大螢幕
+  jam: (
+    <>
+      <Box x={24} y={24} w={272} h={92} r={10} c="#17142f" />
+      <text x={160} y={89} fontSize={52} fill="#fff" textAnchor="middle" letterSpacing={2}>
+        48:00
+      </text>
+      <Ln x={24} y={128} w={272} h={8} c={L} />
+      <Ln x={24} y={128} w={176} h={8} c={V} />
+      {[V, G, Y, R].map((c, i) => (
+        <g key={c}>
+          <Box x={24 + i * 70} y={148} w={62} h={32} />
+          <Dot x={38 + i * 70} y={164} r={6} c={c} />
+          <Ln x={50 + i * 70} y={161} w={28} c={T} />
+        </g>
+      ))}
+    </>
+  ),
+  // 結算報告：圓環與長條
+  report: (
+    <>
+      <Box x={20} y={18} w={132} h={144} />
+      <circle cx={86} cy={90} r={40} fill="none" stroke={L} strokeWidth={17} />
+      <circle cx={86} cy={90} r={40} fill="none" stroke={G} strokeWidth={17} strokeDasharray="181 252" transform="rotate(-90 86 90)" />
+      <circle cx={86} cy={90} r={40} fill="none" stroke={Y} strokeWidth={17} strokeDasharray="40 252" transform="rotate(169 86 90)" />
+      <Box x={160} y={18} w={140} h={144} />
+      <Ln x={174} y={33} w={62} h={9} c={T} />
+      {[104, 78, 90, 48].map((w, i) => (
+        <g key={w}>
+          <Ln x={174} y={60 + i * 24} w={112} h={10} c={L} />
+          <Ln x={174} y={60 + i * 24} w={w} h={10} c={i ? '#5b4fc0' : V} />
+        </g>
+      ))}
+    </>
+  ),
+}
+
+/** 沒畫縮圖的功能先用大圖示代替 */
+export default function FeatureThumb({ id, icon: Icon }: { id: string; icon: LucideIcon }) {
+  const art = thumbs[id]
+  if (!art) {
+    return (
+      <span className="thumb thumb-blank" aria-hidden>
+        <Icon size={44} strokeWidth={1.5} />
+      </span>
+    )
+  }
+  return (
+    <svg className="thumb" viewBox="0 0 320 180" aria-hidden>
+      {art}
+    </svg>
+  )
+}
