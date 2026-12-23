@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
+  Bot,
   CalendarDays,
   CheckSquare,
   ClipboardList,
@@ -76,6 +77,15 @@ const pages: (Hit & { icon: LucideIcon; keywords: string })[] = [
     keywords: 'features menu 功能 縮圖 導覽 選單',
   },
   { kind: 'page', id: 'news', title: '最新消息', subtitle: null, path: 'news', icon: Megaphone, keywords: 'news 公告' },
+  {
+    kind: 'page',
+    id: 'ai',
+    title: '工具人 AI',
+    subtitle: '問夜城的事',
+    path: 'ai',
+    icon: Bot,
+    keywords: 'ai chat bot 問答 機器人 助理 提問',
+  },
   {
     kind: 'page',
     id: 'projects',

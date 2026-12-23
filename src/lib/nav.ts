@@ -1,5 +1,6 @@
 import {
   Bell,
+  Bot,
   CalendarDays,
   ChartColumn,
   CheckSquare,
@@ -53,6 +54,7 @@ const features: Feature[] = [
   { to: '/', label: '總覽', about: '今天的待辦、行程和收支', icon: LayoutDashboard, group: 'work', roles: 'staff', end: true },
   { to: FEATURES_PATH, label: '所有功能', about: '用縮圖找功能', icon: LayoutGrid, group: 'work', roles: 'all' },
   { to: '/news', label: '最新消息', about: '公告和社群文章', icon: Megaphone, group: 'community', roles: 'all' },
+  { to: '/ai', label: '工具人 AI', about: '問夜城的事，AI 用整理好的資料回答', icon: Bot, group: 'community', roles: 'all' },
   { to: '/polls', label: '投票', about: '一起決定主題、時間和地點', icon: Vote, group: 'community', roles: 'all' },
   { to: '/surveys', label: '問卷', about: '填問卷，收集大家的意見', icon: ClipboardList, group: 'community', roles: 'all' },
   { to: '/works', label: '作品牆', about: '成員做的遊戲和作品', icon: Joystick, group: 'community', roles: 'all' },
