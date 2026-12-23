@@ -32,7 +32,15 @@ function period(e: BoardEvent) {
 }
 
 /** 首頁的夜城街道限時活動（0045）。沒有活動、或尚未執行 SQL 時整塊不顯示。children 是進入街道的按鈕 */
-export default function StreetEventBoard({ children, className = '' }: { children: ReactNode; className?: string }) {
+export default function StreetEventBoard({
+  children,
+  className = '',
+  title = '夜城街道活動',
+}: {
+  children: ReactNode
+  className?: string
+  title?: ReactNode
+}) {
   const [list, setList] = useState<BoardEvent[]>([])
 
   useEffect(() => {
@@ -65,7 +73,7 @@ export default function StreetEventBoard({ children, className = '' }: { childre
     <section className={`street-events ${className}`} aria-label="夜城街道活動">
       <PartyPopper size={34} aria-hidden />
       <div>
-        <h2>夜城街道活動</h2>
+        <h2>{title}</h2>
         <ul>
           {list.map((e) => {
             const what = [looks[e.costume], e.goal > 0 && '合力烤巨大香腸'].filter(Boolean).join('、')

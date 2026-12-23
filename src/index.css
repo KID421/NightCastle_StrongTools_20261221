@@ -1708,6 +1708,57 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 .street-event-row > div { flex: 1; min-width: 0; }
 .street-event-row small { display: block; margin-top: 0.15rem; }
 
+/* 官網首頁的區塊（可視化編輯器，0048） */
+.site-block.bg-panel, .site-block.bg-accent { margin-top: 2.75rem; padding: 1.75rem; border-radius: 18px; border: 1px solid var(--line); background: var(--panel); }
+.site-block.bg-accent { border-color: var(--line-2); background: linear-gradient(120deg, var(--accent-soft), transparent 75%), var(--panel); }
+.site-block[class*='bg-'] > * { margin-top: 0; }
+.site-block[class*='bg-']:empty { display: none; }
+.site-block.center { text-align: center; }
+.site-block.center h2 { justify-content: center; }
+.site-block.center .site-about p, .site-block.center .site-figure, .site-block.center .site-text > * { margin-inline: auto; }
+.site-hero.has-bg { position: relative; isolation: isolate; padding: 5rem 1.5rem; border-radius: 22px; background-size: cover; background-position: center; overflow: hidden; }
+.site-hero.has-bg::before { content: ''; position: absolute; inset: 0; z-index: -1; background: rgba(8, 9, 16, 0.62); }
+.site-hero.has-bg .site-tagline, .site-hero.has-bg .site-counts { color: rgba(255, 255, 255, 0.85); }
+.site-text > * { max-width: 760px; }
+.site-pre, .site-cta p, .site-split p, .site-faq p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.site-figure { margin: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.site-figure.s { max-width: 360px; }
+.site-figure.m { max-width: 640px; }
+.site-figure-img { display: block; }
+.site-figure-img > img { display: block; width: 100%; height: auto; border-radius: 16px; }
+.site-figure-img > .skeleton { height: 240px; }
+.site-figure figcaption { font-size: 0.9rem; }
+.site-split { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; align-items: center; }
+.site-split.no-image { grid-template-columns: 1fr; }
+.site-split.right .site-split-img { order: 2; }
+.site-split-img > img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 16px; }
+.site-split-img > .skeleton { aspect-ratio: 4 / 3; }
+.site-split h2 { margin-bottom: 0.6rem; }
+.site-split p, .site-cta p { margin: 0 0 1.1rem; color: var(--muted); font-size: 1.02rem; line-height: 1.8; }
+.site-cta h2 { margin-bottom: 0.5rem; font-size: 1.6rem; }
+.site-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.75rem; }
+.site-gallery figure { margin: 0; }
+.site-gallery img, .site-gallery .skeleton { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; }
+.site-gallery figcaption { margin-top: 0.35rem; font-size: 0.86rem; color: var(--muted); }
+.site-video { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 16px; background: #000; }
+.site-faq { display: flex; flex-direction: column; gap: 0.6rem; text-align: left; }
+.site-faq-item { padding: 0.9rem 1.1rem; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.site-faq-item summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-weight: 600; cursor: pointer; list-style: none; }
+.site-faq-item summary::-webkit-details-marker { display: none; }
+.site-faq-item summary svg { flex: none; color: var(--muted); transition: transform 0.2s var(--ease); }
+.site-faq-item[open] summary svg { transform: rotate(180deg); }
+.site-faq-item p { margin: 0.5rem 0 0; color: var(--muted); line-height: 1.75; }
+.site-divider { border: 0; border-top: 1px solid var(--line-2); margin: 2.75rem 0 0; }
+.site-divider.s { margin-top: 1.5rem; }
+.site-divider.l { margin-top: 5rem; }
+.site-edit-btn { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 10; box-shadow: var(--shadow-pop); }
+@media (max-width: 640px) {
+  .site-split { grid-template-columns: 1fr; gap: 1.1rem; }
+  .site-split.right .site-split-img { order: 0; }
+  .site-block.bg-panel, .site-block.bg-accent { padding: 1.25rem; }
+  .site-hero.has-bg { padding: 3.5rem 1rem; }
+}
+
 /* 首頁的街道活動 */
 .street-events { display: flex; align-items: center; gap: 1.1rem; margin-bottom: 1rem; padding: 1rem 1.2rem; border: 1px solid var(--accent); border-radius: var(--radius-lg); background: linear-gradient(120deg, var(--accent-soft), transparent 70%), var(--panel); }
 .street-events > svg { flex: none; color: var(--accent); }

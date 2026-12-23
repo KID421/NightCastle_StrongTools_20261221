@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { supabase } from '../lib/supabase'
 import { useUI } from '../lib/ui'
 
@@ -34,7 +34,7 @@ function BoardRow({ row }: { row: Row }) {
 }
 
 /** 香腸排行榜（0034）。site＝公開官網版：還沒有人上榜時整塊不顯示，也沒有個人設定 */
-export default function SausageBoard({ site = false }: { site?: boolean }) {
+export default function SausageBoard({ site = false, title = '🌭 香腸排行榜' }: { site?: boolean; title?: ReactNode }) {
   const { toast } = useUI()
   const [board, setBoard] = useState<Board | null>(null)
   const [saving, setSaving] = useState(false)
@@ -76,7 +76,7 @@ export default function SausageBoard({ site = false }: { site?: boolean }) {
   if (site)
     return (
       <section className="site-section">
-        <h2>🌭 香腸排行榜</h2>
+        <h2>{title}</h2>
         <p className="muted sausage-note">在夜城街道的烤香腸攤，誰吃掉最多香腸？</p>
         {list}
       </section>
