@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertCircle, ArrowRight, CalendarDays, Check, CheckSquare, Flag, Landmark, Wallet } from 'lucide-react'
+import { AlertCircle, ArrowRight, CalendarDays, Check, CheckSquare, Flag, Landmark, Play, Wallet } from 'lucide-react'
 import { useAuth } from '../auth/AuthProvider'
 import { supabase, type CalendarEvent, type Todo, type Transaction } from '../lib/supabase'
 import { addDays, dueState, formatTime, relativeDue, twd, ymd } from '../lib/date'
@@ -10,6 +10,7 @@ import { useRealtime } from '../lib/realtime'
 import { useUI } from '../lib/ui'
 import { accountBalances, outstandingByMember, useFinance } from '../lib/finance'
 import NewsStrip from '../components/posts/NewsStrip'
+import StreetEventBoard from '../components/StreetEventBoard'
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
 
@@ -106,6 +107,12 @@ export default function Dashboard() {
           </p>
         </div>
       </div>
+
+      <StreetEventBoard>
+        <Link to="/street" className="site-btn small">
+          <Play size={14} /> 前往街道
+        </Link>
+      </StreetEventBoard>
 
       <NewsStrip />
 

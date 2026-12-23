@@ -29,6 +29,7 @@ import { PHOTO_BUCKET, useSignedUrls } from '../../lib/receipts'
 import { useAuth } from '../../auth/AuthProvider'
 import RichContent from '../../components/RichContent'
 import SausageBoard from '../../components/SausageBoard'
+import StreetEventBoard from '../../components/StreetEventBoard'
 import MemberLink from '../../components/MemberLink'
 import SiteWorks from '../../components/SiteWorks'
 
@@ -459,6 +460,12 @@ export default function SiteHome() {
           )}
         </div>
       </section>
+
+      <StreetEventBoard className="site-section first">
+        <MemberLink to="/street" className="site-btn">
+          <Play size={16} /> {session ? '前往街道' : '登入參加'}
+        </MemberLink>
+      </StreetEventBoard>
 
       {data.about && (
         <section className="site-section site-about">

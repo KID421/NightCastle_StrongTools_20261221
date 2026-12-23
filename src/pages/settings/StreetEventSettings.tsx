@@ -53,7 +53,7 @@ export default function StreetEventSettings() {
         </span>
         <div className="settings-text">
           <strong>夜城街道限時活動</strong>
-          <small className="muted">時間一到自動開始和結束。可以全街變裝，也可以讓大家合力烤一根巨大香腸。</small>
+          <small className="muted">時間一到自動開始和結束。可以全街變裝，也可以讓大家合力烤一根巨大香腸。排定後會顯示在首頁與公開官網。</small>
         </div>
         <button className="small" disabled={!list || !!error} onClick={() => setOpen('new')}>
           <Plus size={14} /> 新增活動
