@@ -180,6 +180,7 @@ const fieldLabels: Record<string, string> = {
   digest_hour: '每日提醒時間',
   site_url: '網站網址',
   webhook_url: 'Webhook 網址',
+  media_folder_url: '活動雲端連結',
   path: '語音檔',
   costume: '全街變裝',
   goal: '巨大香腸翻面次數',
@@ -258,6 +259,7 @@ const richFields = new Set([
   'color',
   'ticket_ids',
   'webhook_url',
+  'media_folder_url',
   'path',
   'channel_ids',
 ])
