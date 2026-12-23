@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   CalendarDays,
   Camera,
   Gamepad2,
-  Joystick,
   Globe,
   Mail,
   MapPin,
@@ -21,11 +20,11 @@ import { supabase } from '../../lib/supabase'
 import { colorHex } from '../../lib/colors'
 import { projectDates } from '../../lib/projects'
 import { announcements } from '../../lib/changelog'
-import { normalizeBlocks, withSiteText, type Block } from '../../lib/site'
+import { isSitePreview, normalizeBlocks, withSiteText, type Block } from '../../lib/site'
 import { PHOTO_BUCKET, useSignedUrls } from '../../lib/receipts'
 import { useAuth } from '../../auth/AuthProvider'
 import RichContent from '../../components/RichContent'
-import MemberLink from '../../components/MemberLink'
+import SiteNav from '../../components/SiteNav'
 import BlockView, { siteImages } from './SiteBlocks'
 import { Cover, year, PostCard, UpdateList, type SiteData, type SiteDiscord, type SiteEvent, type SitePost } from './SiteCards'
 
@@ -50,31 +49,9 @@ export function SiteShell({
   children: ReactNode
   color?: string
 }) {
-  const { session } = useAuth()
   return (
     <div className="site" style={color ? { ['--pc' as string]: colorHex(color) } : undefined}>
-      <header className="site-nav">
-        <Link to="/site" className="site-brand">
-          <img src="./icons/logo-64.png" alt="" />
-          {title ?? '夜城'}
-        </Link>
-        <span style={{ flex: 1 }} />
-        <MemberLink to="/street" className="site-nav-link">
-          <Gamepad2 size={16} /> 遊戲
-        </MemberLink>
-        <Link to="/site/works" className="site-nav-link">
-          <Joystick size={16} /> 作品
-        </Link>
-        <Link to="/my" className="site-nav-link">
-          <Ticket size={16} /> 我的報名
-        </Link>
-        <Link to="/site/updates" className="site-nav-link">
-          <Megaphone size={16} /> 更新
-        </Link>
-        <Link to={session ? '/' : '/login'} className="site-login">
-          {session ? '回到工作區' : '登入'}
-        </Link>
-      </header>
+      <SiteNav title={title} discord={links?.discord} />
       <main className="site-main">{children}</main>
       <footer className="site-foot">
         <div className="site-links">
@@ -145,9 +122,8 @@ function useSiteLayout(preview: boolean) {
 
 export default function SiteHome() {
   const { session, profile, loading } = useAuth()
-  const preview = new URLSearchParams(useLocation().search).get('preview') === '1'
   const { data, error } = useSiteData()
-  const layout = useSiteLayout(preview && !loading && Boolean(session))
+  const layout = useSiteLayout(isSitePreview && !loading && Boolean(session))
   const discord = useSiteDiscord()
   const blocks = useMemo(() => {
     if (!layout || !data) return []
@@ -176,7 +152,7 @@ export default function SiteHome() {
       {blocks.map((b, i) => (
         <BlockView key={b.id} block={b} afterHero={blocks[i - 1]?.type === 'hero'} data={data} discord={discord} urls={urls} />
       ))}
-      {!preview && profile?.role === 'admin' && (
+      {!isSitePreview && profile?.role === 'admin' && (
         <Link to="/site-editor" className="site-btn site-edit-btn">
           <Pencil size={16} /> 編輯官網
         </Link>

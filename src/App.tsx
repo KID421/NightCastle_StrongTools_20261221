@@ -13,6 +13,7 @@ import Projects from './pages/Projects'
 import ProjectDetail from './pages/ProjectDetail'
 import Settings from './pages/Settings'
 import { lazy, Suspense, useEffect } from 'react'
+import { isSitePreview } from './lib/site'
 import { trafficPath, useTraffic } from './lib/traffic'
 
 // 最新消息含編輯器，點進去才載入
@@ -70,7 +71,7 @@ export default function App() {
   const known = /^\/(e|r|s|my|site)(\/|$)/.test(location.pathname) || (!loading && (!session || !!profile))
   useTraffic(
     // 官網編輯器裡的草稿預覽不算瀏覽
-    isConfigured && known && !location.search.includes('preview=1') ? trafficPath(location.pathname, session ? profile?.role : null) : null,
+    isConfigured && known && !isSitePreview ? trafficPath(location.pathname, session ? profile?.role : null) : null,
     session?.user.id ?? null,
     session?.access_token ?? null,
   )

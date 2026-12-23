@@ -1,5 +1,8 @@
 /** 官網首頁的區塊（0048）。型別、預設排版與整理工具；畫面在 pages/public/SiteBlocks.tsx */
 
+/** 編輯器裡的草稿預覽（iframe 開 #/site?preview=1）。開啟時判斷一次，在預覽裡點連結也不會變回已發布的內容 */
+export const isSitePreview = typeof window !== 'undefined' && window.location.hash.includes('preview=1')
+
 /** 內建區塊：內容來自平台資料，各只有一個，可以隱藏但不能刪除 */
 export const builtinTypes = [
   'hero',
