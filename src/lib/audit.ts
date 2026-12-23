@@ -39,6 +39,7 @@ export const auditTables: Record<string, string> = {
   shop_orders: '周邊兌換',
   quest_settings: '夜幣任務設定',
   street_events: '街道活動',
+  street_mutes: '街道禁聲',
   ...financeTables,
   profiles: '成員',
   app_settings: '平台設定',
@@ -205,6 +206,7 @@ const fieldLabels: Record<string, string> = {
   allow_repeat: '中過獎的人也能抽',
   name_style: '大螢幕名字',
   claimed_at: '領獎',
+  until: '禁聲到',
 }
 
 const statusLabels: Record<string, Record<string, string>> = {
@@ -272,6 +274,7 @@ export interface AuditContext {
 const money = (v: unknown) => `NT$ ${Number(v ?? 0).toLocaleString('zh-TW')}`
 
 function fmt(field: string, v: unknown, table: string, ctx: AuditContext): string {
+  if (field === 'until' && !v) return '直到解除'
   if (v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0 && field !== 'attachments'))
     return '（空白）'
   if (field === 'status') return statusLabels[table]?.[String(v)] ?? String(v)
@@ -396,6 +399,7 @@ export function auditPath(e: AuditEntry): string | null {
       return `/equipment?item=${id}`
     case 'street_sounds':
     case 'street_events':
+    case 'street_mutes':
       return '/street'
     case 'shop_items':
     case 'shop_orders':
