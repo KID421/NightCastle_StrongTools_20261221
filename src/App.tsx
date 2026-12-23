@@ -45,6 +45,7 @@ const Street = lazy(() => import('./pages/Street'))
 const Works = lazy(() => import('./pages/Works'))
 const Coins = lazy(() => import('./pages/Coins'))
 const Me = lazy(() => import('./pages/Me'))
+const Resources = lazy(() => import('./pages/Resources'))
 const Insights = lazy(() => import('./pages/Insights'))
 
 const lazyPage = (el: React.ReactNode) => (
@@ -217,6 +218,7 @@ export default function App() {
         <Route path="coins" element={lazyPage(<Coins />)} />
         <Route path="me" element={lazyPage(<Me />)} />
         <Route path="members" element={profile.role === 'admin' ? <Members /> : <Navigate to="/" replace />} />
+        <Route path="resources" element={profile.role === 'admin' ? lazyPage(<Resources />) : <Navigate to="/" replace />} />
         <Route path="insights" element={profile.role === 'admin' ? lazyPage(<Insights />) : <Navigate to="/" replace />} />
         <Route path="settings" element={profile.role === 'admin' ? <Settings /> : <Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
