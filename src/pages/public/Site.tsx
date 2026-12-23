@@ -3,13 +3,9 @@ import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   CalendarDays,
-  Camera,
   Gamepad2,
-  Globe,
-  Mail,
   MapPin,
   Megaphone,
-  MessageCircle,
   Pencil,
   Play,
   Ticket,
@@ -21,21 +17,14 @@ import { colorHex } from '../../lib/colors'
 import { projectDates } from '../../lib/projects'
 import { announcements } from '../../lib/changelog'
 import { isSitePreview, normalizeBlocks, withSiteText, type Block } from '../../lib/site'
+import { siteLinks } from '../../lib/siteLinks'
 import { PHOTO_BUCKET, useSignedUrls } from '../../lib/receipts'
 import { useAuth } from '../../auth/AuthProvider'
+import BrandIcon from '../../components/BrandIcon'
 import RichContent from '../../components/RichContent'
 import SiteNav from '../../components/SiteNav'
 import BlockView, { siteImages } from './SiteBlocks'
 import { Cover, year, PostCard, UpdateList, type SiteData, type SiteDiscord, type SiteEvent, type SitePost } from './SiteCards'
-
-const linkInfo: { key: string; label: string; icon: typeof Globe }[] = [
-  { key: 'discord', label: 'Discord', icon: MessageCircle },
-  { key: 'instagram', label: 'Instagram', icon: Camera },
-  { key: 'facebook', label: 'Facebook', icon: Globe },
-  { key: 'youtube', label: 'YouTube', icon: Video },
-  { key: 'website', label: '網站', icon: Globe },
-  { key: 'email', label: 'Email', icon: Mail },
-]
 
 /** 官網共用外框：品牌、導覽、夥伴登入、頁尾 */
 export function SiteShell({
@@ -55,16 +44,16 @@ export function SiteShell({
       <main className="site-main">{children}</main>
       <footer className="site-foot">
         <div className="site-links">
-          {linkInfo
+          {siteLinks
             .filter((l) => links?.[l.key])
-            .map(({ key, label, icon: Icon }) => (
+            .map(({ key, label }) => (
               <a
                 key={key}
                 href={key === 'email' ? `mailto:${links![key]}` : links![key]}
                 target="_blank"
                 rel="noreferrer noopener"
               >
-                <Icon size={15} /> {label}
+                <BrandIcon name={key} size={15} /> {label}
               </a>
             ))}
         </div>

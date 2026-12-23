@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import GuildSettings from './settings/GuildSettings'
 import DiscordSyncSettings from './settings/DiscordSyncSettings'
 import SiteSettings from './settings/SiteSettings'
+import YoutubeSettings from './settings/YoutubeSettings'
 import SoundSettings from './settings/SoundSettings'
 import StreetEventSettings from './settings/StreetEventSettings'
 import InvoiceSettings from './settings/InvoiceSettings'
@@ -248,6 +249,7 @@ export default function Settings() {
       <GuildSettings />
       <DiscordSyncSettings />
       <SiteSettings />
+      <YoutubeSettings />
       <SoundSettings />
       <StreetEventSettings />
       <InvoiceSettings />

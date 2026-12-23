@@ -19,7 +19,7 @@ export default function PrivacyPage() {
       </Link>
       <article className="site-legal">
         <h1>隱私權政策</h1>
-        <p className="muted">最後更新：2026 年 12 月 23 日</p>
+        <p className="muted">最後更新：2026 年 12 月 24 日</p>
         <p>這個網站和夜城的 Discord 機器人由夜城社群營運。以下說明我們會留下哪些資料、用在哪裡，以及怎麼要求刪除。</p>
 
         <h2>用 Discord 登入時</h2>
@@ -63,7 +63,19 @@ export default function PrivacyPage() {
 
         <h2>資料放在哪裡、會給誰</h2>
         <p>
-          資料存放在 Supabase，網站由 GitHub Pages 提供，付款與發票由綠界科技處理，工具人 AI 的回答由 Groq 產生，字型由 Google Fonts 提供，文章裡的影片由 YouTube 播放，部分頭像與活動圖片直接從 Discord 載入。你的瀏覽器連到這些服務時，它們會看到你的 IP 位址。我們不出售資料，也不會提供給廣告商。平台資料依身分限制讀取，後台資料只有夜城的夥伴與管理員看得到。
+          資料存放在 Supabase，網站由 GitHub Pages 提供，付款與發票由綠界科技處理，工具人 AI 的回答由 Groq 產生，字型由 Google Fonts 提供，影片與影片縮圖由 YouTube 提供，部分頭像與活動圖片直接從 Discord 載入。你的瀏覽器連到這些服務時，它們會看到你的 IP 位址。我們不出售資料，也不會提供給廣告商。平台資料依身分限制讀取，後台資料只有夜城的夥伴與管理員看得到。
+        </p>
+
+        <p>
+          官網的熱門影片使用 YouTube API 服務，只讀取夜城頻道的公開影片與觀看次數，不讀取訪客的 YouTube 資料。播放影片時適用{' '}
+          <a className="link" href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer noopener">
+            YouTube 服務條款
+          </a>
+          與{' '}
+          <a className="link" href="https://policies.google.com/privacy" target="_blank" rel="noreferrer noopener">
+            Google 隱私權政策
+          </a>
+          。
         </p>
 
         <h2>查詢、更正或刪除</h2>

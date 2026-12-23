@@ -137,7 +137,7 @@ function Items({ block, patch }: { block: Block; patch: Patch }) {
   )
 }
 
-const limits: Partial<Record<Block['type'], number>> = { upcoming: 0, polls: 0, surveys: 0, works: 6, posts: 0, past: 0, updates: 3 }
+const limits: Partial<Record<Block['type'], number>> = { upcoming: 0, videos: 6, polls: 0, surveys: 0, works: 6, posts: 0, past: 0, updates: 3 }
 
 /** 右側面板：選取區塊的設定 */
 export default function Inspector({ block: b, patch, onMove }: { block: Block; patch: Patch; onMove: (d: -1 | 1) => void }) {
