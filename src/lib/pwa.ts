@@ -26,7 +26,18 @@ export const isStandalone = () =>
 export const isIOS = () =>
   /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
-/** 是否能顯示「安裝 App」：Android／電腦 Chrome 用原生安裝視窗，iPhone 顯示操作說明 */
+const isAndroid = () => /android/i.test(navigator.userAgent)
+
+/** LINE、Discord、Facebook、Instagram 等 App 的內建瀏覽器，不能加到主畫面 */
+const isInApp = () => /\bLine\/|Discord|FBAN|FBAV|Instagram|; wv\)/i.test(navigator.userAgent)
+
+export type InstallGuide = 'in-app' | 'ios' | 'android'
+
+/**
+ * 是否能顯示「安裝 App」：瀏覽器有提供原生安裝視窗就用它。
+ * Chrome 在關掉過安裝視窗、裝過 App 等情況不會提供，iPhone 則從來沒有，
+ * 所以手機上一律保留按鈕，改成顯示操作說明。
+ */
 export function useInstall() {
   const [, force] = useState(0)
   useEffect(() => {
@@ -34,10 +45,12 @@ export function useInstall() {
     listeners.add(l)
     return () => void listeners.delete(l)
   }, [])
-  const standalone = isStandalone()
+  const canPrompt = !isStandalone() && deferred !== null
+  const guide: InstallGuide = isInApp() ? 'in-app' : isIOS() ? 'ios' : 'android'
   return {
-    canPrompt: !standalone && deferred !== null,
-    iosHint: !standalone && deferred === null && isIOS(),
+    canPrompt,
+    available: canPrompt || (!isStandalone() && (isIOS() || isAndroid())),
+    guide,
     install: async () => {
       if (!deferred) return false
       await deferred.prompt()

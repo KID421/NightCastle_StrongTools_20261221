@@ -3,7 +3,6 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   LogOut,
   Coins,
-  Share,
   Smartphone,
   Ticket,
   Menu,
@@ -12,6 +11,8 @@ import {
 } from 'lucide-react'
 import NotificationBell, { useNotifications } from './NotificationBell'
 import CommandPalette from './CommandPalette'
+import InstallHelp from './InstallHelp'
+import UpdateBanner from './UpdateBanner'
 import { useAuth } from '../auth/AuthProvider'
 import Avatar from './Avatar'
 import { useInstall } from '../lib/pwa'
@@ -24,7 +25,7 @@ import { featuresFor } from '../lib/nav'
 export default function Layout() {
   const { profile, signOut } = useAuth()
   const [open, setOpen] = useState(false)
-  const [iosHelp, setIosHelp] = useState(false)
+  const [installHelp, setInstallHelp] = useState(false)
   const pwa = useInstall()
   const newVersion = useNewVersion()
   const location = useLocation()
@@ -108,8 +109,16 @@ export default function Layout() {
             公開官網
           </Link>
         </nav>
-        {(pwa.canPrompt || pwa.iosHint) && (
-          <button className="install-btn" onClick={() => (pwa.canPrompt ? void pwa.install() : setIosHelp(true))}>
+        {pwa.available && (
+          <button
+            className="install-btn"
+            onClick={() => {
+              if (pwa.canPrompt) return void pwa.install()
+              // 選單會蓋住說明視窗，先收起來
+              setOpen(false)
+              setInstallHelp(true)
+            }}
+          >
             <Smartphone size={16} /> 安裝到手機主畫面
           </button>
         )}
@@ -141,26 +150,8 @@ export default function Layout() {
         <Outlet context={online} />
       </main>
       <CommandPalette open={search.open} initial={search.q} onClose={() => setSearch({ open: false, q: '' })} />
-      {iosHelp && (
-        <div className="modal-backdrop" onClick={() => setIosHelp(false)}>
-          <div className="modal ios-help" onClick={(e) => e.stopPropagation()}>
-            <h3>加到 iPhone 主畫面</h3>
-            <ol>
-              <li>
-                用 <strong>Safari</strong> 打開這個網站（LINE、Discord 內建瀏覽器不行）。
-              </li>
-              <li>
-                點下方的「分享」按鈕 <Share size={15} />。
-              </li>
-              <li>往下滑，選「加入主畫面」，再按「新增」。</li>
-            </ol>
-            <p className="muted small-text">之後從主畫面的「夜城工具人」圖示打開，就會像 App 一樣全螢幕使用。</p>
-            <div className="modal-actions">
-              <button onClick={() => setIosHelp(false)}>知道了</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {installHelp && <InstallHelp guide={pwa.guide} onClose={() => setInstallHelp(false)} />}
+      <UpdateBanner />
     </div>
   )
 }

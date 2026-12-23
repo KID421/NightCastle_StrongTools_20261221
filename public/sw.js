@@ -22,10 +22,13 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url)
   if (req.method !== 'GET' || url.origin !== self.location.origin) return
 
-  // 頁面：先走網路（確保拿到最新版本），離線時用快取
+  // 版本檢查一定要問伺服器，不經過快取
+  if (url.pathname.endsWith('/version.json')) return
+
+  // 頁面：先走網路並略過瀏覽器快取（確保拿到最新版本），離線時用快取
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
           const copy = res.clone()
           caches.open(CACHE).then((c) => c.put('./index.html', copy))
