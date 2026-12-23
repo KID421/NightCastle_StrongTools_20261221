@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { CalendarClock, Clock, Flame, MapPin, RotateCcw, Smartphone, Star, Users, WifiOff } from 'lucide-react'
+import { CalendarClock, Clock, Flame, MapPin, RotateCcw, Smartphone, Star, Users, VolumeX, WifiOff } from 'lucide-react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
@@ -10,10 +10,12 @@ import { duration, formatDateTime } from '../lib/date'
 import { useStreetRecorder } from '../lib/streetStats'
 import { useStreetLooks } from '../lib/streetLooks'
 import { useStreetEvent } from '../lib/streetEvent'
+import { useStreetMutes } from '../lib/streetMutes'
 import { freshText, syncBadges } from '../lib/badges'
 import { playSound, useStreetSounds, type StreetSound } from '../lib/sounds'
 import SausageBoard from '../components/SausageBoard'
 import SoundBoard from '../components/SoundBoard'
+import StreetMuteDialog from '../components/StreetMuteDialog'
 import { JumpButton, Joystick, StreetHud, useMedia } from '../components/StreetTouch'
 import { createStreet, parseMove, COMBO_MS, EMOTES, FEAST_COMBO, STAR_TOTAL, type Person, type Street as Game } from '../lib/street'
 
@@ -47,6 +49,10 @@ export default function Street() {
   const { looks, reload: reloadLooks } = useStreetLooks()
   const { live, next, roast } = useStreetEvent()
   const [near, setNear] = useState(false)
+  const admin = profile!.role === 'admin'
+  const { mutes, muted, error: muteError, reload: reloadMutes } = useStreetMutes()
+  const myMute = mutes.find((m) => m.user_id === me)
+  const [muting, setMuting] = useState<string | null>(null) // 開著禁聲視窗；內容是先選好的人，空字串＝還沒選
   const { sounds, error: soundError } = useStreetSounds()
   const active = useMemo(() => sounds?.filter((s) => s.active) ?? null, [sounds])
   const activeRef = useRef<StreetSound[]>([])
@@ -74,6 +80,14 @@ export default function Street() {
       clearTimeout(lookTimer)
       lookTimer = setTimeout(() => void reloadLooks(), 1000 + Math.random() * 1000)
     }
+    // 管理員改了禁聲名單：錯開重讀，避免大家同時查詢
+    let muteTimer: ReturnType<typeof setTimeout> | undefined
+    const refreshMutes = () => {
+      muteTimer ??= setTimeout(() => {
+        muteTimer = undefined
+        void reloadMutes()
+      }, Math.random() * 1000)
+    }
     const leave = joinPrivate(
       'nc-street',
       me,
@@ -91,23 +105,25 @@ export default function Street() {
             refreshLooks()
           })
           .on('broadcast', { event: 'look' }, refreshLooks)
+          .on('broadcast', { event: 'mute' }, refreshMutes)
           .on('broadcast', { event: 'move' }, ({ payload }) => {
             const move = parseMove(payload)
             if (move && typeof payload.id === 'string') g.receiveMove(payload.id, move)
           })
           .on('broadcast', { event: 'emote' }, ({ payload }) => {
-            if (typeof payload?.id === 'string') g.receiveEmote(payload.id, payload.i)
+            if (typeof payload?.id === 'string' && !muted.current.has(payload.id)) g.receiveEmote(payload.id, payload.i)
           })
           .on('broadcast', { event: 'feast' }, ({ payload }) => {
             // 100 連擊不可能這麼快再來一次，太密集的不理會
             const id = payload?.id
-            if (typeof id !== 'string' || id === me || Date.now() - (feasts.get(id) ?? 0) < 5000) return
+            if (typeof id !== 'string' || id === me || muted.current.has(id)) return
+            if (Date.now() - (feasts.get(id) ?? 0) < 5000) return
             feasts.set(id, Date.now())
             g.feast()
           })
           .on('broadcast', { event: 'sound' }, ({ payload }) => {
             const { id, n, s } = (payload ?? {}) as { id?: unknown; n?: unknown; s?: unknown }
-            if (typeof id !== 'string' || id === me || !Array.isArray(s)) return
+            if (typeof id !== 'string' || id === me || muted.current.has(id) || !Array.isArray(s)) return
             // 只播後台清單裡的語音，每次最多 3 下
             const list = s
               .slice(-3)
@@ -127,12 +143,13 @@ export default function Street() {
     return () => {
       timers.forEach(clearTimeout)
       clearTimeout(lookTimer)
+      clearTimeout(muteTimer)
       channel.current = null
       leave()
       g.destroy()
       game.current = null
     }
-  }, [me, eat, roast, reloadLooks])
+  }, [me, eat, roast, reloadLooks, reloadMutes, muted])
 
   // 限時活動；巨大香腸烤好的那一刻，全街一起進入香腸時刻
   const roasting = useRef<string | null>(null)
@@ -203,13 +220,38 @@ export default function Street() {
     const { left, right } = held.current
     game.current?.setDir(left === right ? 0 : left ? -1 : 1)
   }
+  // 被禁聲時按語音或表情：提醒一下，連按不重複跳
+  const warnedAt = useRef(-Infinity)
+  const silenced = useCallback(() => {
+    if (!muted.current.has(me)) return false
+    if (performance.now() - warnedAt.current > 4000) {
+      warnedAt.current = performance.now()
+      toast('你目前被禁聲，不能播語音和發表情', 'error')
+    }
+    return true
+  }, [me, muted, toast])
+  const wasMuted = useRef(false)
+  useEffect(() => {
+    if (!!myMute === wasMuted.current) return
+    wasMuted.current = !!myMute
+    if (myMute) toast('你被管理員禁聲了，還是可以在街上走動', 'info')
+    else toast('禁聲結束，可以播語音和發表情了')
+  }, [myMute, toast])
+  const mutesChanged = async () => {
+    void channel.current?.send({ type: 'broadcast', event: 'mute', payload: {} })
+    await reloadMutes()
+  }
+  const closeMuting = useCallback(() => setMuting(null), [])
+
   const emote = (i: number) => {
+    if (silenced()) return
     game.current?.emote(i)
     void channel.current?.send({ type: 'broadcast', event: 'emote', payload: { id: me, i } })
   }
 
   const shout = useCallback(
     (s: StreetSound) => {
+      if (silenced()) return
       const c = combo.current
       const now = Date.now()
       c.n = now - c.at < COMBO_MS ? c.n + 1 : 1
@@ -230,7 +272,7 @@ export default function Street() {
       }
       c.timer ??= setTimeout(flush, Math.max(0, c.sentAt + SOUND_GAP - now))
     },
-    [me, toast],
+    [me, toast, silenced],
   )
   useEffect(() => {
     const c = combo.current
@@ -359,6 +401,13 @@ export default function Street() {
           <WifiOff size={15} /> 多人連線還沒開啟（請管理員先執行 0029 的 SQL），目前可以自己先逛逛。
         </p>
       )}
+      {myMute && (
+        <p className="street-note">
+          <VolumeX size={15} /> 你被管理員禁聲
+          {myMute.until ? `到 ${formatDateTime(myMute.until)}` : '，直到管理員解除'}，暫時不能播語音和發表情。
+          {myMute.reason && `原因：${myMute.reason}`}
+        </p>
+      )}
       {!live && next && (
         <p className="street-note next">
           <CalendarClock size={15} /> 下一場活動：{next.name}，{formatDateTime(next.starts_at)} 開始
@@ -409,24 +458,44 @@ export default function Street() {
         </div>
       </div>
 
-      <SoundBoard sounds={active} error={soundError} admin={profile!.role === 'admin'} onPlay={shout} />
+      <SoundBoard sounds={active} error={soundError} admin={admin} onPlay={shout} />
 
       <div className="street-people">
         <Users size={15} className="muted" />
         {state === 'joining' && <span className="muted">連線中…</span>}
         <span className="chip on">{nameOf(me)}（你）</span>
-        {others.map((id) => (
-          <span key={id} className="chip on">
-            {nameOf(id)}
-          </span>
-        ))}
-        {idle.map((id) => (
-          <span key={id} className="chip" title="在線，但沒有在街上">
-            💤 {nameOf(id)}
-          </span>
-        ))}
+        {[...others, ...idle].map((id) => {
+          const here = others.includes(id)
+          const cls = `chip ${here ? 'on' : ''}`
+          const text = `${here ? '' : '💤 '}${nameOf(id)}`
+          return admin ? (
+            <button key={id} className={cls} title="禁聲或解除" onClick={() => setMuting(id)}>
+              {mutes.some((m) => m.user_id === id) && '🔇 '}
+              {text}
+            </button>
+          ) : (
+            <span key={id} className={cls} title={here ? undefined : '在線，但沒有在街上'}>
+              {text}
+            </span>
+          )
+        })}
         {state === 'joined' && !others.length && !idle.length && <span className="muted">目前只有你在線</span>}
+        {admin && (
+          <button className="ghost small mute-open" onClick={() => setMuting('')}>
+            <VolumeX size={14} /> 禁聲{mutes.length > 0 && `（${mutes.length}）`}
+          </button>
+        )}
       </div>
+      {muting !== null && (
+        <StreetMuteDialog
+          target={muting}
+          online={online}
+          mutes={mutes}
+          loadError={muteError}
+          onChanged={mutesChanged}
+          onClose={closeMuting}
+        />
+      )}
 
       <SausageBoard />
     </div>
