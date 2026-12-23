@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import GuildSettings from './settings/GuildSettings'
 import DiscordSyncSettings from './settings/DiscordSyncSettings'
-import MediaFolderSettings from './settings/MediaFolderSettings'
 import SiteSettings from './settings/SiteSettings'
 import SoundSettings from './settings/SoundSettings'
 import StreetEventSettings from './settings/StreetEventSettings'
@@ -246,7 +245,6 @@ export default function Settings() {
         </p>
       </div>
 
-      <MediaFolderSettings />
       <GuildSettings />
       <DiscordSyncSettings />
       <SiteSettings />

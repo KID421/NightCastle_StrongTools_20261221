@@ -132,8 +132,6 @@ fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: colu
 /* 選單項目多時只捲動中間，帳號、安裝按鈕與版本固定在底部；左右外推是為了不裁到目前頁面的標示線 */
 .sidebar nav { display: flex; flex-direction: column; gap: 2px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; margin: 0 -0.75rem; padding: 0 0.75rem; }
 .sidebar nav > *, .sidebar > :not(nav) { flex-shrink: 0; }
-.nav-ext { margin-left: auto; color: var(--faint); }
-.nav-hint { margin-left: auto; font-size: 0.72rem; color: var(--faint); }
 .nav-label { font-size: 0.72rem; color: var(--faint); padding: 0 0.6rem 0.4rem; letter-spacing: 0.08em; }
 .sidebar nav a { color: var(--muted); padding: 0.5rem 0.6rem; border-radius: 8px; display: flex; align-items: center; gap: 0.6rem; font-weight: 500; transition: background 0.15s, color 0.15s; position: relative; }
 .sidebar nav a:hover { background: var(--hover); color: var(--text); }
@@ -1979,3 +1977,18 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
   .shop-pending { flex-wrap: wrap; }
   .shop-pending .coin-entry { flex: 1 1 70%; }
 }
+
+/* ---------- 資料區 ---------- */
+.res-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 22%; background: var(--accent-soft); color: var(--accent); line-height: 1; overflow: hidden; }
+.res-icon img { width: 100%; height: 100%; object-fit: contain; }
+.res-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.9rem; margin-bottom: 1rem; }
+.res-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.75rem; padding: 1.3rem 0.75rem 1.1rem; text-align: center; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; transition: background 0.15s, border-color 0.15s; }
+.res-card:hover { background: var(--hover); border-color: var(--line-2); }
+.res-name { font-weight: 500; line-height: 1.4; max-width: 100%; overflow-wrap: anywhere; }
+.res-ext { position: absolute; top: 0.6rem; right: 0.6rem; color: var(--faint); }
+.res-list { list-style: none; margin: 0 0 1rem; padding: 0.35rem 0.75rem; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.res-list li { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0; }
+.res-list li + li { border-top: 1px solid var(--line); }
+.res-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.res-row-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) { .res-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 0.6rem; } }

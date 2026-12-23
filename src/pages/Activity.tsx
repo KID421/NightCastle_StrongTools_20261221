@@ -103,7 +103,7 @@ export default function Activity() {
         <select value={table} onChange={(e) => setTable(e.target.value)} aria-label="項目">
           <option value="">所有項目</option>
           {Object.entries(auditTables)
-            .filter(([k]) => k !== 'notify_settings' || profile?.role === 'admin')
+            .filter(([k]) => !['notify_settings', 'resource_links'].includes(k) || profile?.role === 'admin')
             .map(([k, v]) => (
               <option key={k} value={k}>
                 {v}

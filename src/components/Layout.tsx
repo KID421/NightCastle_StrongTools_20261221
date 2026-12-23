@@ -5,7 +5,6 @@ import {
   CalendarDays,
   ChartColumn,
   CheckSquare,
-  ExternalLink,
   FolderKanban,
   FolderOpen,
   Gamepad2,
@@ -34,7 +33,6 @@ import Avatar from './Avatar'
 import { useInstall } from '../lib/pwa'
 import { useOnline } from '../lib/online'
 import { APP_VERSION, useNewVersion } from '../lib/version'
-import { useMediaFolder } from '../lib/mediaFolder'
 import { coinText, useCoinBalance } from '../lib/coins'
 import { roleLabel } from '../lib/members'
 
@@ -87,12 +85,11 @@ export default function Layout() {
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
 
   const guest = profile?.role === 'guest'
-  const admin = profile?.role === 'admin'
-  const mediaFolder = useMediaFolder(admin)
   const nav = [
     ...(guest ? links.filter((l) => ['/news', '/polls', '/surveys', '/works', '/street', '/coins'].includes(l.to)) : links),
-    ...(admin
+    ...(profile?.role === 'admin'
       ? [
+          { to: '/resources', label: '資料區', icon: FolderOpen },
           { to: '/insights', label: '數據洞察', icon: ChartColumn },
           { to: '/members', label: '成員管理', icon: Users },
           { to: '/settings', label: '通知設定', icon: Bell },
@@ -143,20 +140,6 @@ export default function Layout() {
               )}
             </NavLink>
           ))}
-          {admin &&
-            (mediaFolder ? (
-              <a href={mediaFolder} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>
-                <FolderOpen size={17} />
-                活動雲端
-                <ExternalLink size={13} className="nav-ext" aria-label="另開分頁" />
-              </a>
-            ) : (
-              <Link to="/settings" state={{ focus: 'media-folder' }} onClick={() => setOpen(false)}>
-                <FolderOpen size={17} />
-                活動雲端
-                <span className="nav-hint">待設定</span>
-              </Link>
-            ))}
           <div className="nav-label">對外</div>
           <Link to="/my">
             <Ticket size={17} />
