@@ -53,7 +53,7 @@ export default function SettingsTab() {
       <label>
         <span className="prop-label">全站每天幾題{used !== null && `（今天用了 ${used} 題）`}</span>
         <input type="number" required min={1} max={10000} value={s.total_daily} onChange={(e) => setS({ ...s, total_daily: e.target.valueAsNumber || 1 })} />
-        <small className="muted">Groq 免費方案每個模型每天最多 100 次，預設用兩個模型。資料越長越快用完，建議維持 120 題左右。</small>
+        <small className="muted">Groq 免費方案每個模型每天最多 100 次，預設用兩個模型。資料越長越快用完，建議維持 120 題左右。用完後，工具人 AI 和寵物聊天都會停用到台灣時間午夜 12 點。</small>
       </label>
       <label>
         <span className="prop-label">回答方式（選填）</span>

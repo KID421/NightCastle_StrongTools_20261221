@@ -1,17 +1,19 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Bot, MessageSquarePlus, SendHorizontal, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react'
 import {
   aiAudiences,
+  aiStop,
   askAssistant,
   currentConversation,
   MAX_QUESTION,
   newConversation,
   type AiAudience,
+  useAiUsage,
   type AiQuestion,
-  type AiUsage,
 } from '../../lib/assistant'
 import { supabase } from '../../lib/supabase'
 import { useUI } from '../../lib/ui'
+import AiUsageBar from './AiUsageBar'
 import AnswerText from './AnswerText'
 
 const examples = ['你可以回答哪些問題？', '最近有什麼活動？', '要怎麼加入夜城 Discord？']
@@ -20,19 +22,12 @@ export default function AskTab({ admin }: { admin: boolean }) {
   const { toast, confirm } = useUI()
   const [conversation, setConversation] = useState(currentConversation)
   const [list, setList] = useState<AiQuestion[] | null>(null)
-  const [usage, setUsage] = useState<AiUsage | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const { usage, error, reload } = useAiUsage()
   const [text, setText] = useState('')
   const [asking, setAsking] = useState<string | null>(null)
   const [as, setAs] = useState<AiAudience>('admin')
   const end = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
-
-  const loadUsage = useCallback(async () => {
-    const { data, error } = await supabase.rpc('ai_status')
-    if (error) setError(error.code === 'PGRST202' ? '工具人 AI 還沒啟用（管理員請先執行 0052 的 SQL）' : `讀取失敗：${error.message}`)
-    else setUsage(data as AiUsage)
-  }, [])
 
   useEffect(() => {
     void supabase
@@ -45,15 +40,15 @@ export default function AskTab({ admin }: { admin: boolean }) {
       .then(({ data }) => setList(((data as AiQuestion[] | null) ?? []).reverse()))
   }, [conversation])
   useEffect(() => {
-    void Promise.resolve().then(loadUsage)
-  }, [loadUsage])
-  useEffect(() => {
     if (list?.length || asking) end.current?.scrollIntoView({ block: 'end' })
   }, [list, asking])
 
+  const stop = usage && aiStop(usage)
+  const off = stop !== null
+
   const ask = async (raw: string) => {
     const question = raw.trim()
-    if (!question || asking) return
+    if (!question || asking || off) return
     setText('')
     setAsking(question)
     try {
@@ -65,7 +60,7 @@ export default function AskTab({ admin }: { admin: boolean }) {
       toast((e as Error).message, 'error')
     }
     setAsking(null)
-    void loadUsage()
+    void reload()
     input.current?.focus()
   }
 
@@ -96,11 +91,11 @@ export default function AskTab({ admin }: { admin: boolean }) {
     start()
   }
 
-  if (error) return <p className="error">{error}</p>
+  // 之前讀到過就先沿用，暫時斷線時不要把對話整個換成錯誤
+  if (error && !usage)
+    return <p className="error">{error.code === 'PGRST202' ? '工具人 AI 還沒啟用（管理員請先執行 0052 的 SQL）' : `讀取失敗：${error.message}`}</p>
   if (!list || !usage) return <div className="skeleton" style={{ height: 320 }} />
 
-  const left = usage.limit === null ? null : Math.max(0, usage.limit - usage.used)
-  const off = !usage.enabled || left === 0
 
   return (
     <div className="ai-chat">
@@ -156,6 +151,7 @@ export default function AskTab({ admin }: { admin: boolean }) {
           void ask(text)
         }}
       >
+        <AiUsageBar usage={usage} />
         <div className="ai-input">
           <textarea
             ref={input}
@@ -164,7 +160,7 @@ export default function AskTab({ admin }: { admin: boolean }) {
             value={text}
             disabled={off}
             aria-label="問題"
-            placeholder={!usage.enabled ? '工具人 AI 目前暫停使用' : left === 0 ? '今天的提問次數用完了，明天再來' : '輸入問題'}
+            placeholder={off ? 'AI 目前停用' : '輸入問題'}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               // 注音、拼音選字時的 Enter 不送出
@@ -179,7 +175,6 @@ export default function AskTab({ admin }: { admin: boolean }) {
           </button>
         </div>
         <div className="ai-tools">
-          {left !== null && <span className="muted">今天還能問 {left} 題</span>}
           {admin && (
             <label className="muted">
               用

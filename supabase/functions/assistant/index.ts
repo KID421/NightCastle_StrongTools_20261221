@@ -169,7 +169,9 @@ async function complete(messages: Any[]): Promise<string> {
   const { baseUrl, apiKey, models } = config()
   let limited = false
   let wait = Infinity
+  let allLimited = false
   for (let round = 0; round < 2; round++) {
+    let refused = 0
     for (const model of models) {
       let res: Response
       try {
@@ -200,13 +202,17 @@ async function complete(messages: Any[]): Promise<string> {
       if (res.status === 401 || res.status === 403) throw new HttpError(502, 'AI 的 API Key 不正確或沒有權限，請管理員到 Supabase 的 Edge Functions → Secrets 更新')
       if (res.status === 429) {
         limited = true
+        refused++
         wait = Math.min(wait, Number(res.headers.get('retry-after') ?? 60) || 60)
       }
     }
+    allLimited = refused === models.length
     // 只是一分鐘內太多人問：等得到就等一下再試一輪
     if (round === 0 && limited && wait <= 10) await sleep(wait * 1000 + 200)
     else break
   }
+  // 每個模型的每日額度都用完了：先停用，畫面會顯示什麼時候恢復（需要 0055）
+  if (allLimited && wait > 300) await rpc('ai_pause', { p_seconds: Math.ceil(wait) }).catch((e) => console.error('ai_pause', e))
   throw limited
     ? new HttpError(429, wait > 300 ? '今天的免費 AI 額度用完了，請晚點再來問' : '現在問的人比較多，請過一分鐘再試')
     : new HttpError(502, 'AI 暫時沒有回應，請稍後再試')

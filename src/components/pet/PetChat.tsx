@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Cookie, Hand, Maximize2, Music, Pencil, SendHorizontal, X } from 'lucide-react'
+import AiUsageBar from '../../pages/assistant/AiUsageBar'
 import AnswerText from '../../pages/assistant/AnswerText'
-import { askAssistant, currentConversation, MAX_QUESTION, type AiQuestion, type AiUsage } from '../../lib/assistant'
+import { aiStop, askAssistant, currentConversation, MAX_QUESTION, useAiUsage, type AiQuestion } from '../../lib/assistant'
 import { cleanPetName, MAX_PET_NAME, setPetPrefs, usePetPrefs } from '../../lib/pet'
 import { supabase } from '../../lib/supabase'
 import type { PetAct } from './engine'
@@ -36,21 +37,14 @@ export default function PetChat({
   const { name } = usePetPrefs()
   const [conversation] = useState(currentConversation)
   const [list, setList] = useState<Turn[]>([])
-  const [usage, setUsage] = useState<AiUsage | null>(null)
+  const { usage, error: usageError, reload } = useAiUsage(open)
   const [error, setError] = useState<string | null>(null)
-  const [blocked, setBlocked] = useState<string | null>(null)
   const [text, setText] = useState('')
   const [asking, setAsking] = useState<string | null>(null)
   const [renaming, setRenaming] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
   const log = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
-
-  const loadUsage = useCallback(async () => {
-    const { data, error } = await supabase.rpc('ai_status')
-    if (error) setBlocked('我還不會聊天，等管理員啟用工具人 AI。現在可以先摸摸我')
-    else setUsage(data as AiUsage)
-  }, [])
 
   useEffect(() => {
     void supabase
@@ -61,8 +55,7 @@ export default function PetChat({
       .order('created_at', { ascending: false })
       .limit(10)
       .then(({ data }) => setList((l) => [...((data as Turn[] | null) ?? []).reverse().filter((d) => !l.some((x) => x.id === d.id)), ...l]))
-    void Promise.resolve().then(loadUsage)
-  }, [conversation, loadUsage])
+  }, [conversation])
 
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight })
@@ -102,8 +95,8 @@ export default function PetChat({
     }
   }, [open])
 
-  const left = !usage || usage.limit === null ? null : Math.max(0, usage.limit - usage.used)
-  const off = blocked ?? (usage && !usage.enabled ? '工具人 AI 目前暫停使用，先陪我玩吧' : left === 0 ? '今天聊天的次數用完了，明天再聊' : null)
+  const stop = usage && aiStop(usage)
+  const off = usage ? (stop ? '現在不能聊天，還是可以跟我玩' : null) : usageError ? '我還不會聊天，等管理員啟用工具人 AI。現在可以先摸摸我' : null
 
   const ask = async (raw: string) => {
     const question = raw.trim()
@@ -122,7 +115,7 @@ export default function PetChat({
     }
     onThinking(false)
     setAsking(null)
-    void loadUsage()
+    void reload()
   }
 
   const rename = (e: FormEvent<HTMLFormElement>) => {
@@ -195,6 +188,7 @@ export default function PetChat({
         ))}
       </div>
 
+      {usage && <AiUsageBar usage={usage} />}
       {off ? (
         <p className="muted small-text pet-off">{off}</p>
       ) : (
@@ -225,9 +219,7 @@ export default function PetChat({
               <SendHorizontal size={17} />
             </button>
           </div>
-          <small className="muted">
-            {left !== null && `今天還能聊 ${left} 句。`}內容會送到外部 AI（Groq），請不要輸入個資。
-          </small>
+          <small className="muted">內容會送到外部 AI（Groq），請不要輸入個資。</small>
         </form>
       )}
     </div>
