@@ -2030,6 +2030,10 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 .ai-input { display: flex; align-items: flex-end; gap: 0.5rem; }
 .ai-input textarea { flex: 1; min-width: 0; resize: none; field-sizing: content; min-height: 44px; max-height: 9rem; padding: 0.65rem 0.8rem; }
 .ai-input button { height: 44px; width: 44px; padding: 0; flex: none; }
+.ai-usage { display: grid; gap: 0.25rem; font-size: 0.85rem; }
+.ai-usage p { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.75rem; }
+.ai-usage .meter-track { margin: 0; }
+.ai-usage .ai-stop { color: var(--warn); }
 .ai-tools { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 0.85rem; }
 .ai-tools select { margin: 0 0.35rem; padding: 0.2rem 0.4rem; }
 .ai-note { margin-bottom: 1rem; }
