@@ -9,6 +9,7 @@ export const builtinTypes = [
   'events_street',
   'about',
   'upcoming',
+  'videos',
   'polls',
   'surveys',
   'works',
@@ -17,6 +18,7 @@ export const builtinTypes = [
   'posts',
   'past',
   'updates',
+  'social',
 ] as const
 /** 自訂區塊：可以加很多個 */
 export const customTypes = ['text', 'image', 'split', 'cards', 'gallery', 'video', 'cta', 'faq', 'divider'] as const

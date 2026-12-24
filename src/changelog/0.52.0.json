@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-24",
+  "pr": 51,
+  "title": "YouTube 熱門影片與社群連結",
+  "items": [
+    { "kind": "new", "text": "官網首頁新增「熱門影片」：每天讀取夜城 YouTube 頻道，列出觀看次數最多的影片，點了直接播放" },
+    { "kind": "new", "text": "官網首頁新增「追蹤夜城」，集合 Discord、YouTube、Instagram、Threads（脆）、Facebook 與巴哈姆特連結，沒填的不會顯示" },
+    { "kind": "improve", "text": "官網設定可以填 Threads 和巴哈姆特連結，頁尾改用各平台的圖示" }
+  ],
+  "announce": {
+    "title": "夜城 YouTube 熱門影片上首頁",
+    "text": "首頁可以直接看夜城頻道的熱門影片，也能找到夜城所有的社群連結。"
+  }
+}

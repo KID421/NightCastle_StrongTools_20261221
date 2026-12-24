@@ -12,6 +12,7 @@ import {
   Megaphone,
   Menu,
   MessageCircle,
+  MonitorPlay,
   Newspaper,
   Ticket,
   Vote,
@@ -42,6 +43,7 @@ const primary: NavItem[] = [
 const more: NavItem[] = [
   { label: '關於我們', icon: Info, section: 'about' },
   { label: '問卷調查', icon: ClipboardList, section: 'surveys' },
+  { label: 'YouTube 影片', icon: MonitorPlay, section: 'videos' },
   { label: '最新文章', icon: Newspaper, section: 'posts' },
   { label: '活動回顧', icon: History, section: 'past' },
   { label: '版本更新', icon: Megaphone, to: '/site/updates' },

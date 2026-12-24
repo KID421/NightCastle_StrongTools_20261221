@@ -5,12 +5,15 @@ import { isStaff } from '../../lib/supabase'
 import { announcements } from '../../lib/changelog'
 import { PHOTO_BUCKET } from '../../lib/receipts'
 import { blockImages, isBuiltin, siteHref, type Block, type BlockItem } from '../../lib/site'
+import { siteLinks } from '../../lib/siteLinks'
 import { youtubeEmbed } from '../../lib/works'
 import { useAuth } from '../../auth/AuthProvider'
+import BrandIcon from '../../components/BrandIcon'
 import CoverPicker from '../../components/CoverPicker'
 import MemberLink from '../../components/MemberLink'
 import RichContent from '../../components/RichContent'
 import SausageBoard from '../../components/SausageBoard'
+import SiteVideos from '../../components/SiteVideos'
 import SiteWorks from '../../components/SiteWorks'
 import StreetEventBoard from '../../components/StreetEventBoard'
 import { DiscordEventCard, EventCard, PollCard, PostCard, SurveyCard, UpdateList, type SiteData, type SiteDiscord } from './SiteCards'
@@ -308,6 +311,16 @@ function BlockBody({ block: b, data, discord, urls, afterHero, edit }: BlockProp
       )
     }
 
+    case 'videos':
+      return (
+        <SiteVideos
+          title={title}
+          limit={b.limit}
+          channel={data.links.youtube}
+          empty={nothing('熱門影片', '還不能顯示影片：請先執行 0054_youtube 的 SQL', <BrandIcon name="youtube" size={22} />)}
+        />
+      )
+
     case 'polls': {
       const icon = <Vote size={20} />
       if (data.polls?.length)
@@ -421,6 +434,29 @@ function BlockBody({ block: b, data, discord, urls, afterHero, edit }: BlockProp
               看全部更新 <ArrowRight size={14} />
             </Link>
           )}
+        </section>
+      )
+    }
+
+    case 'social': {
+      const links = siteLinks.filter((l) => l.social && data.links[l.key])
+      if (!links.length) return nothing('追蹤夜城', '還沒填社群連結，請到「通知設定」的公開官網填寫')
+      return (
+        <section className="site-section" id="social">
+          {heading('追蹤夜城')}
+          <div className="site-social">
+            {links.map((l) => (
+              <a key={l.key} href={data.links[l.key]} target="_blank" rel="noreferrer noopener" className={`site-social-link ${l.key}`}>
+                <span className="site-social-icon">
+                  <BrandIcon name={l.key} size={22} />
+                </span>
+                <span>
+                  <strong>{l.label}</strong>
+                  <small className="muted">{l.hint}</small>
+                </span>
+              </a>
+            ))}
+          </div>
         </section>
       )
     }

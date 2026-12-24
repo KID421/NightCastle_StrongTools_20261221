@@ -1,17 +1,9 @@
 import { useEffect, useState } from 'react'
 import { ExternalLink, Globe, LayoutTemplate } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { siteLinks } from '../../lib/siteLinks'
 import { supabase } from '../../lib/supabase'
 import { useUI } from '../../lib/ui'
-
-const linkFields: { key: string; label: string; placeholder: string }[] = [
-  { key: 'discord', label: 'Discord 邀請連結', placeholder: 'https://discord.gg/…' },
-  { key: 'instagram', label: 'Instagram', placeholder: 'https://instagram.com/…' },
-  { key: 'facebook', label: 'Facebook', placeholder: 'https://facebook.com/…' },
-  { key: 'youtube', label: 'YouTube', placeholder: 'https://youtube.com/@…' },
-  { key: 'website', label: '其他網站', placeholder: 'https://…' },
-  { key: 'email', label: '聯絡 Email', placeholder: 'hello@example.com' },
-]
 
 /** 公開官網的文字與連結 */
 export default function SiteSettings() {
@@ -46,7 +38,7 @@ export default function SiteSettings() {
 
   const save = async () => {
     const clean: Record<string, string> = {}
-    for (const f of linkFields) {
+    for (const f of siteLinks) {
       const v = (links[f.key] ?? '').trim()
       if (!v) continue
       if (f.key === 'email' ? !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v) : !/^https?:\/\//.test(v))
@@ -109,7 +101,7 @@ export default function SiteSettings() {
         onChange={(e) => setAbout(e.target.value)}
       />
       <div className="props">
-        {linkFields.map((f) => (
+        {siteLinks.map((f) => (
           <label key={f.key} className="contents">
             <span className="prop-label">{f.label}</span>
             <input
