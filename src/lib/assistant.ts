@@ -45,6 +45,8 @@ export async function askAssistant(
   question: string,
   conversation: string,
   as: AiAudience | null,
+  /** 由桌面寵物回答時帶寵物的名字，語氣會換成寵物 */
+  pet?: string,
 ): Promise<Pick<AiQuestion, 'id' | 'answer' | 'sources' | 'status'>> {
   const { data: s } = await supabase.auth.getSession()
   let res: Response
@@ -56,7 +58,7 @@ export async function askAssistant(
         apikey: supabaseAnonKey,
         Authorization: `Bearer ${s.session?.access_token ?? ''}`,
       },
-      body: JSON.stringify({ question, conversation, as }),
+      body: JSON.stringify({ question, conversation, as, pet }),
     })
   } catch {
     throw new Error('連不到工具人 AI，請檢查網路後再試。如果一直發生，請管理員確認已部署 assistant Edge Function，並關閉 Verify JWT')
