@@ -66,7 +66,7 @@ export default function DocsTab() {
         </button>
       </div>
       <p className="muted small-text ai-note">
-        公開在官網的近期活動 AI 已經知道，不用另外新增。資料會送到外部 AI 服務（Groq），請不要放密碼、身分證字號、帳號或成員個資。
+        官網的介紹、社群連結、常見問題等文字區塊和近期活動，AI 會自動讀取最新內容，不用另外新增。資料會送到外部 AI 服務（Groq），請不要放密碼、身分證字號、帳號或成員個資。
       </p>
       {error && <p className="error">讀取資料失敗：{error}（請先執行 0052 的 SQL）</p>}
       {!docs && !error && <div className="skeleton" style={{ height: 200 }} />}
