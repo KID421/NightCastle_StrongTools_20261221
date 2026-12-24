@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   LogOut,
@@ -8,6 +8,7 @@ import {
   Menu,
   Search,
   Globe,
+  PawPrint,
 } from 'lucide-react'
 import NotificationBell, { useNotifications } from './NotificationBell'
 import CommandPalette from './CommandPalette'
@@ -21,6 +22,11 @@ import { APP_VERSION, useNewVersion } from '../lib/version'
 import { coinText, useCoinBalance } from '../lib/coins'
 import { roleLabel } from '../lib/members'
 import { featuresFor } from '../lib/nav'
+import { setPetPrefs, usePetPrefs } from '../lib/pet'
+
+const Pet = lazy(() => import('./pet/Pet'))
+/** 這兩頁已經有同一個 AI 對話、或整頁都是遊戲，寵物先讓開 */
+const PET_AWAY = ['/ai', '/street']
 
 export default function Layout() {
   const { profile, signOut } = useAuth()
@@ -28,6 +34,7 @@ export default function Layout() {
   const [installHelp, setInstallHelp] = useState(false)
   const pwa = useInstall()
   const newVersion = useNewVersion()
+  const pet = usePetPrefs()
   const location = useLocation()
 
   useEffect(() => setOpen(false), [location.pathname])
@@ -122,6 +129,16 @@ export default function Layout() {
             <Smartphone size={16} /> 安裝到手機主畫面
           </button>
         )}
+        <button
+          className="search-btn pet-toggle"
+          aria-pressed={!pet.hidden}
+          onClick={() => {
+            setPetPrefs({ hidden: !pet.hidden })
+            setOpen(false)
+          }}
+        >
+          <PawPrint size={15} /> {pet.hidden ? `叫${pet.name}出來` : `讓${pet.name}回家`}
+        </button>
         <div className="me">
           <NavLink to="/me" className="me-link" title="我的個人頁面">
             <Avatar profile={profile} size={32} />
@@ -151,6 +168,11 @@ export default function Layout() {
       </main>
       <CommandPalette open={search.open} initial={search.q} onClose={() => setSearch({ open: false, q: '' })} />
       {installHelp && <InstallHelp guide={pwa.guide} onClose={() => setInstallHelp(false)} />}
+      {!pet.hidden && !PET_AWAY.includes(location.pathname) && (
+        <Suspense fallback={null}>
+          <Pet />
+        </Suspense>
+      )}
       <UpdateBanner />
     </div>
   )
