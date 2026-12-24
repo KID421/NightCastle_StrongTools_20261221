@@ -15,6 +15,7 @@ import Settings from './pages/Settings'
 import { lazy, Suspense, useEffect } from 'react'
 import { isSitePreview } from './lib/site'
 import { trafficPath, useTraffic } from './lib/traffic'
+import { usePetPrefs } from './lib/pet'
 
 // 最新消息含編輯器，點進去才載入
 const News = lazy(() => import('./pages/News'))
@@ -31,6 +32,7 @@ const PrivacyPage = lazy(() => import('./pages/public/Privacy'))
 const SiteWorksPage = lazy(() => import('./pages/public/Works'))
 const SiteWorkPage = lazy(() => import('./pages/public/Works').then((m) => ({ default: m.SiteWorkPage })))
 const SiteEditor = lazy(() => import('./pages/SiteEditor'))
+const Pet = lazy(() => import('./components/pet/Pet'))
 const JamScreen = lazy(() => import('./pages/JamScreen'))
 const DrawScreen = lazy(() => import('./pages/DrawScreen'))
 const Equipment = lazy(() => import('./pages/Equipment'))
@@ -60,6 +62,17 @@ const Board = lazy(() => {
 const lazyPage = (el: React.ReactNode) => (
   <Suspense fallback={<div className="skeleton" style={{ height: 260 }} />}>{el}</Suspense>
 )
+
+/** 官網上的桌面寵物；放在頁面外層，換頁時才不會重新出現。編輯器的預覽畫面不放 */
+function SitePet() {
+  const { hidden } = usePetPrefs()
+  if (hidden || isSitePreview) return null
+  return (
+    <Suspense fallback={null}>
+      <Pet />
+    </Suspense>
+  )
+}
 
 export default function App() {
   const { session, profile, loading, profileError, refreshProfile, signOut } = useAuth()
@@ -97,22 +110,25 @@ export default function App() {
   // 公開頁面：官網、活動報名與票券，不需要登入
   if (/^\/(e|r|s|my|site)(\/|$)/.test(location.pathname)) {
     return (
-      <Suspense fallback={<div className="site" />}>
-        <Routes>
-          <Route path="/e/:slug" element={<PublicEvent />} />
-          <Route path="/r/:token" element={<PublicTicket />} />
-          <Route path="/s/:id" element={<SurveyForm />} />
-          <Route path="/my" element={<MyRegistrations />} />
-          <Route path="/site" element={<SiteHome />} />
-          <Route path="/site/event/:id" element={<SiteEventPage />} />
-          <Route path="/site/post/:id" element={<SitePostPage />} />
-          <Route path="/site/updates" element={<SiteUpdatesPage />} />
-          <Route path="/site/works" element={<SiteWorksPage />} />
-          <Route path="/site/works/:id" element={<SiteWorkPage />} />
-          <Route path="/site/privacy" element={<PrivacyPage />} />
-          <Route path="*" element={<Navigate to="/site" replace />} />
-        </Routes>
-      </Suspense>
+      <>
+        <Suspense fallback={<div className="site" />}>
+          <Routes>
+            <Route path="/e/:slug" element={<PublicEvent />} />
+            <Route path="/r/:token" element={<PublicTicket />} />
+            <Route path="/s/:id" element={<SurveyForm />} />
+            <Route path="/my" element={<MyRegistrations />} />
+            <Route path="/site" element={<SiteHome />} />
+            <Route path="/site/event/:id" element={<SiteEventPage />} />
+            <Route path="/site/post/:id" element={<SitePostPage />} />
+            <Route path="/site/updates" element={<SiteUpdatesPage />} />
+            <Route path="/site/works" element={<SiteWorksPage />} />
+            <Route path="/site/works/:id" element={<SiteWorkPage />} />
+            <Route path="/site/privacy" element={<PrivacyPage />} />
+            <Route path="*" element={<Navigate to="/site" replace />} />
+          </Routes>
+        </Suspense>
+        {/^\/site(\/|$)/.test(location.pathname) && <SitePet />}
+      </>
     )
   }
   if (loading) return <div className="center-card">載入中…</div>
@@ -120,9 +136,12 @@ export default function App() {
   if (!session) {
     if (location.pathname === '/' && !window.location.search.includes('code=')) {
       return (
-        <Suspense fallback={<div className="site" />}>
-          <SiteHome />
-        </Suspense>
+        <>
+          <Suspense fallback={<div className="site" />}>
+            <SiteHome />
+          </Suspense>
+          <SitePet />
+        </>
       )
     }
     return <Login />

@@ -52,10 +52,11 @@ export function usePetPrefs() {
 
 const pick = (list: string[]) => list[Math.floor(Math.random() * list.length)]
 
-export type PetMoment = 'idle' | 'pat' | 'feed' | 'dance' | 'grab' | 'land' | 'wake'
+export type PetMoment = 'idle' | 'site' | 'pat' | 'feed' | 'dance' | 'grab' | 'land' | 'wake'
 
 const lines: Record<PetMoment, string[]> = {
   idle: ['點我可以聊天喔', '想知道最近的活動嗎？問我！', '坐很久了，起來動一動吧', '記得喝水', '要不要去夜城街道散步？', '今天簽到領夜幣了嗎？'],
+  site: ['往下滑，看看最近的活動', '摸摸我嘛', '夜城街道很好逛，有空來走走', '登入就能跟我聊天喔'],
   pat: ['嘿嘿，好舒服', '再摸一下嘛', '油油的，不要介意', '最喜歡你了！'],
   feed: ['好吃！謝謝你', '嗝，我又更飽滿了', '是飯糰！', '可以再來一個嗎？'],
   dance: ['看我的！', '左三圈，右三圈', '烤架上學來的舞步'],
@@ -71,6 +72,6 @@ export function petGreeting(hour = new Date().getHours()): string {
   if (hour < 5) return '這麼晚還沒睡，辛苦了'
   if (hour < 11) return '早安！今天也一起加油'
   if (hour < 14) return '午安，吃飽了嗎？'
-  if (hour < 18) return '下午好，點我可以聊天'
+  if (hour < 18) return '下午好，要不要摸摸我？'
   return '晚安，夜城醒來了'
 }

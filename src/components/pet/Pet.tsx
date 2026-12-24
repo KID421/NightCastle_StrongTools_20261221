@@ -5,17 +5,19 @@ import { petGreeting, petLine, usePetPrefs } from '../../lib/pet'
 import { useStreetLooks } from '../../lib/streetLooks'
 import { PET_W, startPet, type PetAct, type PetEngine } from './engine'
 import PetChat from './PetChat'
+import PetGuest from './PetGuest'
 import './pet.css'
 
 const GREETED = 'nc_pet_greeted'
 /** 沒事做的時候多久說一句話 */
 const CHATTER_MS = 4 * 60_000
 
-/** 桌面寵物：在畫面底部走動，點一下打開聊天 */
+/** 桌面寵物：在畫面底部走動，點一下打開聊天。官網的訪客也看得到，但登入開通後才能聊天 */
 export default function Pet() {
   const { profile } = useAuth()
   const { name } = usePetPrefs()
-  const { looks, reload } = useStreetLooks()
+  const member = !!profile && profile.role !== 'pending'
+  const { looks, reload } = useStreetLooks(member)
   const inShop = useLocation().pathname === '/coins'
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -27,6 +29,10 @@ export default function Pet() {
   const [opened, setOpened] = useState(false)
   const [anchor, setAnchor] = useState(0)
   const openRef = useRef(false)
+  const memberRef = useRef(member)
+  useEffect(() => {
+    memberRef.current = member
+  }, [member])
 
   const say = useCallback((text: string, ms = 3500) => {
     setLine(text)
@@ -63,7 +69,7 @@ export default function Pet() {
     engine.current = e
     const timers = [
       setInterval(() => {
-        if (!openRef.current && !e.asleep() && document.visibilityState === 'visible') say(petLine('idle'))
+        if (!openRef.current && !e.asleep() && document.visibilityState === 'visible') say(petLine(memberRef.current ? 'idle' : 'site'))
       }, CHATTER_MS),
     ]
     if (!sessionStorage.getItem(GREETED))
@@ -94,6 +100,11 @@ export default function Pet() {
     say(petLine(a))
   }
 
+  const close = () => {
+    toggle(false)
+    button.current?.focus({ preventScroll: true })
+  }
+
   return (
     <>
       <div ref={root} className="pet">
@@ -102,19 +113,17 @@ export default function Pet() {
             {line}
           </div>
         )}
-        <button ref={button} className="pet-body" aria-label={`和${name}聊天`} aria-expanded={open}>
+        <button ref={button} className="pet-body" aria-label={member ? `和${name}聊天` : `和${name}玩`} aria-expanded={open}>
           <canvas ref={canvas} aria-hidden />
         </button>
       </div>
-      {opened && (
+      {open && !member && <PetGuest anchor={anchor} pending={!!profile} onAct={act} onClose={close} />}
+      {opened && member && (
         <PetChat
           open={open}
           anchor={anchor}
           onAct={act}
-          onClose={() => {
-            toggle(false)
-            button.current?.focus({ preventScroll: true })
-          }}
+          onClose={close}
           onThinking={(v) => engine.current?.setThinking(v)}
           onAnswer={(text) => {
             engine.current?.setTalking(Math.min(6000, text.length * 60))

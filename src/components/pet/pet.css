@@ -44,3 +44,11 @@
   .pet-chat:has(~ .update-banner) { --lift: 192px; }
   .content:has(~ .pet):has(~ .update-banner) { padding-bottom: calc(12rem + env(safe-area-inset-bottom)); }
 }
+
+/* 官網：頁尾留空、管理員的編輯按鈕往上移，都不被寵物擋住 */
+.site:has(~ .pet) .site-foot { padding-bottom: calc(7.5rem + env(safe-area-inset-bottom)); }
+.site:has(~ .pet) .site-edit-btn { bottom: calc(7.5rem + env(safe-area-inset-bottom)); }
+@media (min-width: 641px) { .pet-guest { width: 300px; } }
+.pet-guest > p { margin: 0; padding: 0.8rem 0.9rem; line-height: 1.6; }
+.pet-guest-foot { display: flex; align-items: center; gap: 0.5rem; padding: 0 0.9rem 0.8rem; }
+.pet-guest-foot > * { flex: 1; justify-content: center; }

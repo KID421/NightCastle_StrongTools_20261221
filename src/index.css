@@ -638,6 +638,8 @@ table.members { table-layout: fixed; }
 .site-counts { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem 1.2rem; margin: 0; color: var(--muted); }
 .site-counts span { display: inline-flex; align-items: center; gap: 0.4rem; }
 .site-foot small a { color: inherit; text-decoration: underline; }
+.site-pet-toggle { display: inline; padding: 0; background: none; color: inherit; font: inherit; text-decoration: underline; }
+.site-pet-toggle:hover { background: none; color: var(--text); }
 .site-legal { max-width: 760px; margin: 0 auto; line-height: 1.8; }
 .site-legal h2 { font-size: 1.15rem; margin: 1.8rem 0 0.4rem; }
 .site-legal ul { padding-left: 1.3rem; }

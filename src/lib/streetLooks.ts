@@ -437,15 +437,15 @@ export function drawDecor(ctx: Ctx, code: string, now: number) {
 }
 
 // ---------- 資料 ----------
-/** 所有人目前的外觀；尚未執行 0039 時是空的 */
-export function useStreetLooks() {
+/** 所有人目前的外觀；尚未執行 0039 時是空的。沒登入的人不能讀，傳 false 就不查 */
+export function useStreetLooks(enabled = true) {
   const [looks, setLooks] = useState<MemberLook[]>([])
   const reload = useCallback(async () => {
     const { data, error } = await supabase.rpc('street_looks')
     if (!error) setLooks((data as MemberLook[] | null) ?? [])
   }, [])
   useEffect(() => {
-    void reload()
-  }, [reload])
+    if (enabled) void reload()
+  }, [reload, enabled])
   return { looks, reload }
 }
