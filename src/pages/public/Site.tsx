@@ -18,6 +18,7 @@ import { projectDates } from '../../lib/projects'
 import { announcements } from '../../lib/changelog'
 import { isSitePreview, normalizeBlocks, withSiteText, type Block } from '../../lib/site'
 import { siteLinks } from '../../lib/siteLinks'
+import { setPetPrefs, usePetPrefs } from '../../lib/pet'
 import { PHOTO_BUCKET, useSignedUrls } from '../../lib/receipts'
 import { useAuth } from '../../auth/AuthProvider'
 import BrandIcon from '../../components/BrandIcon'
@@ -38,6 +39,7 @@ export function SiteShell({
   children: ReactNode
   color?: string
 }) {
+  const pet = usePetPrefs()
   return (
     <div className="site" style={color ? { ['--pc' as string]: colorHex(color) } : undefined}>
       <SiteNav title={title} discord={links?.discord} />
@@ -58,7 +60,10 @@ export function SiteShell({
             ))}
         </div>
         <small>
-          © {new Date().getFullYear()} {title ?? '夜城'} · <Link to="/site/privacy">隱私權政策</Link>
+          © {new Date().getFullYear()} {title ?? '夜城'} · <Link to="/site/privacy">隱私權政策</Link> ·{' '}
+          <button className="site-pet-toggle" onClick={() => setPetPrefs({ hidden: !pet.hidden })}>
+            {pet.hidden ? `叫${pet.name}出來` : `讓${pet.name}回家`}
+          </button>
         </small>
       </footer>
     </div>
