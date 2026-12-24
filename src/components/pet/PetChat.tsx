@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Maximize2, Pencil, SendHorizontal, X } from 'lucide-react'
+import { Cookie, Hand, Maximize2, Music, Pencil, SendHorizontal, X } from 'lucide-react'
 import AnswerText from '../../pages/assistant/AnswerText'
 import { askAssistant, currentConversation, MAX_QUESTION, type AiQuestion, type AiUsage } from '../../lib/assistant'
 import { cleanPetName, MAX_PET_NAME, setPetPrefs, usePetPrefs } from '../../lib/pet'
 import { supabase } from '../../lib/supabase'
 import type { PetAct } from './engine'
-import PetActs from './PetActs'
 
 type Turn = Pick<AiQuestion, 'id' | 'question' | 'answer' | 'sources'>
 
 const PANEL_W = 340
+const acts: { act: PetAct; label: string; icon: typeof Hand }[] = [
+  { act: 'pat', label: '摸摸', icon: Hand },
+  { act: 'feed', label: '餵點心', icon: Cookie },
+  { act: 'dance', label: '跳舞', icon: Music },
+]
 
 /** 寵物的聊天視窗：和「工具人 AI」同一段對話、同樣的提問次數 */
 export default function PetChat({
@@ -183,7 +187,13 @@ export default function PetChat({
         {error && <p className="error small-text">{error}</p>}
       </div>
 
-      <PetActs onAct={onAct} />
+      <div className="pet-acts">
+        {acts.map(({ act, label, icon: Icon }) => (
+          <button key={act} className="ghost small" onClick={() => onAct(act)}>
+            <Icon size={14} /> {label}
+          </button>
+        ))}
+      </div>
 
       {off ? (
         <p className="muted small-text pet-off">{off}</p>

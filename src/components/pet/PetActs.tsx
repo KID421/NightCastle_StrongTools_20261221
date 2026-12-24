@@ -7,6 +7,7 @@ const acts: { act: PetAct; label: string; icon: typeof Hand }[] = [
   { act: 'dance', label: '跳舞', icon: Music },
 ]
 
+/** 官網訪客視窗的互動按鈕；和 PetChat 裡那一排相同，改的時候兩邊一起改 */
 export default function PetActs({ onAct }: { onAct: (a: PetAct) => void }) {
   return (
     <div className="pet-acts">
