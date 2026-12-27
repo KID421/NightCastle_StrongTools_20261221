@@ -1,10 +1,10 @@
-import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, ChevronDown, ClipboardList, Gamepad2, Megaphone, MessageCircle, Play, Users, Vote } from 'lucide-react'
 import { isStaff } from '../../lib/supabase'
 import { announcements } from '../../lib/changelog'
-import { PHOTO_BUCKET } from '../../lib/receipts'
-import { blockImages, isBuiltin, siteHref, type Block, type BlockItem } from '../../lib/site'
+import { PHOTO_BUCKET, useSignedUrls } from '../../lib/receipts'
+import { isBuiltin, siteHref, type Block, type BlockItem } from '../../lib/site'
 import { siteLinks } from '../../lib/siteLinks'
 import { youtubeEmbed } from '../../lib/works'
 import { useAuth } from '../../auth/AuthProvider'
@@ -39,11 +39,23 @@ interface BlockProps {
 }
 
 /** 這一頁要換成限時網址的所有圖片 */
-export const siteImages = (data: SiteData | null, blocks: Block[]) =>
-  [
-    ...[...(data?.upcoming ?? []), ...(data?.past ?? []), ...(data?.posts ?? []), ...(data?.surveys ?? [])].map((x) => x.cover),
-    ...blockImages(blocks),
-  ].filter((c): c is string => Boolean(c))
+const only = (list: (string | null | undefined)[]) => list.filter((c): c is string => Boolean(c))
+
+/** 首頁所有圖片的網址：卡片與相簿用縮圖，主視覺和單張大圖用原圖 */
+export function useSiteUrls(data: SiteData | null, blocks: Block[]) {
+  const small = useMemo(
+    () =>
+      only([
+        ...[...(data?.upcoming ?? []), ...(data?.past ?? []), ...(data?.posts ?? []), ...(data?.surveys ?? [])].map((x) => x.cover),
+        ...blocks.flatMap((b) => (b.items ?? []).map((i) => i.image)),
+      ]),
+    [data, blocks],
+  )
+  const big = useMemo(() => only(blocks.map((b) => b.image)), [blocks])
+  const thumbs = useSignedUrls(small, PHOTO_BUCKET, true)
+  const full = useSignedUrls(big, PHOTO_BUCKET)
+  return useMemo(() => ({ ...thumbs, ...full }), [thumbs, full])
+}
 
 /** 文字：看的時候就是文字，編輯時可以直接打字 */
 function T({
@@ -228,7 +240,7 @@ function BlockBody({ block: b, data, discord, urls, afterHero, edit }: BlockProp
       const bg = b.image ? urls[b.image] : null
       return (
         <section className={`site-hero ${bg ? 'has-bg' : ''}`} style={bg ? { backgroundImage: `url("${bg}")` } : undefined}>
-          {b.logo !== false && <img className="site-hero-logo" src="./icons/icon-512.png" alt="" />}
+          {b.logo !== false && <img className="site-hero-logo" src="./icons/logo-224.webp" alt="" />}
           <h1>
             <T value={b.title} onChange={set('title')} placeholder="官網名稱" />
           </h1>

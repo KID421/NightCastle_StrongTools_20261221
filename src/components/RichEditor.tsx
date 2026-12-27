@@ -32,8 +32,8 @@ import {
   Clapperboard as YoutubeIcon,
   FileCode2,
 } from 'lucide-react'
-import { supabase } from '../lib/supabase'
 import { uploadReceipt } from '../lib/receipts'
+import { signUrls } from '../lib/signedUrls'
 import { usePopover } from '../lib/popover'
 import EmojiPicker from './EmojiPicker'
 import type { Profile } from '../lib/supabase'
@@ -125,10 +125,10 @@ export default function RichEditor({
       try {
         const path = await uploadReceipt(folder, f, bucket)
         onUploaded(path)
-        const { data } = await supabase.storage.from(bucket).createSignedUrl(path, 3600)
+        const urls = await signUrls([path], bucket)
         const ed = editorRef.current
         if (!ed) continue
-        const node = { type: 'image', attrs: { src: data?.signedUrl ?? '', path, alt: '' } }
+        const node = { type: 'image', attrs: { src: urls[path] ?? '', path, alt: '' } }
         if (at !== undefined) ed.chain().insertContentAt(at, node).command(caretAfterNode).run()
         else ed.chain().focus().insertContent(node).command(caretAfterNode).run()
       } catch (e) {

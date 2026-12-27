@@ -383,7 +383,7 @@ function TeamCard({
   onEdit: () => void
   onJudge: () => void
 }) {
-  const urls = useSignedUrls(team.cover ? [team.cover] : [], PHOTO_BUCKET)
+  const urls = useSignedUrls(team.cover ? [team.cover] : [], PHOTO_BUCKET, true)
   const people = team.member_ids.map((id) => members.find((m) => m.id === id)).filter((m) => m !== undefined)
   return (
     <div className="team-card panel">

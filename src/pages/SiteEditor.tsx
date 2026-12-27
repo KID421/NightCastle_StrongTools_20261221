@@ -25,7 +25,7 @@ import { supabase } from '../lib/supabase'
 import { formatDateTime } from '../lib/date'
 import { useDragSort } from '../lib/dragSort'
 import { hydrateImages, stripSignedSrc, toHtml } from '../lib/richtext'
-import { PHOTO_BUCKET, useSignedUrls } from '../lib/receipts'
+import { PHOTO_BUCKET } from '../lib/receipts'
 import {
   createBlock,
   customTypes,
@@ -43,7 +43,7 @@ import Drawer from '../components/Drawer'
 import RichEditor from '../components/RichEditor'
 import SortHandle from '../components/SortHandle'
 import { useSiteData, useSiteDiscord } from './public/Site'
-import BlockView, { siteImages } from './public/SiteBlocks'
+import BlockView, { useSiteUrls } from './public/SiteBlocks'
 import Inspector from './site-editor/Inspector'
 import { blockInfo } from './site-editor/blockInfo'
 import { useBlocks } from './site-editor/useBlocks'
@@ -134,7 +134,7 @@ export default function SiteEditor() {
     void load()
   }, [load])
 
-  const urls = useSignedUrls(useMemo(() => siteImages(data, blocks), [data, blocks]), PHOTO_BUCKET)
+  const urls = useSiteUrls(data, blocks)
   const dirty = useMemo(() => Boolean(live) && !sameBlocks(live, blocks), [live, blocks])
   const block = blocks.find((b) => b.id === selected)
 

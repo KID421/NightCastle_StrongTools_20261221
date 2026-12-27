@@ -3,7 +3,7 @@ import { ReactRenderer } from '@tiptap/react'
 import Image from '@tiptap/extension-image'
 import Mention from '@tiptap/extension-mention'
 import type { SuggestionOptions, SuggestionProps } from '@tiptap/suggestion'
-import { supabase } from '../../lib/supabase'
+import { signUrls } from '../../lib/signedUrls'
 import SuggestionList, { type SuggestionItem, type SuggestionListRef } from './SuggestionList'
 
 import { TAG_CHARS } from './tagChars'
@@ -190,13 +190,12 @@ export async function hydrateEditorImages(editor: Editor, bucket: string) {
     if (node.type.name === 'image' && node.attrs.path && !node.attrs.src) need.push({ pos, path: node.attrs.path })
   })
   if (!need.length) return
-  const { data } = await supabase.storage.from(bucket).createSignedUrls([...new Set(need.map((n) => n.path))], 3600)
-  const map = new Map((data ?? []).map((d) => [d.path, d.signedUrl]))
+  const urls = await signUrls(need.map((n) => n.path), bucket)
   if (editor.isDestroyed) return
   const tr = editor.state.tr
   for (const n of need) {
     const node = tr.doc.nodeAt(n.pos)
-    const url = map.get(n.path)
+    const url = urls[n.path]
     if (node && url) tr.setNodeMarkup(n.pos, undefined, { ...node.attrs, src: url })
   }
   tr.setMeta('addToHistory', false)

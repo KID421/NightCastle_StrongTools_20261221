@@ -244,7 +244,9 @@ function PostList({
 }) {
   const posts = useMemo(() => (all && tag ? all.filter((p) => p.tags?.includes(tag)) : all), [all, tag])
   const covers = useMemo(() => (posts ?? []).map(coverOf).filter((c): c is string => Boolean(c)), [posts])
-  const urls = useSignedUrls(covers, PHOTO_BUCKET)
+  const thumbs = useSignedUrls(covers, PHOTO_BUCKET, true)
+  // 第一篇是大圖，用原圖
+  const large = useSignedUrls(covers.slice(0, 1), PHOTO_BUCKET)
   const imageCount = useMemo(() => (all ?? []).reduce((s, p) => s + filesOf(p).length, 0), [all])
   const isNews = scope.projectId === null
 
@@ -301,6 +303,7 @@ function PostList({
         {posts?.map((p, i) => {
           const author = members.find((m) => m.id === p.author_id)
           const cover = coverOf(p)
+          const src = cover && (i === 0 && !tag ? large : thumbs)[cover]
           return (
             <button
               key={p.id}
@@ -310,7 +313,7 @@ function PostList({
             >
               {cover && (
                 <div className="post-cover">
-                  {urls[cover] ? <img src={urls[cover]} alt="" loading="lazy" /> : <span className="skeleton" />}
+                  {src ? <img src={src} alt="" loading="lazy" /> : <span className="skeleton" />}
                 </div>
               )}
               <div className="post-card-text">
@@ -386,6 +389,9 @@ function PostReader({
 }) {
   const paths = useMemo(() => [...(post.cover ? [post.cover] : []), ...post.photos], [post.cover, post.photos])
   const urls = useSignedUrls(paths, PHOTO_BUCKET)
+  const tiles = useSignedUrls(post.photos, PHOTO_BUCKET, true)
+  // 相簿前兩張排得比較大，用原圖
+  const tileUrl = (path: string, i: number) => (i < 2 ? urls : tiles)[path]
   const [viewer, setViewer] = useState<{ items: string[]; index: number } | null>(null)
   const photoUrls = post.photos.map((p) => urls[p]).filter(Boolean)
   const edited = post.updated_at.slice(0, 16) !== post.created_at.slice(0, 16)
@@ -469,7 +475,7 @@ function PostReader({
                 aria-label={`看第 ${i + 1} 張照片`}
                 onClick={() => setViewer({ items: photoUrls, index: Math.max(0, photoUrls.indexOf(urls[path])) })}
               >
-                {urls[path] ? <img src={urls[path]} alt="" loading="lazy" /> : <span className="skeleton" />}
+                {tileUrl(path, i) ? <img src={tileUrl(path, i)} alt="" loading="lazy" /> : <span className="skeleton" />}
               </button>
             ))}
           </div>

@@ -24,7 +24,7 @@ import { useAuth } from '../../auth/AuthProvider'
 import BrandIcon from '../../components/BrandIcon'
 import RichContent from '../../components/RichContent'
 import SiteNav from '../../components/SiteNav'
-import BlockView, { siteImages } from './SiteBlocks'
+import BlockView, { useSiteUrls } from './SiteBlocks'
 import { Cover, year, PostCard, UpdateList, type SiteData, type SiteDiscord, type SiteEvent, type SitePost } from './SiteCards'
 
 /** 官網共用外框：品牌、導覽、夥伴登入、頁尾 */
@@ -123,7 +123,7 @@ export default function SiteHome() {
     if (!layout || !data) return []
     return (layout.draft ? layout.list : withSiteText(layout.list, data)).filter((b) => !b.hidden)
   }, [layout, data])
-  const urls = useSignedUrls(useMemo(() => siteImages(data, blocks), [data, blocks]), PHOTO_BUCKET)
+  const urls = useSiteUrls(data, blocks)
 
   useEffect(() => {
     if (data) document.title = data.tagline ? `${data.title}｜${data.tagline}` : data.title
@@ -207,12 +207,13 @@ export function SiteEventPage() {
   }, [id])
   const covers = useMemo(
     () =>
-      [p?.cover, ...(p?.posts ?? []).map((x) => x.cover), ...(p?.games ?? []).map((g) => g.cover)].filter(
+      [...(p?.posts ?? []).map((x) => x.cover), ...(p?.games ?? []).map((g) => g.cover)].filter(
         (c): c is string => Boolean(c),
       ),
     [p],
   )
-  const urls = useSignedUrls(covers, PHOTO_BUCKET)
+  const urls = useSignedUrls(covers, PHOTO_BUCKET, true)
+  const cover = useSignedUrls(p?.cover ? [p.cover] : [], PHOTO_BUCKET)[p?.cover ?? '']
 
   if (missing) return <NotFound links={site.data?.links} title={site.data?.title} />
   if (!p) return <SiteShell title={site.data?.title}>{null}</SiteShell>
@@ -223,7 +224,7 @@ export function SiteEventPage() {
         <ArrowLeft size={15} /> 回首頁
       </Link>
       <article className="site-article">
-        {p.cover && urls[p.cover] && <img className="site-article-cover" src={urls[p.cover]} alt="" />}
+        {cover && <img className="site-article-cover" src={cover} alt="" />}
         <h1>{p.name}</h1>
         <div className="project-meta">
           <span>
