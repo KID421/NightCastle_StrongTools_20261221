@@ -108,10 +108,6 @@ export const withSiteText = (blocks: Block[], s: SiteText): Block[] =>
         : b,
   )
 
-/** 區塊用到的圖片路徑（文字區塊的圖片由 RichContent 自己處理） */
-export const blockImages = (blocks: Block[]) =>
-  blocks.flatMap((b) => [b.image, ...(b.items ?? []).map((i) => i.image)]).filter((p): p is string => Boolean(p))
-
 /** 自訂區塊剛加入時的內容 */
 export function createBlock(type: CustomType): Block {
   const b: Block = { id: newId(), type }

@@ -12,7 +12,7 @@ export default function ItemPreview({ item, name }: { item: Pick<ShopItem, 'kind
   if (item.kind === 'goods')
     return (
       <div className="shop-preview photo">
-        {item.photo ? <StoredImg path={item.photo} alt={item.name} /> : <Gift size={34} aria-hidden />}
+        {item.photo ? <StoredImg thumb path={item.photo} alt={item.name} /> : <Gift size={34} aria-hidden />}
       </div>
     )
   if (item.kind === 'title')

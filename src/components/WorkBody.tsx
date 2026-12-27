@@ -7,6 +7,7 @@ import { platformOf, workLinks, youtubeEmbed, type WorkDetail } from '../lib/wor
 export default function WorkBody({ work }: { work: WorkDetail }) {
   const [view, setView] = useState<string | null>(null)
   const urls = useSignedUrls([...(work.cover ? [work.cover] : []), ...work.photos], PHOTO_BUCKET)
+  const thumbs = useSignedUrls(work.photos, PHOTO_BUCKET, true)
   const embed = youtubeEmbed(work.video_url)
   const links = workLinks(work)
   const people = [work.author && `投稿：${work.author}`, work.credits && `製作：${work.credits}`].filter(Boolean)
@@ -54,9 +55,9 @@ export default function WorkBody({ work }: { work: WorkDetail }) {
       {work.photos.length > 0 && (
         <div className="work-photos">
           {work.photos.map((p, i) =>
-            urls[p] ? (
+            thumbs[p] ? (
               <button key={p} type="button" aria-label={`放大截圖 ${i + 1}`} onClick={() => setView(p)}>
-                <img src={urls[p]} alt={`${work.title} 截圖 ${i + 1}`} loading="lazy" />
+                <img src={thumbs[p]} alt={`${work.title} 截圖 ${i + 1}`} loading="lazy" />
               </button>
             ) : (
               <div key={p} className="skeleton" />

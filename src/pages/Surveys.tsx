@@ -105,7 +105,7 @@ export default function Surveys() {
                 {s.anonymous && <small className="muted">・匿名</small>}
               </div>
               <h3>{s.title}</h3>
-              {s.cover && <StoredImg path={s.cover} className="survey-card-cover" />}
+              {s.cover && <StoredImg thumb path={s.cover} className="survey-card-cover" />}
               {s.description && <MentionText className="muted survey-desc" text={s.description} />}
               <div className="survey-meta muted small-text">
                 <span>{qn} 題</span>

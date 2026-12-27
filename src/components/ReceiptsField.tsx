@@ -30,6 +30,7 @@ export default function ReceiptsField({
   const [over, setOver] = useState(false)
   const [view, setView] = useState<string | null>(null)
   const urls = useSignedUrls(paths, bucket)
+  const thumbs = useSignedUrls(paths, bucket, true)
   const latest = useRef(paths)
   latest.current = paths
 
@@ -90,9 +91,9 @@ export default function ReceiptsField({
       >
         {paths.map((p) => (
           <div key={p} className="receipt-thumb">
-            {urls[p] ? (
+            {thumbs[p] ? (
               <button type="button" className="thumb-btn" onClick={() => setView(p)} aria-label="放大圖片">
-                <img src={urls[p]} alt="收據" loading="lazy" />
+                <img src={thumbs[p]} alt="收據" loading="lazy" />
               </button>
             ) : (
               <div className="skeleton" style={{ width: '100%', height: '100%' }} />

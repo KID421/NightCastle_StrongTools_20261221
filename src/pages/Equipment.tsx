@@ -316,7 +316,7 @@ function ItemCard({
   borrower: string
   onClick: () => void
 }) {
-  const urls = useSignedUrls(item.photo ? [item.photo] : [], PHOTO_BUCKET)
+  const urls = useSignedUrls(item.photo ? [item.photo] : [], PHOTO_BUCKET, true)
   let state: { label: string; tone: string }
   if (item.status !== 'available') state = { label: itemStatuses[item.status], tone: 'muted' }
   else if (loan?.status === 'out')

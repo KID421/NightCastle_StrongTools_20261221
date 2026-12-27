@@ -1,5 +1,5 @@
 import DOMPurify from 'dompurify'
-import { supabase } from './supabase'
+import { signUrls } from './signedUrls'
 
 /** 舊版日誌是純文字，新版是 HTML */
 export const isHtml = (s: string) => /^\s*<(p|h[1-6]|ul|ol|blockquote|div|img|hr|pre)[\s>]/i.test(s)
@@ -69,11 +69,10 @@ export function stripSignedSrc(html: string) {
 export async function hydrateImages(html: string, bucket: string) {
   const paths = imagePaths(html)
   if (!paths.length) return html
-  const { data } = await supabase.storage.from(bucket).createSignedUrls([...new Set(paths)], 3600)
-  const map = new Map((data ?? []).map((d) => [d.path, d.signedUrl]))
+  const urls = await signUrls(paths, bucket)
   const doc = new DOMParser().parseFromString(html, 'text/html')
   doc.querySelectorAll<HTMLImageElement>('img[data-path]').forEach((img) => {
-    const url = map.get(img.dataset.path ?? '')
+    const url = urls[img.dataset.path ?? '']
     if (url) img.setAttribute('src', url)
   })
   return doc.body.innerHTML

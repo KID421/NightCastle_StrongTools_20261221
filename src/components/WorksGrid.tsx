@@ -44,6 +44,7 @@ export default function WorksGrid<T extends WorkSummary>({
   const urls = useSignedUrls(
     works.map((w) => w.cover).filter((c): c is string => Boolean(c)),
     PHOTO_BUCKET,
+    true,
   )
   const events = useMemo(() => [...new Set(works.flatMap((w) => w.event ?? []))], [works])
   const platforms = useMemo(() => [...new Set(works.flatMap(workPlatforms))], [works])
