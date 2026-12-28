@@ -1,5 +1,6 @@
 {
   "date": "2026-12-28",
+  "pr": 73,
   "title": "報名改填暱稱，自動保存 Discord 名稱",
   "items": [
     { "kind": "improve", "text": "活動報名的「姓名」改為「暱稱」，不用再自己填 Discord 名稱" },
