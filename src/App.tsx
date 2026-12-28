@@ -90,8 +90,8 @@ export default function App() {
   useEffect(() => {
     if (!profile) return
     const back = localStorage.getItem('nc_after_login')
-    // 還沒開通的人也能看自己的報名，其他頁面等開通後再帶過去
-    if (back && (profile.role !== 'pending' || back === '/my')) {
+    // 還沒開通的人也能報名和看自己的報名，其他頁面等開通後再帶過去
+    if (back && (profile.role !== 'pending' || back === '/my' || back.startsWith('/e/'))) {
       localStorage.removeItem('nc_after_login')
       navigate(back, { replace: true })
     }
