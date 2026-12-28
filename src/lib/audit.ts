@@ -180,6 +180,7 @@ const fieldLabels: Record<string, string> = {
   role: '身份',
   discord_guild_id: 'Discord 伺服器',
   default_role: '新登入者身份',
+  guest_features: '對一般成員開放其他功能',
   invoice_enabled: '自動開立發票',
   site_title: '官網名稱',
   site_tagline: '官網標語',

@@ -9,12 +9,15 @@ import PetActs from './PetActs'
 export default function PetGuest({
   anchor,
   pending,
+  limited,
   onAct,
   onClose,
 }: {
   anchor: number
   /** 已登入但還沒開通 */
   pending: boolean
+  /** 一般成員，聊天還沒開放 */
+  limited: boolean
   onAct: (a: PetAct) => void
   onClose: () => void
 }) {
@@ -46,7 +49,7 @@ export default function PetGuest({
       </header>
       <p>
         嗨，我是{name}，夜城的香腸！
-        {pending ? '等管理員開通你的帳號，我們就能聊天了。' : '登入後就能跟我聊天，也可以問我夜城的事。'}
+        {limited ? '聊天功能還沒開放，先陪我玩一下吧。' : pending ? '等管理員開通你的帳號，我們就能聊天了。' : '登入後就能跟我聊天，也可以問我夜城的事。'}
       </p>
       <PetActs onAct={onAct} />
       <div className="pet-guest-foot">

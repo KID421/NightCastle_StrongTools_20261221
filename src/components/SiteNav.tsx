@@ -9,6 +9,7 @@ import {
   Info,
   Joystick,
   LogIn,
+  LogOut,
   Megaphone,
   Menu,
   MessageCircle,
@@ -121,7 +122,7 @@ function followSection(id: string) {
 
 /** 官網導覽列：捲動時固定在最上面，手機收成選單 */
 export default function SiteNav({ title, discord }: { title?: string; discord?: string }) {
-  const { session, profile } = useAuth()
+  const { session, profile, guestLimited, signOut } = useAuth()
   const location = useLocation()
   const navType = useNavigationType()
   const isHome = location.pathname === '/' || location.pathname === '/site'
@@ -234,10 +235,17 @@ export default function SiteNav({ title, discord }: { title?: string; discord?: 
           {item(mine)}
           {discordLink}
         </div>
-        <Link to={session ? '/' : '/login'} className="site-login" onClick={close}>
-          {session ? <Avatar profile={profile} size={20} /> : <LogIn size={15} />}
-          {session ? '回到工作區' : '登入'}
-        </Link>
+        {guestLimited ? (
+          // 只開放報名的一般成員沒有工作區可以回，這裡改放登出
+          <button type="button" className="site-login" title={`登出 ${profile?.display_name ?? ''}`} onClick={signOut}>
+            <Avatar profile={profile} size={20} /> 登出 <LogOut size={15} />
+          </button>
+        ) : (
+          <Link to={session ? '/' : '/login'} className="site-login" onClick={close}>
+            {session ? <Avatar profile={profile} size={20} /> : <LogIn size={15} />}
+            {session ? '回到工作區' : '登入'}
+          </Link>
+        )}
         <button
           type="button"
           className="site-nav-toggle"
