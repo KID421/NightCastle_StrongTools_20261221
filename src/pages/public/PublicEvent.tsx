@@ -9,6 +9,7 @@ import { saveDeviceTicket } from '../../lib/myRegs'
 import InvoiceFields from '../../components/InvoiceFields'
 import { twd } from '../../lib/date'
 import type { InvoiceInfo, RegQuestion } from '../../lib/supabase'
+import { useAuth } from '../../auth/AuthProvider'
 import EventPlace from '../../components/EventPlace'
 
 interface PublicTicket {
@@ -53,16 +54,33 @@ const fmt = (iso: string) =>
     hour12: false,
   })
 
+/** 去登入前先記住填到一半的內容，回來時還原（只存在這個分頁） */
+const draftKey = (slug: string) => `nc_reg_draft_${slug}`
+interface Draft {
+  ticket: string
+  form: { name: string; email: string; phone: string; discord: string; note: string }
+  answers: Record<string, string>
+}
+function readDraft(slug: string): Draft | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(draftKey(slug)) ?? 'null') as Draft | null
+  } catch {
+    return null
+  }
+}
+
 export default function PublicEvent() {
   const { slug = '' } = useParams()
   const navigate = useNavigate()
+  const { session, loading: authLoading, signIn } = useAuth()
+  const [draft] = useState(() => readDraft(slug))
   const [ev, setEv] = useState<PublicEventData | null>(null)
   const [missing, setMissing] = useState(false)
   const [ticket, setTicket] = useState('')
-  const [form, setForm] = useState({ name: '', email: '', phone: '', discord: '', note: '' })
+  const [form, setForm] = useState(draft?.form ?? { name: '', email: '', phone: '', discord: '', note: '' })
   const [agree, setAgree] = useState(false)
   const [agreeRefund, setAgreeRefund] = useState(false)
-  const [answers, setAnswers] = useState<Record<string, string>>({})
+  const [answers, setAnswers] = useState<Record<string, string>>(draft?.answers ?? {})
   const [invoice, setInvoice] = useState<InvoiceInfo>({ type: 'member' })
   const [code, setCode] = useState('')
   const [codeInfo, setCodeInfo] = useState<{ code: string; ticket: string; discount: number; amount: number } | null>(
@@ -79,10 +97,11 @@ export default function PublicEvent() {
       const e = data as PublicEventData
       setEv(e)
       document.title = `${e.name}｜夜城活動報名`
-      const first = e.tickets.find((t) => t.remaining !== 0 && t.on_sale !== false)
+      const open = e.tickets.filter((t) => t.remaining !== 0 && t.on_sale !== false)
+      const first = open.find((t) => t.id === draft?.ticket) ?? open[0]
       if (first) setTicket(first.id)
     })
-  }, [slug])
+  }, [slug, draft])
 
   if (missing) {
     return (
@@ -115,6 +134,12 @@ export default function PublicEvent() {
     setCodeInfo({ code: code.trim().toUpperCase(), ticket, ...d })
   }
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }))
+
+  const login = () => {
+    sessionStorage.setItem(draftKey(slug), JSON.stringify({ ticket, form, answers }))
+    localStorage.setItem('nc_after_login', `/e/${slug}`)
+    void signIn()
+  }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -153,6 +178,7 @@ export default function PublicEvent() {
     }
     const r = data as { token: string; status: string }
     saveDeviceTicket(r.token)
+    sessionStorage.removeItem(draftKey(slug))
     if (needInvoice) {
       const { error: invError } = await supabase.rpc('set_registration_invoice', {
         p_token: r.token,
@@ -209,6 +235,21 @@ export default function PublicEvent() {
 
       <div className="public-body">
         {ev.intro && <div className="public-intro">{ev.intro}</div>}
+
+        {ev.open && !authLoading && !session && (
+          <div className="panel my-regs-login">
+            <div>
+              <strong>報名前請先登入</strong>
+              <p className="muted small-text">
+                用 Discord 登入再報名，票券會存到你的帳號，換手機也能在「我的報名」找到。沒有 Discord
+                也可以直接填下面的表單。
+              </p>
+            </div>
+            <button type="button" onClick={login}>
+              用 Discord 登入
+            </button>
+          </div>
+        )}
 
         {!ev.open ? (
           <div className="panel public-closed">報名已截止，謝謝大家的支持！</div>

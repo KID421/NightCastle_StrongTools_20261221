@@ -26,6 +26,7 @@ import {
   type TicketType,
 } from '../../lib/supabase'
 import { eventUrl, isExpired, regBadge, ticketUrl, invoiceLabel, refundMethods } from '../../lib/registration'
+import { questionGroups } from '../../lib/regGroups'
 import { useRealtime } from '../../lib/realtime'
 import { twd } from '../../lib/date'
 import { useUI } from '../../lib/ui'
@@ -80,6 +81,8 @@ export default function RegistrationTab({
   const [scanning, setScanning] = useState(false)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('valid')
+  /** 依單選題的回答分類名單：題目 ID → 分類 */
+  const [groupFilter, setGroupFilter] = useState<Record<string, string>>({})
 
   // 報名設定表單
   const [enabled, setEnabled] = useState(project.reg_enabled)
@@ -158,7 +161,8 @@ export default function RegistrationTab({
   const refundPending = regs.filter((r) => r.refund_status === 'pending').length
   const soldBy = (id: string) => valid.filter((r) => r.ticket_type_id === id).length
 
-  const shown = useMemo(() => {
+  // 狀態與搜尋篩過的名單，分類人數以這份計算
+  const listed = useMemo(() => {
     const q = query.trim().toLowerCase()
     return regs.filter((r) => {
       if (filter === 'valid' && !(r.status === 'paid' || r.status === 'free')) return false
@@ -170,6 +174,21 @@ export default function RegistrationTab({
       return true
     })
   }, [regs, query, filter])
+
+  const categories = useMemo(
+    () =>
+      (project.reg_questions ?? [])
+        .filter((q) => q.type === 'select')
+        .map((q) => ({ id: q.id, label: q.label, groups: questionGroups(q, regs) })),
+    [project.reg_questions, regs],
+  )
+  const shown = useMemo(() => {
+    const active = categories.flatMap((c) => {
+      const g = c.groups.find((x) => x.key === groupFilter[c.id])
+      return g ? [{ id: c.id, match: g.match }] : []
+    })
+    return listed.filter((r) => active.every((a) => a.match(r.answers?.[a.id] ?? '')))
+  }, [listed, categories, groupFilter])
 
   const saveSettings = async () => {
     const s = slug.trim().toLowerCase()
@@ -617,6 +636,26 @@ export default function RegistrationTab({
         </label>
       </div>
 
+      {regs.length > 0 &&
+        categories.map((c) => (
+          <div key={c.id} className="reg-groups" role="group" aria-label={c.label}>
+            <span className="muted small-text">{c.label}</span>
+            <div className="chips">
+              {[{ key: '', label: '全部', match: () => true }, ...c.groups].map((g) => (
+                <button
+                  type="button"
+                  key={g.key}
+                  className={`chip-btn ${(groupFilter[c.id] ?? '') === g.key ? 'on' : ''}`}
+                  aria-pressed={(groupFilter[c.id] ?? '') === g.key}
+                  onClick={() => setGroupFilter((f) => ({ ...f, [c.id]: g.key }))}
+                >
+                  {g.label} {listed.filter((r) => g.match(r.answers?.[c.id] ?? '')).length}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+
       <div className="table-panel">
         <table className="regs rtable">
           <thead>
@@ -651,6 +690,11 @@ export default function RegistrationTab({
                     <div className="reg-who">
                       <strong>{r.name}</strong>
                       <small className="muted">{r.email}</small>
+                      {categories.some((c) => r.answers?.[c.id]) && (
+                        <small className="reg-answers">
+                          {categories.map((c) => r.answers?.[c.id]).filter(Boolean).join('・')}
+                        </small>
+                      )}
                     </div>
                   </td>
                   <td>{r.ticket_name}</td>
