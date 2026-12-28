@@ -86,6 +86,7 @@ export default function RegistrationTab({
   const [slug, setSlug] = useState(project.reg_slug ?? '')
   const [deadline, setDeadline] = useState(toLocalInput(project.reg_deadline))
   const [intro, setIntro] = useState(project.reg_intro ?? '')
+  const [notice, setNotice] = useState(project.reg_notice ?? '')
   const [accountId, setAccountId] = useState(project.reg_account_id ?? '')
   const [waitlist, setWaitlist] = useState(project.reg_waitlist ?? false)
   const [refundPolicy, setRefundPolicy] = useState(project.reg_refund_policy ?? '')
@@ -104,6 +105,7 @@ export default function RegistrationTab({
     slug !== (project.reg_slug ?? '') ||
     deadline !== toLocalInput(project.reg_deadline) ||
     intro !== (project.reg_intro ?? '') ||
+    notice !== (project.reg_notice ?? '') ||
     accountId !== (project.reg_account_id ?? '') ||
     waitlist !== (project.reg_waitlist ?? false) ||
     refundPolicy !== (project.reg_refund_policy ?? '') ||
@@ -192,6 +194,7 @@ export default function RegistrationTab({
         reg_slug: s || null,
         reg_deadline: deadline ? new Date(deadline).toISOString() : null,
         reg_intro: intro.trim() || null,
+        reg_notice: notice.trim() || null,
         reg_account_id: accountId || null,
         reg_waitlist: waitlist,
         reg_refund_policy: refundPolicy.trim() || null,
@@ -405,6 +408,13 @@ export default function RegistrationTab({
             placeholder="活動內容、流程、費用包含哪些、注意事項…"
             value={intro}
             onChange={(e) => setIntro(e.target.value)}
+          />
+          <span className="prop-label">重要資訊（顯示在報名者的「我的報名」和票券，一行一項）</span>
+          <textarea
+            rows={4}
+            placeholder={'例：18:00 準時入場\n請攜帶身分證件'}
+            value={notice}
+            onChange={(e) => setNotice(e.target.value)}
           />
           <div className="settings-row">
             <div className="settings-text">

@@ -164,6 +164,8 @@ export interface Project {
   /** 收款方式與匯款帳戶（0057） */
   reg_pay_method?: 'ecpay' | 'transfer'
   reg_transfer_info?: string | null
+  /** 報名後顯示的重要資訊（0064） */
+  reg_notice?: string | null
   /** @ 與 #（0016） */
   tags?: string[]
   mentions?: string[]

@@ -20,6 +20,7 @@ import InvoiceFields from '../../components/InvoiceFields'
 import { twd } from '../../lib/date'
 import { useAuth } from '../../auth/AuthProvider'
 import EventPlace from '../../components/EventPlace'
+import RegInfo from '../../components/RegInfo'
 
 export default function PublicTicket() {
   const { token = '' } = useParams()
@@ -292,6 +293,16 @@ export default function PublicTicket() {
             <TransferPay token={token} amount={t.amount} transfer={t.transfer} onDone={load} />
           )}
           {error && <p className="error">{error}</p>}
+          {(valid || t.status === 'pending' || t.status === 'waitlist') && (
+            <RegInfo notice={t.notice} answers={t.answers} />
+          )}
+          {t.event_page && t.slug && t.status !== 'expired' && (
+            <p className="center small-text">
+              <Link to={`/e/${t.slug}`} className="link">
+                查看活動報名頁
+              </Link>
+            </p>
+          )}
           {t.refund_policy && (valid || t.status === 'pending' || t.status === 'waitlist') && (
             <details className="refund-policy small">
               <summary>退費規定</summary>
