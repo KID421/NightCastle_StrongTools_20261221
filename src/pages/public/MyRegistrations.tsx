@@ -13,6 +13,7 @@ import { useUI } from '../../lib/ui'
 import PayInfoList from '../../components/PayInfoList'
 import { SiteShell } from './Site'
 import EventPlace from '../../components/EventPlace'
+import RegInfo from '../../components/RegInfo'
 
 interface MyReg extends TicketData {
   token: string
@@ -228,7 +229,15 @@ function RegCard({
         <span className={`tag ${st.tone}`}>{st.label}</span>
         {isToday && <span className="tag accent">今天</span>}
       </div>
-      <h2>{r.event}</h2>
+      <h2>
+        {r.event_page && r.slug ? (
+          <Link to={`/e/${r.slug}`} className="place-link">
+            {r.event}
+          </Link>
+        ) : (
+          r.event
+        )}
+      </h2>
       <div className="project-meta">
         <span>
           <CalendarDays size={14} /> {projectDates(r)}
@@ -266,6 +275,8 @@ function RegCard({
         </p>
       )}
 
+      {live(r) && <RegInfo notice={r.notice} answers={r.answers} />}
+
       <div className="my-reg-actions">
         {r.status === 'pending' && r.transfer && !r.transfer.reported_at && (
           <Link to={`/r/${r.token}`} className="button-like my-reg-main">
@@ -285,6 +296,11 @@ function RegCard({
         <Link to={`/r/${r.token}`} className="link">
           票券與發票明細
         </Link>
+        {r.event_page && r.slug && (
+          <Link to={`/e/${r.slug}`} className="link">
+            活動報名頁
+          </Link>
+        )}
       </div>
       {!r.mine && (
         <div className="my-reg-device small-text">

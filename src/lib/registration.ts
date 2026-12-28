@@ -24,6 +24,10 @@ export interface TicketData {
   ends_on: string | null
   location: string | null
   location_url?: string | null
+  /** 重要資訊、自己的回答、報名頁是否開著（0064） */
+  notice?: string | null
+  answers?: { label: string; value: string }[]
+  event_page?: boolean
   color: string
   discount?: number
   pay_before?: string | null
