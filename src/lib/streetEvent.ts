@@ -225,6 +225,6 @@ export function drawBanner(ctx: CanvasRenderingContext2D, e: LiveEvent, now: num
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.font = `700 13px ${FONT}`
-  outlined(ctx, `🎪 ${e.name}　剩 ${countdown(e.until - now)}`, x, 46, '#fff')
+  outlined(ctx, `🎪 ${e.name}　剩 ${countdown(e.until - now)}`, x, 56, '#fff')
   ctx.restore()
 }

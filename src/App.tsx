@@ -63,6 +63,13 @@ const lazyPage = (el: React.ReactNode) => (
   <Suspense fallback={<div className="skeleton" style={{ height: 260 }} />}>{el}</Suspense>
 )
 
+/** 夜城街道是整頁的遊戲，沒有左側選單 */
+const streetPage = (
+  <Suspense fallback={<div className="street-page loading">正在前往夜城街道…</div>}>
+    <Street />
+  </Suspense>
+)
+
 /** 官網上的桌面寵物；放在頁面外層，換頁時才不會重新出現。編輯器的預覽畫面不放 */
 function SitePet() {
   const { hidden } = usePetPrefs()
@@ -168,6 +175,7 @@ export default function App() {
     return (
       <Routes>
         <Route path="login" element={<Navigate to="/news" replace />} />
+        <Route path="street" element={streetPage} />
         <Route element={<Layout />}>
           <Route path="features" element={lazyPage(<Features />)} />
           <Route path="news" element={lazyPage(<News />)} />
@@ -176,7 +184,6 @@ export default function App() {
           <Route path="surveys" element={lazyPage(<Surveys />)} />
           <Route path="works" element={lazyPage(<Works />)} />
           <Route path="changelog" element={lazyPage(<Changelog />)} />
-          <Route path="street" element={lazyPage(<Street />)} />
           <Route path="coins" element={lazyPage(<Coins />)} />
           <Route path="me" element={lazyPage(<Me />)} />
           <Route path="*" element={<Navigate to="/news" replace />} />
@@ -187,6 +194,7 @@ export default function App() {
 
   return (
     <Routes>
+      <Route path="street" element={streetPage} />
       <Route
         path="jam/:id"
         element={
@@ -250,7 +258,6 @@ export default function App() {
         <Route path="ai" element={lazyPage(<Assistant />)} />
         <Route path="polls" element={lazyPage(<Polls />)} />
         <Route path="surveys" element={lazyPage(<Surveys />)} />
-        <Route path="street" element={lazyPage(<Street />)} />
         <Route path="works" element={lazyPage(<Works />)} />
         <Route path="surveys/:id" element={lazyPage(<SurveyEditor />)} />
         <Route path="surveys/:id/results" element={lazyPage(<SurveyResults />)} />

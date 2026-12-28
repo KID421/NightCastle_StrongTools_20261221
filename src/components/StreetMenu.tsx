@@ -1,0 +1,170 @@
+import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { Clock, Flame, MapPin, Plus, RotateCcw, Settings2, Star, VolumeX } from 'lucide-react'
+import Drawer from './Drawer'
+import SausageBoard from './SausageBoard'
+import { duration } from '../lib/date'
+import { getVolume, setVolume } from '../lib/sounds'
+import { getLevel, setLevel } from '../lib/streetAudio'
+import { STAR_TOTAL } from '../lib/street'
+
+function Slider({ label, get, set }: { label: string; get: () => number; set: (v: number) => void }) {
+  const [v, setV] = useState(get)
+  return (
+    <label className="street-slider">
+      {label}
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.05}
+        value={v}
+        onChange={(e) => {
+          const n = Number(e.target.value)
+          setV(n)
+          set(n)
+        }}
+      />
+      <small>{Math.round(v * 100)}</small>
+    </label>
+  )
+}
+
+export interface MenuPerson {
+  id: string
+  name: string
+  here: boolean
+  muted: boolean
+}
+
+/** 街道的選單：聲音、在線的人、自己的紀錄與排行榜 */
+export default function StreetMenu({
+  admin,
+  touch,
+  people,
+  connecting,
+  mutes,
+  total,
+  best,
+  stars,
+  spotNote,
+  onMute,
+  onAddSpot,
+  onPlaceDecor,
+  onResetStars,
+  onClose,
+}: {
+  admin: boolean
+  touch: boolean
+  /** 不含自己 */
+  people: MenuPerson[]
+  connecting: boolean
+  mutes: number
+  total: { seconds: number; sausages: number } | null | undefined
+  best: number
+  stars: number
+  /** 佈告欄讀不到的原因，只給管理員看 */
+  spotNote: string | null
+  /** 空字串＝還沒選人 */
+  onMute: (id: string) => void
+  onAddSpot: () => void
+  /** 沒有裝飾時不給 */
+  onPlaceDecor?: () => void
+  onResetStars: () => void
+  onClose: () => void
+}) {
+  const section = (title: string, body: ReactNode) => (
+    <section className="street-menu">
+      <h3>{title}</h3>
+      {body}
+    </section>
+  )
+  return (
+    <Drawer title="夜城街道" onClose={onClose}>
+      {section(
+        '聲音',
+        <>
+          <Slider label="背景音樂" get={() => getLevel('music')} set={(v) => setLevel('music', v)} />
+          <Slider label="音效" get={() => getLevel('sfx')} set={(v) => setLevel('sfx', v)} />
+          <Slider label="成員語音" get={getVolume} set={setVolume} />
+        </>,
+      )}
+      {section(
+        `在線的人（${people.length + 1}）`,
+        <div className="street-people">
+          {connecting && <span className="muted">連線中…</span>}
+          {people.map((p) => {
+            const text = `${p.muted ? '🔇 ' : ''}${p.here ? '' : '💤 '}${p.name}`
+            const cls = `chip ${p.here ? 'on' : ''}`
+            return admin ? (
+              <button key={p.id} className={cls} title="禁聲或解除" onClick={() => onMute(p.id)}>
+                {text}
+              </button>
+            ) : (
+              <span key={p.id} className={cls} title={p.here ? undefined : '在線，但沒有在街上'}>
+                {text}
+              </span>
+            )
+          })}
+          {!connecting && !people.length && <span className="muted">目前只有你在線</span>}
+        </div>,
+      )}
+      {section(
+        '我的紀錄',
+        <div className="street-people">
+          {total && (
+            <>
+              <span className="chip">
+                <Clock size={13} /> 累計 {duration(total.seconds)}
+              </span>
+              <span className="chip">🌭 吃過 {total.sausages.toLocaleString('zh-TW')} 根</span>
+            </>
+          )}
+          {best > 1 && (
+            <span className="chip">
+              <Flame size={13} /> 這次最高 {best} 連擊
+            </span>
+          )}
+          <span className="chip">
+            <Star size={13} /> {stars} / {STAR_TOTAL}
+          </span>
+          {stars > 0 && (
+            <button className="ghost small" onClick={onResetStars}>
+              <RotateCcw size={13} /> 重新收集星星
+            </button>
+          )}
+          {onPlaceDecor && (
+            <button className="ghost small" title="把你的街道裝飾搬到這附近的路邊" onClick={onPlaceDecor}>
+              <MapPin size={13} /> 裝飾搬到這裡
+            </button>
+          )}
+        </div>,
+      )}
+      {section(
+        '怎麼玩',
+        <p className="muted small-text">
+          {touch
+            ? '左邊搖桿走路，右邊按鈕跳躍；下面可以切換表情和語音，左右滑動看更多。走近佈告欄或巨大香腸，會出現可以按的按鈕。'
+            : '方向鍵或 W A S D 走路，空白鍵跳躍，E 查看佈告欄或翻香腸，Enter 聊天，1–5 做表情，Z X C… 播語音。連續按語音會累積連擊。'}
+        </p>,
+      )}
+      {admin &&
+        section(
+          '管理',
+          <div className="street-people">
+            <button className="ghost small" onClick={() => onMute('')}>
+              <VolumeX size={14} /> 禁聲{mutes > 0 && `（${mutes}）`}
+            </button>
+            <button className="ghost small" disabled={!!spotNote} onClick={onAddSpot}>
+              <Plus size={14} /> 新增佈告欄
+            </button>
+            <Link to="/settings?section=sounds" className="btn ghost small">
+              <Settings2 size={14} /> 管理語音
+            </Link>
+            {spotNote && <small className="muted">佈告欄：{spotNote}</small>}
+          </div>,
+        )}
+      <SausageBoard />
+    </Drawer>
+  )
+}

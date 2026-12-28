@@ -1,8 +1,10 @@
 /** 夜城街道的地圖：東西放在哪裡、哪裡能走、地面多高（不含 React、連線與繪圖） */
 
+import { BOARD, GATE, TENT, zones, ZONE_KEYS } from './streetZones'
+
 /** x 往東、z 往鏡頭方向（南）、y 往上，單位大約是角色身高的 1/62 */
 export const WORLD_W = 4800
-export const EDGE = { x0: 20, x1: WORLD_W - 20, z0: -625, z1: 225 }
+export const EDGE = { x0: 20, x1: WORLD_W - 20, z0: -625, z1: 530 }
 
 export interface Box {
   x0: number
@@ -19,6 +21,10 @@ export const bridges = [
   { z0: -472, z1: -380 },
 ]
 const ARCH = 26
+/** 港口伸到河面上的木棧橋 */
+export const dock = { x0: RIVER.x0, x1: 1662, z0: 392, z1: 446 }
+/** 停在棧橋旁的船 */
+export const BOAT = { x: 1712, z: 420 }
 
 /** 北邊的高台與東邊的山丘 */
 export const TERRACE = { x0: 2080, x1: 3300, z: -340, h: 110 }
@@ -94,6 +100,9 @@ export const crates = [
   { x: 3345, z: -172, n: 2 },
   { x: 3345, z: -131, n: 1 },
   { x: 1500, z: 196, n: 1 },
+  // 港口的貨箱
+  { x: 1500, z: 492, n: 2 },
+  { x: 1460, z: 486, n: 1 },
   { x: 2935, z: -150, n: 1 },
 ]
 export const benches = [
@@ -112,6 +121,7 @@ export const lamps: [number, number][] = [
   [380, 128], [600, -114], [860, 128], [1190, -114], [1300, 128], [1530, -112], [1530, 130], [1832, -112], [1832, 130],
   [2020, -114], [2300, 128], [2384, -170], [2616, -170], [2700, 128], [3080, 128], [3370, -114], [3860, 128],
   [4165, -78], [4165, 108], [4400, 128], [4690, -114],
+  [600, 440], [870, 440], [1040, 330], [1540, 300], [1542, 474], [2500, 440], [2700, 440], [3390, 455], [3620, 430],
   [420, -366], [900, -366], [1400, -366], [1880, -366], [2480, -366], [3020, -366], [3500, -366], [3800, -366],
 ]
 /** 樹 [x, z, 大小] */
@@ -119,6 +129,10 @@ export const trees: [number, number, number][] = [
   [330, -190, 1], [505, -262, 1.1], [850, -300, 1.1], [1095, -262, 1], [1500, -210, 1.2], [1530, -560, 1.1],
   [1860, -250, 1.1], [1980, -200, 1.25], [1840, -560, 1.1], [2010, -580, 1.2], [2670, -260, 0.95], [2975, -230, 1.15], [3060, -270, 1],
   [3800, -240, 1.2], [3890, -290, 1.05], [4180, -215, 1.2], [4120, -560, 1.2], [4280, -300, 1.15], [4270, -480, 1.1],
+  // 南邊各區之間
+  [70, 420, 1.2], [190, 330, 1], [330, 470, 1.15], [400, 320, 1.05], [1015, 345, 1.1], [975, 515, 1], [1880, 330, 1.2], [1960, 480, 1.05],
+  [2120, 380, 1.2], [2260, 300, 1], [2280, 490, 1.15], [2960, 480, 1.1], [3040, 330, 1.2], [3170, 420, 1.05], [3850, 330, 1.15],
+  [3960, 480, 1.1], [4120, 350, 1.2], [4240, 490, 1], [4450, 330, 1.15], [4590, 470, 1.2], [4730, 340, 1.1],
   [4385, -400, 1.1], [4730, -330, 1.2], [4560, -470, 1.25], [60, -400, 1.2], [140, -570, 1.1], [420, -590, 1], [780, -590, 1.15],
   [1130, -600, 1.05], [1400, -590, 1.15], [2480, -600, 1.05], [2990, -600, 1.05], [3500, -590, 1.15], [3790, -590, 1.1],
 ]
@@ -158,11 +172,25 @@ export const solids: Box[] = [
   ...benches.map((b) => box(b.x, b.z, 62, 18, (b.y ?? 0) + 20)),
   ...trees.map(([x, z]) => box(x, z, 18, 16, ground(x, z) + 150)),
   box(GIANT.x, GIANT.z, 190, 20, 60),
+  // 南邊各區的牌樓柱子與中央的東西
+  ...ZONE_KEYS.flatMap((k) => [-1, 1].map((s) => box(zones[k].x + s * GATE.half, GATE.z, 14, 14, GATE.top))),
+  box(zones.plaza.x, zones.plaza.z, 84, 60, 34),
+  box(zones.park.x, zones.park.z, 130, 96, 120),
+  box(TENT.x, TENT.z, 190, 60, 130),
+  box(TENT.x, TENT.z + 48, 150, 34, 16),
 ]
+
+/** 佈告欄：依照資料庫的內容擺放，隨時會變 */
+const boards: Box[] = []
+export function setBoards(list: { x: number; z: number }[]) {
+  boards.splice(0, boards.length, ...list.map((b) => box(b.x, b.z, BOARD.w, 14, BOARD.y + BOARD.h + 20)))
+}
+export const allSolids = () => [solids, boards]
 
 /** 地形高度，不含房子與箱子。水面不能走，回傳無限高 */
 export function ground(x: number, z: number): number {
   if (x > RIVER.x0 && x < RIVER.x1) {
+    if (x < dock.x1 && z >= dock.z0 && z <= dock.z1) return 0
     if (!bridges.some((b) => z >= b.z0 && z <= b.z1)) return Infinity
     return Math.sin(((x - RIVER.x0) / (RIVER.x1 - RIVER.x0)) * Math.PI) * ARCH
   }
@@ -187,7 +215,8 @@ const feet = [
 
 function height(x: number, z: number): number {
   let top = ground(x, z)
-  for (const s of solids) if (x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && s.top > top) top = s.top
+  for (const list of [solids, boards])
+    for (const s of list) if (x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && s.top > top) top = s.top
   return top
 }
 
@@ -202,6 +231,20 @@ export function standing(x: number, y: number, z: number): number {
   }
   return top > -Infinity ? top : y
 }
+
+/** 踩到什麼：決定腳步聲 */
+export type Surface = 'stone' | 'wood' | 'grass'
+export function surface(x: number, z: number): Surface {
+  if (x > RIVER.x0 && x < RIVER.x1) return 'wood'
+  if (Math.abs(z - 8) < 104 || Math.abs(z + 425) < 42) return 'stone'
+  if (stairs.some((s) => (s.axis === 'x' ? x : z) > Math.min(s.from, s.to) && (s.axis === 'x' ? x : z) < Math.max(s.from, s.to) && (s.axis === 'x' ? z : x) > s.lo && (s.axis === 'x' ? z : x) < s.hi)) return 'stone'
+  if (ZONE_KEYS.some((k) => inYard(k, x, z) || (z > 0 && z < zones[k].z && Math.abs(x - zones[k].x) < 42))) return 'stone'
+  return 'grass'
+}
+/** 南邊各區鋪了石板的範圍 */
+export const YARD = { rx: 235, rz: 122 }
+export const inYard = (k: (typeof ZONE_KEYS)[number], x: number, z: number, more = 0) =>
+  ((x - zones[k].x) / (YARD.rx + more)) ** 2 + ((z - zones[k].z) / (YARD.rz + more)) ** 2 < 1
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
 

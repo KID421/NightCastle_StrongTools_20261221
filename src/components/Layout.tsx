@@ -25,8 +25,8 @@ import { featuresFor } from '../lib/nav'
 import { setPetPrefs, usePetPrefs } from '../lib/pet'
 
 const Pet = lazy(() => import('./pet/Pet'))
-/** 這兩頁已經有同一個 AI 對話、或整頁都是遊戲，寵物先讓開 */
-const PET_AWAY = ['/ai', '/street']
+/** 這一頁已經有同一個 AI 對話，寵物先讓開 */
+const PET_AWAY = ['/ai']
 
 export default function Layout() {
   const { profile, signOut } = useAuth()

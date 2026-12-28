@@ -1,9 +1,11 @@
 import * as THREE from 'three'
 import { Kit, createMaterials, paint, rng, type P, type Textures } from './streetKit'
 import {
-  benches, bridges, CRATE, crates, EDGE, grills, ground, HILL, houses, lamps, PLAZA, RIVER, stairs, TERRACE, trees, WINDMILL, WORLD_W,
+  benches, BOAT, bridges, CRATE, crates, dock, EDGE, inYard, grills, ground, HILL, houses, lamps, PLAZA, RIVER, stairs, TERRACE, trees, WINDMILL, WORLD_W, YARD,
   type House,
 } from './streetWorld'
+import { horses, noticeBoards, yards, type Board } from './streetYards'
+import { zones, ZONE_KEYS, GATE } from './streetZones'
 
 /** 夜城街道的小鎮：地面、河、房子、樹與路燈。全部由程式產生，沒有外部模型 */
 
@@ -65,6 +67,15 @@ function pathMask() {
     road(190, [[2500, -40], [2500, -200]])
     road(150, [[2500, -330], [2500, -426]])
     road(90, [[3080, -40], [3060, -120]])
+    // 南邊的四區與通往那裡的小路
+    for (const key of ZONE_KEYS) {
+      const { x, z } = zones[key]
+      road(82, [[x, 60], [x + 5, GATE.z - 60], [x - 4, GATE.z + 30], [x, z]])
+      c.beginPath()
+      c.ellipse(x, z, YARD.rx, YARD.rz, 0, 0, 7)
+      c.fill()
+    }
+    road(70, [[1290, 419], [1450, 419], [1590, 419]])
     // 廣場
     c.beginPath()
     c.arc(PLAZA.x, PLAZA.z, PLAZA.r + 32, 0, 7)
@@ -629,7 +640,44 @@ function windmill(k: Kit) {
   })
 }
 
+/** 港口的木棧橋與小船 */
+function pier(k: Kit) {
+  const [w, mid] = [dock.x1 - dock.x0, (dock.z0 + dock.z1) / 2]
+  for (let i = 0; i * 9 < w + 14; i++) k.box('plank', dock.x0 - 10 + i * 9, -5, mid, 8.2, 6, dock.z1 - dock.z0 + 8, i % 2 ? '#b9855a' : '#a9774e', true)
+  for (const x of [dock.x0 + 12, dock.x0 + 56, dock.x1])
+    for (const z of [dock.z0 - 2, dock.z1 + 2]) {
+      k.cyl('plank', x, -60, z, 5, 5, 78, 7, '#7d5539')
+      k.cyl('flat', x, 14, z, 6, 6, 4, 7, '#e8d3a4')
+    }
+  lantern(k, dock.x1, 20, dock.z0 - 2, '#ffd98a', 1)
+  k.at(BOAT.x, RIVER.y + 2, BOAT.z, () => {
+    // 船身：中間寬、兩頭尖
+    const ribs = [[-70, 3, 34], [-52, 17, 26], [-20, 25, 21], [20, 25, 21], [52, 17, 26], [70, 3, 34]]
+    for (let i = 0; i < ribs.length - 1; i++) {
+      const [[a, wa, ha], [b, wb, hb]] = [ribs[i], ribs[i + 1]]
+      for (const s of [1, -1]) {
+        const p: P[] = [[wa * 0.6 * s, 0, a], [wb * 0.6 * s, 0, b], [wb * s, hb, b], [wa * s, ha, a]]
+        if (s > 0) p.reverse()
+        k.quad('plank', p[0], p[1], p[2], p[3], '#a5492f')
+        k.quad('plank', p[3], p[2], p[1], p[0], '#7a3a28')
+        k.at((wa + wb) * 0.5 * s, (ha + hb) / 2, (a + b) / 2, () => k.box('flat', 0, -2, 0, 4, 5, Math.hypot(b - a, wb - wa) + 2, '#f0d9a8'), Math.atan2((wb - wa) * s, b - a))
+      }
+      k.quad('plank', [-(wa + 1) * 0.8, 10, a], [-(wb + 1) * 0.8, 10, b], [(wb + 1) * 0.8, 10, b], [(wa + 1) * 0.8, 10, a], '#c08a55')
+    }
+    k.cyl('plank', 0, 8, -8, 3.4, 2.4, 124, 7, WOOD)
+    k.box('plank', 0, 114, -8, 74, 4, 4, WOOD)
+    for (let i = 0; i < 5; i++) k.slab('flat', [-34 + i * 13.6, 44, 6], [-20.4 + i * 13.6, 44, 6], [-20.4 + i * 13.6, 114, -4], [-34 + i * 13.6, 114, -4], 1.4, i % 2 ? '#fff3dc' : '#e0634a', '#d9c8a8')
+    k.tri('flat', [2, 122, -8], [30, 128, -8], [2, 136, -8], '#ffcf5a')
+    k.box('plank', -8, 10, 34, 18, 16, 18, '#c08a55')
+    k.box('plank', 8, 10, -40, 16, 14, 16, '#b0774a')
+  })
+}
+
 export interface Town {
+  /** 蓋佈告欄與各區入口的牌樓；重蓋時先拆掉舊的 */
+  setBoards: (list: Board[]) => void
+  /** 旋轉木馬 */
+  carousel: THREE.Object3D
   smoke: Chimney[]
   /** 會轉的風車葉片 */
   blades: THREE.Object3D
@@ -669,7 +717,8 @@ export function buildTown(scene: THREE.Scene, time: { value: number }, fog: THRE
   for (const [x, s] of [[RIVER.x0, 1], [RIVER.x1, -1]]) {
     const wall: P[] = s > 0 ? [[x, -60, 900], [x, -60, -1700], [x, 0, -1700], [x, 0, 900]] : [[x, -60, -1700], [x, -60, 900], [x, 0, 900], [x, 0, -1700]]
     k.quad('stone', wall[0], wall[1], wall[2], wall[3], '#a89a84', [0.6, 0.6, 1, 1])
-    for (let z = -1300; z < 640; z += 48) {
+    for (let z = -1300; z < 880; z += 48) {
+      if (s > 0 && z > dock.z0 - 26 && z < dock.z1 + 26) continue
       if (bridges.some((b) => z > b.z0 - 26 && z < b.z1 + 26)) continue
       k.box('stone', x - s * 7, -3, z, 17, 12 + r() * 3, 46, r() < 0.5 ? '#d8c9ad' : '#cbbb9e')
       if (r() < 0.3) k.box('stone', x - s * 7, 8, z, 15, 20, 15, '#c4b498')
@@ -735,10 +784,11 @@ export function buildTown(scene: THREE.Scene, time: { value: number }, fog: THRE
       tree(k, r, tx, land(tx, tz) ?? 0, tz, 1.15 + r() * 0.55, false)
     }
   for (const x of [-60, -190, -330, 4880, 5000, 5130])
-    for (let z = -560; z < 260; z += 135) if (Math.abs(z - 5) > 130) tree(k, r, x + r() * 60, land(x, z) ?? 0, z + r() * 40, 1 + r() * 0.4, false)
+    for (let z = -560; z < 560; z += 135) if (Math.abs(z - 5) > 130) tree(k, r, x + r() * 60, land(x, z) ?? 0, z + r() * 40, 1 + r() * 0.4, false)
   const free = (x: number, z: number) => {
     if (x > RIVER.x0 - 45 && x < RIVER.x1 + 45) return false
     if (houses.some((h) => Math.abs(x - h.x) < h.w / 2 + 14 && z < h.z + 26 && z > h.z - h.d - 14)) return false
+    if (ZONE_KEYS.some((q) => inYard(q, x, z, 8) || (z > 0 && z < zones[q].z && Math.abs(x - zones[q].x) < 46))) return false
     return !grills.some((g) => Math.abs(x - g.x) < 100 && Math.abs(z - g.z) < 60)
   }
   // 房子前面的花圃
@@ -757,8 +807,8 @@ export function buildTown(scene: THREE.Scene, time: { value: number }, fog: THRE
     }
     bush(k, r, x + r() * 30, y, EDGE.z1 + 62 + r() * 24, 1 + r() * 0.5, r() < 0.5)
   }
-  for (let i = 0; i < 2600; i++) {
-    const [x, z] = [-500 + r() * 5800, -660 + r() * 1150]
+  for (let i = 0; i < 3300; i++) {
+    const [x, z] = [-500 + r() * 5800, -660 + r() * 1460]
     // 避開主要道路
     if ((z > -112 && z < 128) || (z > -478 && z < -372) || !free(x, z)) continue
     const y = land(x, z)
@@ -767,6 +817,8 @@ export function buildTown(scene: THREE.Scene, time: { value: number }, fog: THRE
     k.card('tuft', x, y + 7, z, 14 + r() * 12, GREENS[(r() * 4) | 0], 0, [0, 0.95, 0.3])
     if (r() < 0.2) k.card('flower', x + 5, y + 9 + r() * 5, z + 2, 7, ['#fff6d8', '#ffd45e', '#ff9fb0', '#cdb0ff'][(r() * 4) | 0], r(), [0, 0.95, 0.3])
   }
+  yards(k, r, { bush, lantern, awning })
+  pier(k)
   k.build(list, scene)
 
   const blades = new THREE.Group()
@@ -782,5 +834,33 @@ export function buildTown(scene: THREE.Scene, time: { value: number }, fog: THRE
   bk.build(list, inner)
   blades.add(...inner.children)
   scene.add(blades)
-  return { smoke, blades }
+
+  const yard = new THREE.Group()
+  scene.add(yard)
+  const carousel = new THREE.Group()
+  carousel.position.set(zones.park.x, 0, zones.park.z)
+  const ck = new Kit()
+  horses(ck)
+  ck.build(list, carousel)
+  scene.add(carousel)
+
+  return {
+    smoke,
+    blades,
+    carousel,
+    setBoards(items) {
+      yard.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return
+        o.geometry.dispose()
+        const m = o.material as THREE.MeshBasicMaterial
+        if (!m.userData.own) return
+        m.map?.dispose()
+        m.dispose()
+      })
+      yard.clear()
+      const bk = new Kit()
+      noticeBoards(bk, yard, items)
+      bk.build(list, yard)
+    },
+  }
 }
