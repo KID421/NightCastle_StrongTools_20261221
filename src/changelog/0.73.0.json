@@ -1,0 +1,9 @@
+{
+  "date": "2026-12-28",
+  "title": "報名改填暱稱，自動保存 Discord 名稱",
+  "items": [
+    { "kind": "improve", "text": "活動報名的「姓名」改為「暱稱」，不用再自己填 Discord 名稱" },
+    { "kind": "new", "text": "送出報名時自動保存你在夜城伺服器的名稱；不在夜城伺服器的話，保存 Discord 上的名稱" },
+    { "kind": "improve", "text": "主辦的報名名單直接顯示每位報名者的 Discord 名稱，也能用它搜尋" }
+  ]
+}

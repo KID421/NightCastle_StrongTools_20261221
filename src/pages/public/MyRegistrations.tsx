@@ -218,7 +218,7 @@ export default function MyRegistrations() {
         <details className="refund-policy small my-regs-help">
           <summary>找不到你的報名？</summary>
           <p>
-            如果當初用別的 Email 報名，打開那張票券的連結，按「加到我的報名」就會出現在這裡。連結也不見了的話，請聯絡主辦單位，提供報名時的姓名和
+            如果當初用別的 Email 報名，打開那張票券的連結，按「加到我的報名」就會出現在這裡。連結也不見了的話，請聯絡主辦單位，提供報名時的暱稱和
             Email。
           </p>
         </details>

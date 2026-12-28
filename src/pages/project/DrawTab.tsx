@@ -225,7 +225,7 @@ export default function DrawTab({ project, isAdmin }: { project: Project; isAdmi
     // 名字開頭是 = + - @ 時加上 '，避免試算表當成公式執行
     const esc = (v: string) => `"${v.replace(/^[=+\-@\t]/, "'$&").replace(/"/g, '""')}"`
     const rows = [
-      ['獎項', '姓名', 'Discord', '抽出時間', '狀態', '領獎時間'],
+      ['獎項', '暱稱', 'Discord', '抽出時間', '狀態', '領獎時間'],
       ...prizes.flatMap((p) =>
         winners
           .filter((w) => w.prize_id === p.id)
@@ -406,7 +406,7 @@ export default function DrawTab({ project, isAdmin }: { project: Project; isAdmi
               ))}
             </select>
             {settings.name_style === 'discord' && (
-              <p className="muted small-text hint">沒填 Discord 的人會顯示隱藏中間字的姓名。</p>
+              <p className="muted small-text hint">沒有 Discord 名稱的人會顯示隱藏中間字的暱稱。</p>
             )}
 
             <label className="prop-label" htmlFor="draw-skip">
@@ -415,7 +415,7 @@ export default function DrawTab({ project, isAdmin }: { project: Project; isAdmi
             <input
               id="draw-skip"
               type="search"
-              placeholder="輸入姓名或 Discord 搜尋報名者"
+              placeholder="輸入暱稱或 Discord 搜尋報名者"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
