@@ -50,6 +50,7 @@ export default function StreetMenu({
   spotNote,
   onMute,
   onAddSpot,
+  onTag,
   onPlaceDecor,
   onResetStars,
   onClose,
@@ -68,11 +69,14 @@ export default function StreetMenu({
   /** 空字串＝還沒選人 */
   onMute: (id: string) => void
   onAddSpot: () => void
+  /** 開一局鬼抓人；不能開的時候不給 */
+  onTag?: (minutes: number) => void
   /** 沒有裝飾時不給 */
   onPlaceDecor?: () => void
   onResetStars: () => void
   onClose: () => void
 }) {
+  const [minutes, setMinutes] = useState(5)
   const section = (title: string, body: ReactNode) => (
     <section className="street-menu">
       <h3>{title}</h3>
@@ -158,6 +162,20 @@ export default function StreetMenu({
             <button className="ghost small" disabled={!!spotNote} onClick={onAddSpot}>
               <Plus size={14} /> 新增佈告欄
             </button>
+            {onTag && (
+              <>
+                <button className="ghost small" onClick={() => onTag(minutes)}>
+                  👹 開一局鬼抓人
+                </button>
+                <select value={minutes} aria-label="鬼抓人一局多久" onChange={(e) => setMinutes(Number(e.target.value))}>
+                  {[3, 5, 8, 10, 15].map((m) => (
+                    <option key={m} value={m}>
+                      {m} 分鐘
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
             <Link to="/settings?section=sounds" className="btn ghost small">
               <Settings2 size={14} /> 管理語音
             </Link>

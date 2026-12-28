@@ -16,6 +16,7 @@ import { freshText, syncBadges } from '../lib/badges'
 import { playSound, useAudioUnlock, useStreetSounds, type StreetSound } from '../lib/sounds'
 import { createStreetAudio, type StreetAudio } from '../lib/streetAudio'
 import { useStreetChat, type ChatLine } from '../lib/streetChat'
+import { isPlaying, useStreetTag } from '../lib/streetTag'
 import { useStreetSpots, type StreetSpot } from '../lib/streetSpots'
 import { HELPER } from '../lib/streetZones'
 import '../components/pet/pet.css'
@@ -24,6 +25,7 @@ import SoundBoard from '../components/SoundBoard'
 import StreetChat from '../components/StreetChat'
 import StreetMenu from '../components/StreetMenu'
 import StreetMuteDialog from '../components/StreetMuteDialog'
+import StreetTagBar from '../components/StreetTagBar'
 import StreetSpotForm from '../components/StreetSpotForm'
 import UpdateBanner from '../components/UpdateBanner'
 import { HudTop, StreetHud, useMedia } from '../components/StreetTouch'
@@ -63,6 +65,7 @@ export default function Street() {
   const [broken, setBroken] = useState(false) // 瀏覽器開不了 3D
   const game = useRef<Game | null>(null)
   const channel = useRef<RealtimeChannel | null>(null)
+  const stop = useRef(() => {}) // 放開所有方向鍵
   const held = useRef({ left: false, right: false, up: false, down: false })
   const [state, setState] = useState<ChannelState>('joining')
   const [walking, setWalking] = useState<string[]>([])
@@ -72,6 +75,7 @@ export default function Street() {
   const { looks, reload: reloadLooks } = useStreetLooks()
   const { live, next, roast } = useStreetEvent()
   const [near, setNear] = useState(false)
+  const { game: tag, missing: noTag, take: takeTag, call: callTag, close: closeTag } = useStreetTag(me)
   const admin = profile!.role === 'admin'
   const { mutes, muted, error: muteError, reload: reloadMutes } = useStreetMutes()
   const myMute = mutes.find((m) => m.user_id === me)
@@ -113,6 +117,7 @@ export default function Street() {
         roast,
         spot: setAtSpot,
         decor: setAtDecor,
+        caught: (id) => void callTag('catch', { p_target: id }).catch(() => {}),
         sound: (kind) => audio.current?.play(kind),
         at: (x, z) => audio.current?.at(x, z),
       })
@@ -212,7 +217,24 @@ export default function Street() {
       g.destroy()
       game.current = null
     }
-  }, [me, eat, roast, reloadLooks, reloadMutes, muted])
+  }, [me, eat, roast, reloadLooks, reloadMutes, muted, callTag])
+
+  // 鬼抓人：告訴遊戲誰是鬼；有人被抓到時出聲提醒
+  const lastTag = useRef(tag)
+  useEffect(() => {
+    const old = lastTag.current
+    lastTag.current = tag
+    game.current?.setTag(tag && isPlaying(tag) ? { oni: new Map(tag.players.map((p) => [p.id, p.oni])), hideAt: tag.hideAt, endAt: tag.endAt } : null)
+    if (!tag || tag.id !== old?.id) return
+    const was = new Map(old.players.map((p) => [p.id, p.oni]))
+    const fresh = tag.players.filter((p) => p.oni && was.get(p.id) === false)
+    if (tag.phase !== old.phase || fresh.length) audio.current?.play('gong')
+    if (old.phase === 'lobby') {
+      if (tag.phase === 'hide') stop.current()
+    } else if (fresh.some((p) => p.id === me)) toast('👹 你被抓到了，現在你也是鬼！', 'error')
+    else if (fresh.length) toast(`👹 ${fresh.map((p) => p.name).join('、')} 被抓到了`, 'info')
+  }, [tag, me, toast])
+  const tagDo = (...args: Parameters<typeof callTag>) => callTag(...args).catch((e: Error) => toast(e.message, 'error'))
 
   // 限時活動；巨大香腸烤好的那一刻，全街一起進入香腸時刻
   const roasting = useRef<string | null>(null)
@@ -252,7 +274,7 @@ export default function Street() {
     [me, muted],
   )
   const unheard = useCallback((l: ChatLine) => game.current?.say(l.user_id, ''), [])
-  const chat = useStreetChat(me, heard, unheard)
+  const chat = useStreetChat(me, heard, unheard, takeTag)
   const lines = useMemo(() => {
     const hide = new Set(mutes.map((m) => m.user_id))
     return chat.lines.filter((l) => l.user_id === me || !hide.has(l.user_id))
@@ -371,7 +393,6 @@ export default function Street() {
   }, [])
 
   // 鍵盤：打字或開著視窗時不搶按鍵
-  const stop = useRef(() => {}) // 放開所有方向鍵
   const spot = spots.find((s) => s.id === atSpot)
   const look = () => {
     if (!spot) return
@@ -534,6 +555,18 @@ export default function Street() {
         {touch && <SoundBoard sounds={active} hidden onPlay={shout} />}
         {!touch && talk}
 
+        {tag && (
+          <StreetTagBar
+            game={tag}
+            me={me}
+            admin={admin}
+            onJoin={(join) => tagDo('join', { p_join: join })}
+            onStart={(oni) => tagDo('start', { p_oni: oni })}
+            onStop={() => tagDo('stop')}
+            onClose={closeTag}
+          />
+        )}
+
         <div className="street-notes">
           {state === 'denied' && (
             <p className="street-note">
@@ -545,10 +578,10 @@ export default function Street() {
               <TriangleAlert size={15} /> 這個瀏覽器沒辦法顯示 3D 畫面。請更新瀏覽器，或在瀏覽器設定裡開啟「硬體加速」後重新整理。
             </p>
           )}
-          {admin && (soundError || chat.ready === false || spotError) && (
+          {admin && (soundError || chat.ready === false || spotError || noTag) && (
             <p className="street-note">
               <TriangleAlert size={15} />
-              {[soundError && '語音（0031）', chat.ready === false && '聊天（0060）', spotError && '佈告欄（0061）'].filter(Boolean).join('、')}
+              {[soundError && '語音（0031）', chat.ready === false && '聊天（0060）', spotError && '佈告欄（0061）', noTag && '鬼抓人（0068）'].filter(Boolean).join('、')}
               還沒開啟，請先執行括號裡的 SQL。
             </p>
           )}
@@ -607,6 +640,14 @@ export default function Street() {
               setMenu(false)
               setEditing('new')
             }}
+            onTag={
+              admin && !noTag && (!tag || tag.phase === 'over')
+                ? (minutes) => {
+                    setMenu(false)
+                    void tagDo('open', { p_minutes: minutes })
+                  }
+                : undefined
+            }
             onPlaceDecor={hasDecor ? () => void placeDecor() : undefined}
             onResetStars={() => game.current?.resetStars()}
             onClose={() => setMenu(false)}

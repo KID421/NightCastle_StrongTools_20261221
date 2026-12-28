@@ -10,6 +10,8 @@ import type { Sfx } from './streetAudio'
 
 const VIEW_H = 420 // 疊在畫面上的文字用這個高度計算
 const SPEED = 200
+const ONI_SPEED = 1.15 // 鬼跑得比人快一點，才抓得到
+const CATCH = 34 // 鬼離人多近算抓到
 const GRAVITY = 1500
 const JUMP = 500
 const STEP = 1 / 60
@@ -72,6 +74,8 @@ interface Body extends Omit<MoveState, 'sausage'> {
   /** 香腸人：變到什麼時候、什麼時候開始變的 */
   sausageUntil: number
   sausageFrom: number
+  /** 鬼抓人裡的鬼 */
+  oni: boolean
 }
 
 export interface Person {
@@ -119,6 +123,7 @@ const spawn = (x: number, z: number): Body => ({
   comboAt: -COMBO_MS,
   sausageUntil: 0,
   sausageFrom: -9999,
+  oni: false,
 })
 
 const moving = (b: Body) => b.dir !== 0 || b.dz !== 0
@@ -135,7 +140,7 @@ function addSausage(b: Body, ms: number, now: number) {
 
 function tick(b: Body) {
   if (moving(b)) {
-    const d = SPEED * STEP * (b.dir && b.dz ? Math.SQRT1_2 : 1)
+    const d = SPEED * (b.oni ? ONI_SPEED : 1) * STEP * (b.dir && b.dz ? Math.SQRT1_2 : 1)
     walk(b, b.dir * d, b.dz * d)
     b.step += d
   }
@@ -212,6 +217,8 @@ export interface Street {
   feast: () => void
   /** 進行中的限時活動，沒有就給 null */
   setEvent: (e: LiveEvent | null) => void
+  /** 鬼抓人：oni 裡的值是「是不是鬼」；沒有在玩時給 null */
+  setTag: (t: { oni: Map<string, boolean>; hideAt: number; endAt: number } | null) => void
   /** Discord 頻道的佈告欄 */
   setSpots: (list: ZoneSpot[]) => void
   /** 站在巨大香腸旁邊時翻一下 */
@@ -248,6 +255,8 @@ export function createStreet(
     spot: (id: string | null) => void
     /** 走到哪個裝飾旁邊；離開時是 null */
     decor: (d: Decor | null) => void
+    /** 自己是鬼，碰到了誰 */
+    caught: (id: string) => void
     /** 自己的動作發出的聲音 */
     sound: (kind: Sfx) => void
     /** 每一格都告訴音效自己在哪裡，河邊聽得到水聲 */
@@ -281,6 +290,12 @@ export function createStreet(
   const readyAt = snacks.map(() => 0) // 每根香腸什麼時候烤好
   let feastUntil = 0
   let event: LiveEvent | null = null
+  let tag: Parameters<Street['setTag']>[0] = null
+  let wish: { dir: Dir; dz: Dir } = { dir: 0, dz: 0 } // 玩家按著的方向；躲藏時間鬼不能動，之後要接著走
+  const caughtAt = new Map<string, number>()
+  const tagging = (now: number) => (tag && now < tag.endAt ? tag : null)
+  /** 躲藏時間的鬼：不能動，也看不到大家往哪裡跑 */
+  const blind = (now: number) => !!tag && mine.oni && now < tag.hideAt
   let atGiant = false // 在巨大香腸旁邊
   let turnedAt = -9999
   let jumpUntil = 0
@@ -319,7 +334,10 @@ export function createStreet(
 
   const other = (id: string) => {
     let b = others.get(id)
-    if (!b) others.set(id, (b = spawn(420, 40)))
+    if (!b) {
+      others.set(id, (b = spawn(420, 40)))
+      b.oni = !!tag?.oni.get(id)
+    }
     return b
   }
 
@@ -425,7 +443,38 @@ export function createStreet(
     c.beginPath()
     c.arc(f.x, f.y, f.r, 0, 7)
     c.stroke()
-    drawHat(c, costumeOf(now), f.x, f.y, f.r, b.face)
+    if (b.oni) drawHorns(c, f.x, f.y, f.r)
+    else drawHat(c, costumeOf(now), f.x, f.y, f.r, b.face)
+  }
+
+  /** 鬼：紅色的臉與兩支角 */
+  const drawHorns = (c: CanvasRenderingContext2D, x: number, y: number, r: number) => {
+    c.save()
+    c.translate(x, y)
+    c.fillStyle = 'rgba(214, 30, 40, 0.42)'
+    c.beginPath()
+    c.arc(0, 0, r, 0, 7)
+    c.fill()
+    c.strokeStyle = '#ff3b3b'
+    c.lineWidth = 3
+    c.stroke()
+    c.fillStyle = '#ffd34d'
+    for (const s of [-1, 1]) {
+      c.beginPath()
+      c.moveTo(s * r * 0.25, -r * 0.92)
+      c.lineTo(s * r * 0.72, -r * 1.62)
+      c.lineTo(s * r * 0.8, -r * 0.6)
+      c.fill()
+    }
+    c.fillStyle = '#fff'
+    for (const s of [-1, 1]) {
+      c.beginPath()
+      c.moveTo(s * r * 0.2, r * 0.45)
+      c.lineTo(s * r * 0.5, r * 0.45)
+      c.lineTo(s * r * 0.35, r * 0.95)
+      c.fill()
+    }
+    c.restore()
   }
 
   // ---------- 疊在畫面上的文字 ----------
@@ -504,14 +553,18 @@ export function createStreet(
     const label = [...name].length > 12 ? [...name].slice(0, 11).join('') + '…' : name
     ctx.font = '600 12px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
     const w = ctx.measureText(label).width + 12
-    ctx.fillStyle = id === me ? '#7262f5' : 'rgba(11, 12, 19, 0.75)'
-    box(x - w / 2, y - 9, w, 18, 6)
-    ctx.fill()
-    ctx.fillStyle = '#fff'
-    ctx.fillText(label, x, y + 0.5)
+    // 鬼抓人時，參加的人不顯示名字，才躲得起來
+    const secret = id !== me && !!tagging(now)?.oni.has(id)
+    if (!secret) {
+      ctx.fillStyle = id === me ? '#7262f5' : 'rgba(11, 12, 19, 0.75)'
+      box(x - w / 2, y - 9, w, 18, 6)
+      ctx.fill()
+      ctx.fillStyle = '#fff'
+      ctx.fillText(label, x, y + 0.5)
+    }
     let top = y - 18
     const title = info?.look?.title
-    if (title) {
+    if (title && !secret) {
       ctx.font = '700 11px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
       outlined(title, x, top, '#f5c451', 3)
       top -= 15
@@ -718,7 +771,8 @@ export function createStreet(
       ctx.arc(p.x, p.y, r, 0, 7)
       ctx.fill()
     }
-    for (const id of walking) dot(other(id), coatOf(id), 3)
+    const chase = tagging(now)
+    for (const id of walking) if (!chase?.oni.has(id)) dot(other(id), coatOf(id), 3)
     if (liveEvent(now)?.goal) {
       ctx.font = '11px sans-serif'
       const p = at(GIANT.x, GIANT.z)
@@ -765,6 +819,14 @@ export function createStreet(
     card.place(g.x, 9, g.z - 12)
   })
 
+  const head = (dir: Dir, dz: Dir) => {
+    if (dir === mine.dir && dz === mine.dz) return
+    mine.dir = dir
+    mine.dz = dz
+    if (dir) mine.face = dir
+    dirty = true
+  }
+
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame)
     // 切走分頁再回來時，最多補算 0.25 秒
@@ -774,7 +836,7 @@ export function createStreet(
     left += dt
     while (left >= STEP) {
       left -= STEP
-      if (mine.grounded && now < jumpUntil) {
+      if (mine.grounded && now < jumpUntil && !blind(now)) {
         mine.vy = JUMP
         mine.grounded = false
         jumpUntil = 0
@@ -782,6 +844,8 @@ export function createStreet(
         on.sound('jump')
       }
       const [air, foot] = [!mine.grounded, Math.floor(mine.step / STRIDE)]
+      const stay = blind(now)
+      head(stay ? 0 : wish.dir, stay ? 0 : wish.dz)
       tick(mine)
       if (air && mine.grounded) on.sound('land')
       else if (mine.grounded && Math.floor(mine.step / STRIDE) !== foot) on.sound(surface(mine.x, mine.z))
@@ -814,6 +878,17 @@ export function createStreet(
       on.eat()
       on.sound('eat')
     })
+
+    // 鬼碰到人；真正有沒有抓到由資料庫決定
+    const chase = tagging(now)
+    if (chase && mine.oni && now >= chase.hideAt)
+      for (const id of walking) {
+        if (chase.oni.get(id) !== false || now - (caughtAt.get(id) ?? -Infinity) < 1500) continue
+        const b = other(id)
+        if (Math.hypot(b.x - mine.x, b.z - mine.z) > CATCH || Math.abs(b.y - mine.y) > 50) continue
+        caughtAt.set(id, now)
+        on.caught(id)
+      }
 
     const live = liveEvent(now)
     const close = !!live && live.total < live.goal && Math.abs(mine.x - GIANT.x) < 140 && Math.abs(mine.z - GIANT.z) < 110
@@ -907,7 +982,13 @@ export function createStreet(
     for (const { id, b } of crowd) drawBubble(id, b, now)
     drawBubble(me, mine, now)
     drawMap(now)
-    if (live) drawBanner(ctx, live, now, viewW / 2)
+    if (blind(now)) {
+      ctx.fillStyle = 'rgba(12, 6, 18, 0.93)'
+      ctx.fillRect(0, 0, viewW, VIEW_H)
+      ctx.font = '900 64px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
+      outlined(`👹 ${Math.ceil((tag!.hideAt - now) / 1000)}`, viewW / 2, VIEW_H / 2, '#ff6a5a', 8)
+    }
+    if (live && !chase) drawBanner(ctx, live, now, viewW / 2)
     drawFeastTitle(now)
   }
   raf = requestAnimationFrame(frame)
@@ -920,11 +1001,8 @@ export function createStreet(
 
   return {
     setDir(dir, dz) {
-      if (dir === mine.dir && dz === mine.dz) return
-      mine.dir = dir
-      mine.dz = dz
-      if (dir) mine.face = dir
-      dirty = true
+      wish = { dir, dz }
+      if (!blind(performance.now())) head(dir, dz)
     },
     jump() {
       jumpUntil = performance.now() + 130
@@ -973,6 +1051,11 @@ export function createStreet(
     },
     setEvent(e) {
       event = e
+    },
+    setTag(t) {
+      tag = t
+      mine.oni = !!t?.oni.get(me)
+      for (const id of new Set([...others.keys(), ...(t?.oni.keys() ?? [])])) if (id !== me) other(id).oni = !!t?.oni.get(id)
     },
     roast() {
       const now = performance.now()

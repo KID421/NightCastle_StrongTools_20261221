@@ -2084,6 +2084,16 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 .desk-bar .hud-btn { min-height: 36px; user-select: none; -webkit-user-select: none; }
 .desk-bar .hud-btn:hover { background: rgba(11, 12, 19, 0.65); }
 .street-page kbd { background: rgba(0, 0, 0, 0.35); color: rgba(255, 255, 255, 0.85); border-color: rgba(255, 255, 255, 0.25); }
+/* 鬼抓人 */
+.tag-bar { position: absolute; left: 50%; top: calc(11.5% + 0.6rem + var(--pad-t)); transform: translateX(-50%); z-index: 2; width: max-content; max-width: min(34rem, 92%); display: flex; flex-direction: column; align-items: center; gap: 0.45rem; padding: 0.7rem 1rem; border-radius: 16px; background: rgba(24, 18, 32, 0.88); border: 1px solid rgba(255, 255, 255, 0.18); color: #fff; font-size: 0.88rem; text-align: center; }
+.tag-bar > span { overflow-wrap: anywhere; max-height: 4.5em; overflow-y: auto; }
+.tag-bar.small { flex-direction: row; padding: 0.4rem 0.5rem 0.4rem 0.9rem; border-radius: 14px; text-align: left; }
+.tag-bar.oni { background: rgba(110, 16, 28, 0.9); border-color: rgba(255, 110, 100, 0.5); }
+.tag-clock { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.tag-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; }
+.tag-acts select { width: auto; padding: 0.25rem 0.5rem; font-size: 0.85rem; }
+.tag-bar .ghost { color: #fff; border-color: rgba(255, 255, 255, 0.35); }
+.tag-close { position: absolute; top: 0.3rem; right: 0.3rem; color: #fff; }
 .street-notes { position: absolute; top: calc(4rem + var(--pad-t)); left: calc(1rem + var(--pad-l)); max-width: min(26rem, 45%); display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; }
 .street-notes .street-note { margin: 0; background: rgba(24, 18, 32, 0.82); }
 .street-notes .street-note svg { flex: none; }
