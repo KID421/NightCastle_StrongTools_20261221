@@ -8,6 +8,7 @@ import {
   Menu,
   Search,
   Globe,
+  PanelsTopLeft,
   PawPrint,
 } from 'lucide-react'
 import NotificationBell, { useNotifications } from './NotificationBell'
@@ -115,6 +116,12 @@ export default function Layout() {
             <Globe size={17} />
             公開官網
           </Link>
+          {profile?.role === 'admin' && (
+            <Link to="/site-editor">
+              <PanelsTopLeft size={17} />
+              編輯官網
+            </Link>
+          )}
         </nav>
         {pwa.available && (
           <button

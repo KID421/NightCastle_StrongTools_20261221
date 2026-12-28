@@ -1790,7 +1790,7 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 .site-divider { border: 0; border-top: 1px solid var(--line-2); margin: 2.75rem 0 0; }
 .site-divider.s { margin-top: 1.5rem; }
 .site-divider.l { margin-top: 5rem; }
-.site-edit-btn { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 10; box-shadow: var(--shadow-pop); }
+.site-edit-btn { position: fixed; left: 1.25rem; bottom: calc(1.25rem + env(safe-area-inset-bottom)); z-index: 10; box-shadow: var(--shadow-pop); }
 @media (max-width: 640px) {
   .site-split { grid-template-columns: 1fr; gap: 1.1rem; }
   .site-split.right .site-split-img { order: 0; }
