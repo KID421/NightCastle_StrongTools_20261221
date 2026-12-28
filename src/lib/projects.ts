@@ -44,6 +44,22 @@ export async function resolveProjectId(name: string, known: Project[]): Promise<
   return (data as { id: string }).id
 }
 
+/** 票券上的日期時間：01/16 18:00–20:30；沒填時間就只有日期 */
+export function eventWhen(p: {
+  starts_on: string | null
+  ends_on: string | null
+  starts_time?: string | null
+  ends_time?: string | null
+}) {
+  if (!p.starts_on) return '未定日期'
+  const day = (d: string) => d.slice(5, 10).replace('-', '/')
+  const from = p.starts_time?.slice(0, 5)
+  const to = p.ends_time?.slice(0, 5)
+  const start = [day(p.starts_on), from].filter(Boolean).join(' ')
+  if (p.ends_on && p.ends_on !== p.starts_on) return `${start} – ${[day(p.ends_on), to].filter(Boolean).join(' ')}`
+  return from && to ? `${start}–${to}` : start
+}
+
 /** 活動日期顯示：12/25 – 12/27 */
 export function projectDates(p: Pick<Project, 'starts_on' | 'ends_on'>) {
   const f = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`

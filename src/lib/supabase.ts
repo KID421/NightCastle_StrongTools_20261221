@@ -138,6 +138,9 @@ export interface Project {
   status: ProjectStatus
   starts_on: string | null
   ends_on: string | null
+  /** 開始與結束時間，顯示在票券上（0073） */
+  starts_time?: string | null
+  ends_time?: string | null
   location: string | null
   /** 地圖連結（0063） */
   location_url?: string | null

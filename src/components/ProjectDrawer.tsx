@@ -38,6 +38,8 @@ export default function ProjectDrawer({
   const [status, setStatus] = useState<ProjectStatus>(project.status ?? 'planning')
   const [startsOn, setStartsOn] = useState(project.starts_on ?? '')
   const [endsOn, setEndsOn] = useState(project.ends_on ?? '')
+  const [startsTime, setStartsTime] = useState(project.starts_time?.slice(0, 5) ?? '')
+  const [endsTime, setEndsTime] = useState(project.ends_time?.slice(0, 5) ?? '')
   const [location, setLocation] = useState(project.location ?? '')
   const [locationUrl, setLocationUrl] = useState(project.location_url ?? '')
   const [color, setColor] = useState(project.color ?? 'violet')
@@ -77,6 +79,8 @@ export default function ProjectDrawer({
       status,
       starts_on: startsOn || null,
       ends_on: endsOn || startsOn || null,
+      starts_time: startsTime || null,
+      ends_time: endsTime || null,
       location: location.trim() || null,
       location_url: locationUrl.trim() || null,
       color,
@@ -191,6 +195,12 @@ export default function ProjectDrawer({
             />
             <span className="muted">至</span>
             <input type="date" min={startsOn} value={endsOn} onChange={(e) => setEndsOn(e.target.value)} />
+          </div>
+          <span className="prop-label">時間</span>
+          <div className="date-range" title="選填，會顯示在報名者的票券上">
+            <input type="time" aria-label="開始時間" value={startsTime} onChange={(e) => setStartsTime(e.target.value)} />
+            <span className="muted">至</span>
+            <input type="time" aria-label="結束時間" value={endsTime} onChange={(e) => setEndsTime(e.target.value)} />
           </div>
           <span className="prop-label">地點</span>
           <input placeholder="例：宜蘭包棟民宿" value={location} onChange={(e) => setLocation(e.target.value)} />

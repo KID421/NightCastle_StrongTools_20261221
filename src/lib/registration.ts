@@ -22,11 +22,13 @@ export interface TicketData {
   slug: string | null
   starts_on: string | null
   ends_on: string | null
+  /** 0073 */
+  starts_time?: string | null
+  ends_time?: string | null
   location: string | null
   location_url?: string | null
-  /** 重要資訊、自己的回答、報名頁是否開著（0064） */
+  /** 重要資訊、報名頁是否開著（0064） */
   notice?: string | null
-  answers?: { label: string; value: string }[]
   event_page?: boolean
   color: string
   discount?: number

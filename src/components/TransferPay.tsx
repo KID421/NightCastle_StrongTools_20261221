@@ -19,7 +19,6 @@ export default function TransferPay({
   onDone: () => Promise<void>
 }) {
   const [last5, setLast5] = useState(transfer.last5 ?? '')
-  const [editing, setEditing] = useState(!transfer.reported_at)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -31,7 +30,6 @@ export default function TransferPay({
     const { error } = await supabase.rpc('report_transfer', { p_token: token, p_last5: last5 })
     setBusy(false)
     if (error) return setError(error.message)
-    setEditing(false)
     await onDone()
   }
 
@@ -63,19 +61,14 @@ export default function TransferPay({
         </dd>
         <dt>匯款帳戶</dt>
         <dd className="pre">{transfer.info ?? '請聯絡主辦單位'}</dd>
-        {transfer.reported_at && !editing && (
+        {transfer.reported_at && (
           <>
             <dt>你的末 5 碼</dt>
-            <dd>
-              {transfer.last5}{' '}
-              <button type="button" className="link-button small-text" onClick={() => setEditing(true)}>
-                修改
-              </button>
-            </dd>
+            <dd>{transfer.last5}</dd>
           </>
         )}
       </dl>
-      {editing && (
+      {!transfer.reported_at && (
         <form className="transfer-form" onSubmit={submit}>
           <input
             inputMode="numeric"

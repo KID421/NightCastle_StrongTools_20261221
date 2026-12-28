@@ -95,6 +95,8 @@ const fieldLabels: Record<string, string> = {
   project_id: '活動',
   location: '地點',
   location_url: '地圖連結',
+  starts_time: '開始時間',
+  ends_time: '結束時間',
   starts_at: '開始',
   ends_at: '結束',
   all_day: '全天',

@@ -92,6 +92,23 @@ export default function PublicEvent() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // 同一個 Discord 帳號只能報名一次（0073）：已經報名就不顯示表單。null＝還在查；查不到時照常顯示，由資料庫擋
+  const [registered, setRegistered] = useState<{ status: string } | false | null>(null)
+  const userId = session?.user.id
+  useEffect(() => {
+    if (!userId) return
+    let alive = true
+    setRegistered(null)
+    void supabase.rpc('my_registrations', { p_tokens: [] }).then(({ data }) => {
+      const mine = (data as { slug: string | null; status: string }[] | null) ?? []
+      const live = ['paid', 'free', 'pending', 'waitlist']
+      if (alive) setRegistered(mine.find((r) => r.slug === slug.toLowerCase() && live.includes(r.status)) ?? false)
+    })
+    return () => {
+      alive = false
+    }
+  }, [userId, slug])
+
   useEffect(() => {
     supabase.rpc('public_event', { p_slug: slug }).then(({ data, error }) => {
       if (error || !data) return setMissing(true)
@@ -260,7 +277,26 @@ export default function PublicEvent() {
           </div>
         )}
 
-        {!ev.open ? (
+        {session && registered && (
+          <div className="panel my-regs-login">
+            <div>
+              <strong>你已經報名這場活動了</strong>
+              <p className="muted small-text">
+                {registered.status === 'pending'
+                  ? '付款或匯款還沒確認，請到「我的報名」查看進度。'
+                  : registered.status === 'waitlist'
+                    ? '你在候補名單上，請到「我的報名」查看順位。'
+                    : '請到「我的報名」查看票券。'}
+                同一個 Discord 帳號不能重複報名。
+              </p>
+            </div>
+            <Link to="/my" className="button-like primary">
+              我的報名
+            </Link>
+          </div>
+        )}
+
+        {session && registered ? null : !ev.open ? (
           <div className="panel public-closed">報名已截止，謝謝大家的支持！</div>
         ) : (
           <form className="panel public-form" onSubmit={submit}>
@@ -317,7 +353,7 @@ export default function PublicEvent() {
               {ev.tickets.length === 0 && <p className="muted">還沒有開放的票種。</p>}
             </div>
 
-            {session && (
+            {session && registered === false && (
               <>
                 <h3>報名資料</h3>
                 <div className="public-fields">
