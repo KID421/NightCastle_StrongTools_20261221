@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { Kit, paint, rng, type Materials } from './streetKit'
 
 /** 成員擺在街上的裝飾：和房子同一套材質的 3D 模型。原點在底部中央，正面朝鏡頭 */
@@ -33,6 +34,17 @@ export function createDecors(mats: Materials) {
     const k = new Kit()
     draw(k)
     k.build(mats, to)
+  }
+  /** 很多顆球合成一個模型，數量多的動物才不會拖慢畫面 */
+  const lump = (to: THREE.Object3D, list: [color: string, geo: THREE.BufferGeometry, x: number, y: number, z: number, turn?: [number, number, number]][]) => {
+    const parts = list.map(([color, geo, x, y, z, turn = [0, 0, 0]]) => {
+      const g = geo.rotateX(turn[0]).rotateY(turn[1]).rotateZ(turn[2]).translate(x, y, z)
+      const c = new THREE.Color(color)
+      const n = g.getAttribute('position').count
+      return g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [c.r, c.g, c.b]).flat(), 3))
+    })
+    add(to, mergeGeometries(parts), mats.flat)
+    parts.forEach((g) => g.dispose())
   }
   const part = (to: THREE.Object3D, name: string, x: number, y: number, z: number) => {
     const g = new THREE.Group()
@@ -248,6 +260,86 @@ export function createDecors(mats: Materials) {
         const hop = p('hop')
         hop.position.y = 11 + Math.abs(Math.sin(age / 130)) * 13 * e
         hop.rotation.z = Math.sin(age / 130) * 0.1 * e
+      },
+    },
+
+    penguin: {
+      build(g) {
+        const [navy, white, beak, ink, red] = ['#33476b', '#fffaf0', '#ffa62e', '#1c2233', '#e2475a']
+        const body = part(g, 'body', 0, 0, 0)
+        lump(body, [
+          [navy, ball(18, 1, 1.25, 0.92), 0, 26, 0],
+          [white, ball(15, 1, 1.25, 0.8), 0, 24, 5.4],
+          [navy, ball(16, 1.04, 0.95, 0.96), 0, 54, 0],
+          ...[-1, 1].flatMap((s): Parameters<typeof lump>[1] => [
+            [white, ball(8.4, 1, 1.1, 0.75), s * 5.6, 53, 9.6],
+            [ink, ball(2.5, 1, 1.25, 0.6), s * 6, 55, 15.6],
+            [white, ball(0.9), s * 6 + 0.8, 56.4, 16.9],
+            ['#ffb0b8', ball(2.4, 1.2, 0.7, 0.4), s * 10.6, 50, 14],
+            [beak, ball(7, 1, 0.42, 1.4), s * 8, 3, 6],
+          ]),
+          [beak, new THREE.ConeGeometry(3.6, 8, 10), 0, 50.5, 18.6, [Math.PI / 2, 0, 0]],
+          [navy, new THREE.ConeGeometry(6, 12, 8), 0, 9, -17, [-1.9, 0, 0]],
+          // 紅圍巾
+          [red, new THREE.TorusGeometry(13.4, 3.4, 8, 22), 0, 41, 1, [Math.PI / 2, 0, 0]],
+          [red, new THREE.BoxGeometry(7, 18, 2.6), 8, 31, 15.6, [-0.1, 0.3, 0.12]],
+          // 一撮呆毛
+          [navy, new THREE.ConeGeometry(1.8, 9, 6), -2, 71, 0, [0, 0, 0.35]],
+          [navy, new THREE.ConeGeometry(1.8, 8, 6), 2, 71, 0, [0, 0, -0.35]],
+        ])
+        for (const [name, s] of [['left', -1], ['right', 1]] as const)
+          lump(part(body, name, s * 16, 38, 0), [[navy, ball(11, 0.36, 1.15, 0.7), s * 2, -10, 0, [0, 0, s * 0.16]]])
+      },
+      move(_, p, now, age) {
+        const e = energy(age)
+        const flap = Math.abs(Math.sin(age / 55)) * 1.7 * e
+        p('left').rotation.z = -0.1 - Math.abs(Math.sin(now / 520)) * 0.16 - flap
+        p('right').rotation.z = 0.1 + Math.abs(Math.sin(now / 520)) * 0.16 + flap
+        p('body').rotation.z = Math.sin(now / 520) * 0.05 + Math.sin(age / 90) * 0.12 * e
+        p('body').position.y = Math.abs(Math.sin(age / 120)) * 12 * e
+      },
+    },
+
+    kitty: {
+      build(g) {
+        const [fur, stripe, white, pink, ink] = ['#f2a65a', '#d07a34', '#fff6e6', '#ff9fa8', '#33241f']
+        const body = part(g, 'body', 0, 0, 0)
+        lump(body, [
+          [fur, ball(16, 1, 1.15, 0.95), 0, 17, -2],
+          [white, ball(11, 0.9, 1.2, 0.6), 0, 18, 8],
+          ...[-1, 1].flatMap((s): Parameters<typeof lump>[1] => [
+            [fur, ball(8.5, 0.85, 1, 1.2), s * 11, 8, 2],
+            [fur, new THREE.CapsuleGeometry(4, 15, 4, 10), s * 5.4, 11, 11],
+            [white, ball(4.8, 1, 0.75, 1.2), s * 5.4, 3.6, 13.5],
+          ]),
+          ['#4a9ad0', new THREE.TorusGeometry(10.6, 2, 8, 20), 0, 32, 2, [Math.PI / 2, 0, 0]],
+          ['#ffc83d', ball(3.4), 0, 29, 13],
+        ])
+        const head = part(body, 'head', 0, 33, 2)
+        lump(head, [
+          [fur, ball(16.5, 1.1, 0.92, 0.95), 0, 13, 0],
+          [white, ball(6.4, 1.3, 0.8, 0.8), 0, 7.6, 11.5],
+          [pink, ball(1.9, 1.3, 0.8, 1), 0, 10.6, 16.4],
+          ...[-1, 0, 1].map((s): Parameters<typeof lump>[1][number] => [stripe, ball(2.2, 0.8, 2.2, 0.6), s * 5, 24.6 - Math.abs(s), 9.6, [-0.7, 0, -s * 0.2]]),
+          ...[-1, 1].flatMap((s): Parameters<typeof lump>[1] => [
+            [fur, new THREE.ConeGeometry(7, 14, 4), s * 11, 28, -1, [0, Math.PI / 4, -s * 0.25]],
+            [pink, new THREE.ConeGeometry(4, 9, 4), s * 10.8, 27, 2, [0.1, Math.PI / 4, -s * 0.25]],
+            [ink, ball(2.7, 0.9, 1.25, 0.6), s * 7.2, 14, 14],
+            [white, ball(0.95), s * 7.2 + 0.8, 15.6, 15.4],
+            [ink, new THREE.CylinderGeometry(0.4, 0.4, 10, 4), s * 17, 10, 8, [0, 0, Math.PI / 2 + s * 0.12]],
+            [ink, new THREE.CylinderGeometry(0.4, 0.4, 10, 4), s * 17, 7, 8, [0, 0, Math.PI / 2 - s * 0.12]],
+          ]),
+        ])
+        lump(part(body, 'tail', 11, 7, -9), [
+          [fur, new THREE.TorusGeometry(11, 3.2, 8, 14, 2.9), 8, 9, 0, [0, 0, -1.7]],
+          [stripe, ball(3.8), 11, 20, 0],
+        ])
+      },
+      move(_, p, now, age) {
+        const e = energy(age, 2200)
+        p('tail').rotation.set(0, Math.sin(now / 700) * 0.35, Math.sin(now / 460) * 0.14 + Math.sin(age / 90) * 0.3 * e)
+        p('head').rotation.z = Math.sin(now / 1500) * 0.07 + Math.sin(age / 170) * 0.28 * e
+        p('body').scale.set(1 + Math.sin(age / 100) * 0.04 * e, 1 + Math.sin(now / 900) * 0.012 - Math.abs(Math.sin(age / 170)) * 0.07 * e, 1)
       },
     },
 

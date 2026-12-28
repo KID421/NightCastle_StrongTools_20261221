@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { paint, type Kit } from './streetKit'
-import { BOARD, GATE, TENT, zones, ZONE_KEYS, type Zone } from './streetZones'
+import { BOARD, GATE, HOME_KEYS, homes, TENT, zoneInfo, zones, ZONE_KEYS, type Zone } from './streetZones'
 
 /** 主街南邊四區的東西：噴水池、旋轉木馬、舞台帳篷，以及依資料蓋出來的佈告欄與牌樓 */
 
@@ -22,6 +22,7 @@ export interface Board {
   zone_name: string
   emoji: string
   name: string
+  door: boolean
 }
 
 /** 不隨資料改變的部分 */
@@ -112,6 +113,9 @@ export function horses(k: Kit) {
   )
 }
 
+/** 大樓招牌的中心：離地多高、比牆面往前多少 */
+export const HOME_SIGN = { y: 97, z: 28 }
+
 const FONT = '"Noto Sans TC", "Microsoft JhengHei", "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif'
 
 /** 佈告欄上的紙：大大的表情加上頻道名稱 */
@@ -128,15 +132,18 @@ function sheet(b: Board) {
     c.fillRect(-138, -97, 284, 204)
     c.fillStyle = '#fff8e6'
     c.fillRect(-142, -102, 284, 204)
-    c.fillStyle = zones[b.zone].color
+    c.fillStyle = zoneInfo(b.zone).color
     c.fillRect(-142, -102, 284, 14)
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     c.fillStyle = '#4a2f24'
     c.font = `86px ${FONT}`
     c.fillText(b.emoji, 0, -26)
-    c.font = `800 44px ${FONT}`
-    c.fillText(b.name, 0, 62, 264)
+    // 名稱長的分兩行
+    const name = [...b.name]
+    const lines = name.length <= 7 ? [b.name] : [name.slice(0, 8).join(''), name.length > 16 ? `${name.slice(8, 15).join('')}…` : name.slice(8).join('')]
+    c.font = `800 ${lines.length > 1 ? 32 : 44}px ${FONT}`
+    lines.forEach((t, i) => c.fillText(t, 0, lines.length > 1 ? 44 + i * 36 : 62, 264))
     c.restore()
     for (const x of [30, 282]) {
       c.fillStyle = '#c9405a'
@@ -177,6 +184,7 @@ function picture(parent: THREE.Object3D, map: THREE.Texture, x: number, y: numbe
 /** 佈告欄，以及有佈告欄的那幾區的牌樓招牌 */
 export function noticeBoards(k: Kit, parent: THREE.Object3D, list: Board[]) {
   for (const b of list) {
+    if (b.door) continue
     const { w, h, y } = BOARD
     k.at(b.x, 0, b.z, () => {
       for (const s of [-1, 1]) {
@@ -200,5 +208,10 @@ export function noticeBoards(k: Kit, parent: THREE.Object3D, list: Board[]) {
     k.box('plank', x, GATE.top + 34, GATE.z, GATE.half * 2 + 10, 6, 10, WOOD)
     k.box('plank', x, GATE.top + 5, GATE.z, 118, 30, 6, DARK)
     picture(parent, label(name, color), x, GATE.top + 20, GATE.z + 3.6, 126, 27.5)
+  }
+  // 大樓的招牌一直都在
+  for (const key of HOME_KEYS) {
+    const { x, z, label: name, color } = homes[key]
+    picture(parent, label(list.find((b) => b.zone === key)?.zone_name ?? name, color), x, HOME_SIGN.y, z + HOME_SIGN.z, 126, 27.5)
   }
 }

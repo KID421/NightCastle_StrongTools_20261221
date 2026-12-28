@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { PITCH, paint } from './streetKit'
-import { createDecors, type DecorModel } from './streetDecor'
+import type { DecorModel } from './streetDecor'
 import { buildTown } from './streetTown'
 import type { Board } from './streetYards'
+import { HOME_KEYS, homes } from './streetZones'
 import { EDGE, GIANT, GIANT_BAR, snacks, stars, WORLD_W } from './streetWorld'
 
 /** 夜城街道的 3D 畫面：鏡頭、光線、霧，以及立在街上的紙片人。不知道連線與遊戲規則 */
@@ -46,7 +47,8 @@ export interface Scene3D {
   /** 成員的裝飾；不認得的種類回傳 null */
   decor: (code: string, x: number, y: number, z: number) => DecorModel | null
   resize: (w: number, h: number) => void
-  render: (now: number, dt: number) => void
+  /** me＝自己站的位置，走到大樓後面時大樓會收起樓上 */
+  render: (now: number, dt: number, me: { x: number; z: number }) => void
   destroy: () => void
 }
 
@@ -82,7 +84,6 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
   })
   const time = { value: 0 }
   const town = buildTown(scene, time, fog)
-  const makeDecor = createDecors(town.materials)
 
   // 炊煙
   const puff = paint(32, 32, (c) => {
@@ -201,7 +202,13 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
   return {
     look(x, y, z, ease) {
       const half = 330
-      v.set(Math.min(WORLD_W - half, Math.max(half, x)), y, Math.min(EDGE.z1 - 105, Math.max(-520, z)) - 85)
+      // 走到大樓前面時鏡頭往上抬，看得到屋頂
+      let lift = 0
+      for (const k of HOME_KEYS) {
+        const h = homes[k]
+        if (z > h.z) lift = Math.max(lift, 74 * Math.min(1, Math.max(0, (h.w / 2 + 190 - Math.abs(x - h.x)) / 150)) * Math.min(1, Math.max(0, (h.z + 330 - z) / 130)))
+      }
+      v.set(Math.min(WORLD_W - half, Math.max(half, x)), y + lift, Math.min(EDGE.z1 - 105, Math.max(-520, z)) - 85)
       at.lerp(v, ease)
       place()
     },
@@ -321,7 +328,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
     },
     setBoards: town.setBoards,
     decor(code, x, y, z) {
-      const d = makeDecor(code)
+      const d = town.makeDecor(code)
       if (!d) return null
       d.group.position.set(x, y, z)
       // 稍微轉個角度，看得到側面
@@ -335,8 +342,9 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
       camera.updateProjectionMatrix()
       apply()
     },
-    render(now, dt) {
+    render(now, dt, me) {
       watch(dt)
+      town.moveHomes(calm ? 0 : now, calm ? 0 : Math.min(dt, 0.1), me)
       // 透視會讓畫面兩側的立牌往外倒，轉回來站直
       for (const m of cards) m.rotation.z = Math.max(-0.5, Math.min(0.5, ((m.position.x - at.x) / DIST) * Math.sin(PITCH)))
       time.value = calm ? 0 : now / 1000
@@ -359,7 +367,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
     },
     destroy() {
       scene.traverse((o) => {
-        if (!(o instanceof THREE.Mesh || o instanceof THREE.Sprite)) return
+        if (!(o instanceof THREE.Mesh || o instanceof THREE.Sprite || o instanceof THREE.Points)) return
         o.geometry.dispose()
         const m = o.material as THREE.MeshBasicMaterial
         m.map?.dispose()

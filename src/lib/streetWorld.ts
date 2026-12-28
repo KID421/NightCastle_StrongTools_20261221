@@ -1,6 +1,6 @@
 /** 夜城街道的地圖：東西放在哪裡、哪裡能走、地面多高（不含 React、連線與繪圖） */
 
-import { BOARD, GATE, TENT, zones, ZONE_KEYS } from './streetZones'
+import { BOARD, GATE, HOME_KEYS, homes, TENT, zones, ZONE_KEYS } from './streetZones'
 
 /** x 往東、z 往鏡頭方向（南）、y 往上，單位大約是角色身高的 1/62 */
 export const WORLD_W = 4800
@@ -66,7 +66,6 @@ export const houses: House[] = [
   { kind: 'banquet', x: 3520, z: NORTH, w: 270, d: 165, h: 124, roof: '#b8405a', wall: '#f6e2c6', label: '尾牙會場', color: '#ffb3c4' },
   { kind: 'observatory', x: 4540, z: NORTH, w: 230, d: 150, h: 96, y: HILL.h, roof: '#4a6fb5', wall: '#eadfce', label: '觀星台', color: '#b8ecff' },
   // 沒有招牌的民宅
-  { kind: 'cottage', x: 962, z: NORTH - 8, w: 142, d: 120, h: 82, roof: '#b5482f', wall: '#ecd9b4' },
   { kind: 'cottage', x: 3225, z: NORTH - 8, w: 136, d: 120, h: 84, roof: '#6c58a8', wall: '#f0dfbe', gable: true },
   { kind: 'cottage', x: 300, z: BACK, w: 150, d: 120, h: 84, roof: '#3d7f9c', wall: '#ecd9b4', gable: true },
   { kind: 'cottage', x: 560, z: BACK - 14, w: 160, d: 120, h: 92, roof: '#c4502f', wall: '#f3e3c3' },
@@ -93,8 +92,8 @@ export const snacks = grills.flatMap((g) => [
 /** 木箱堆：可以跳上去 */
 export const CRATE = 38
 export const crates = [
-  { x: 1085, z: -170, n: 2 },
-  { x: 1126, z: -164, n: 1 },
+  { x: 1470, z: -176, n: 2 },
+  { x: 1511, z: -168, n: 1 },
   { x: 2310, z: -170, n: 2 },
   { x: 2351, z: -162, n: 1 },
   { x: 3345, z: -172, n: 2 },
@@ -126,7 +125,7 @@ export const lamps: [number, number][] = [
 ]
 /** 樹 [x, z, 大小] */
 export const trees: [number, number, number][] = [
-  [330, -190, 1], [505, -262, 1.1], [850, -300, 1.1], [1095, -262, 1], [1500, -210, 1.2], [1530, -560, 1.1],
+  [330, -190, 1], [505, -262, 1.1], [1496, -258, 1.2], [1530, -560, 1.1],
   [1860, -250, 1.1], [1980, -200, 1.25], [1840, -560, 1.1], [2010, -580, 1.2], [2670, -260, 0.95], [2975, -230, 1.15], [3060, -270, 1],
   [3800, -240, 1.2], [3890, -290, 1.05], [4180, -215, 1.2], [4120, -560, 1.2], [4280, -300, 1.15], [4270, -480, 1.1],
   // 南邊各區之間；靠近南牆，才不會擋住路邊的裝飾
@@ -144,7 +143,7 @@ export const GIANT_BAR = 62
 /** 星星 [x, 高度, z] */
 export const stars = [
   [450, 30, 80],
-  [1085, CRATE * 2 + 32, -170],
+  [1470, CRATE * 2 + 32, -176],
   [860, 30, -424],
   [1340, 30, -424],
   [1680, 62, 6],
@@ -166,6 +165,7 @@ const box = (x: number, z: number, w: number, d: number, top: number): Box => ({
 })
 export const solids: Box[] = [
   ...houses.map((h) => box(h.x, h.z - h.d / 2, h.w, h.d, (h.y ?? 0) + h.h + 60)),
+  ...HOME_KEYS.map((k) => box(homes[k].x, homes[k].z - homes[k].d / 2, homes[k].w, homes[k].d, homes[k].h)),
   box(WINDMILL.x, WINDMILL.z, WINDMILL.r * 2, WINDMILL.r * 2, WINDMILL.y + 190),
   ...grills.map((g) => box(g.x, g.z, 108, 40, 160)),
   ...crates.map((c) => box(c.x, c.z, CRATE, CRATE, CRATE * c.n)),
