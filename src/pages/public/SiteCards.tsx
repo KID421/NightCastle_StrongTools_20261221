@@ -226,7 +226,7 @@ export function PollCard({ p }: { p: SitePoll }) {
 }
 
 export function SurveyCard({ s, url }: { s: SiteSurvey; url?: string }) {
-  const { session } = useAuth()
+  const { session, guestLimited } = useAuth()
   return (
     <Link to={`/s/${s.id}`} className="site-card">
       {s.cover && url && (
@@ -242,7 +242,13 @@ export function SurveyCard({ s, url }: { s: SiteSurvey; url?: string }) {
         <strong>{s.title}</strong>
         {s.description && <p className="site-clamp">{s.description}</p>}
         <span className="site-card-cta">
-          {s.audience === 'community' && !session ? '登入後填寫' : '填寫問卷'} <ArrowRight size={14} />
+          {s.audience === 'community' && guestLimited ? (
+            '目前沒有開放填寫'
+          ) : (
+            <>
+              {s.audience === 'community' && !session ? '登入後填寫' : '填寫問卷'} <ArrowRight size={14} />
+            </>
+          )}
         </span>
       </div>
     </Link>

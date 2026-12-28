@@ -82,7 +82,7 @@ function SitePet() {
 }
 
 export default function App() {
-  const { session, profile, loading, profileError, refreshProfile, signOut } = useAuth()
+  const { session, profile, guestLimited, loading, profileError, refreshProfile, signOut } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -170,7 +170,10 @@ export default function App() {
   if (!profile) return <div className="center-card">讀取帳號資料中…</div>
   if (profile.role === 'pending') return <Pending />
 
-  // 一般成員：所有功能、最新消息、工具人 AI、投票、問卷、作品牆、夜城街道、夜幣、個人頁面
+  // 一般成員目前只開放報名：公開頁面以外的網址都帶到「我的報名」
+  if (guestLimited) return <Navigate to="/my" replace />
+
+  // 開放其他功能後的一般成員：所有功能、最新消息、工具人 AI、投票、問卷、作品牆、夜城街道、夜幣、個人頁面
   if (profile.role === 'guest') {
     return (
       <Routes>

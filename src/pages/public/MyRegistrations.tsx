@@ -12,6 +12,7 @@ import { deviceTickets, removeDeviceTicket } from '../../lib/myRegs'
 import { useUI } from '../../lib/ui'
 import PayInfoList from '../../components/PayInfoList'
 import { SiteShell } from './Site'
+import type { SiteData, SiteEvent } from './SiteCards'
 import EventPlace from '../../components/EventPlace'
 import RegInfo from '../../components/RegInfo'
 
@@ -42,7 +43,7 @@ const byUrgency = (a: MyReg, b: MyReg) =>
 
 /** 報名者專區：自己所有報名的狀態、付款與入場 QR Code */
 export default function MyRegistrations() {
-  const { session, profile, loading, signIn } = useAuth()
+  const { session, profile, guestLimited, loading, signIn } = useAuth()
   const [regs, setRegs] = useState<MyReg[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
@@ -74,6 +75,13 @@ export default function MyRegistrations() {
     return () => document.removeEventListener('visibilitychange', onShow)
   }, [load])
 
+  // 一般成員登入後停在這一頁，所以把能報名的活動也列出來
+  const [events, setEvents] = useState<SiteEvent[]>([])
+  useEffect(() => {
+    if (!guestLimited) return setEvents([])
+    void supabase.rpc('public_site').then(({ data }) => setEvents((data as SiteData | null)?.upcoming ?? []))
+  }, [guestLimited])
+
   const refresh = async () => {
     setRefreshing(true)
     await load()
@@ -92,6 +100,8 @@ export default function MyRegistrations() {
   const current = list.filter((r) => live(r) && !ended(r)).sort(byUrgency)
   // 同一場活動已經重新報名成功，就不用再列出逾時或取消的那幾筆
   const past = list.filter((r) => !current.includes(r) && (live(r) || r.status === 'refunded' || !liveProjects.has(r.project_id)))
+
+  const canRegister = events.filter((e) => e.reg_slug && !liveProjects.has(e.id))
 
   return (
     <SiteShell>
@@ -139,6 +149,33 @@ export default function MyRegistrations() {
         {current.map((r) => (
           <RegCard key={r.token} r={r} signedIn={Boolean(session)} today={today} onQr={() => setQrFor(r)} onChange={load} />
         ))}
+
+        {canRegister.length > 0 && (
+          <section className="my-regs-open">
+            <h2>可以報名的活動</h2>
+            {canRegister.map((e) => (
+              <article key={e.id} className="panel my-reg" style={{ '--pc': colorHex(e.color) } as CSSProperties}>
+                <h2>{e.name}</h2>
+                <div className="project-meta">
+                  <span>
+                    <CalendarDays size={14} /> {projectDates(e)}
+                  </span>
+                  <EventPlace location={e.location} url={e.location_url} size={14} />
+                </div>
+                <div className="my-reg-actions">
+                  <Link to={`/e/${e.reg_slug}`} className="site-btn my-reg-main">
+                    前往報名
+                  </Link>
+                  <Link to={`/site/event/${e.id}`} className="link">
+                    活動介紹
+                  </Link>
+                </div>
+              </article>
+            ))}
+          </section>
+        )}
+
+        {guestLimited && <p className="muted small-text">目前開放活動報名與票券，其他功能之後再開放。</p>}
 
         {past.length > 0 && (
           <details className="my-regs-past">

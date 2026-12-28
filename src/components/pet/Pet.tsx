@@ -14,9 +14,9 @@ const CHATTER_MS = 4 * 60_000
 
 /** 桌面寵物：在畫面底部走動，點一下打開聊天。官網的訪客也看得到，但登入開通後才能聊天 */
 export default function Pet() {
-  const { profile } = useAuth()
+  const { profile, guestLimited } = useAuth()
   const { name } = usePetPrefs()
-  const member = !!profile && profile.role !== 'pending'
+  const member = !!profile && profile.role !== 'pending' && !guestLimited
   const { looks, reload } = useStreetLooks(member)
   const inShop = useLocation().pathname === '/coins'
   const root = useRef<HTMLDivElement>(null)
@@ -117,7 +117,7 @@ export default function Pet() {
           <canvas ref={canvas} aria-hidden />
         </button>
       </div>
-      {open && !member && <PetGuest anchor={anchor} pending={!!profile} onAct={act} onClose={close} />}
+      {open && !member && <PetGuest anchor={anchor} pending={!!profile} limited={guestLimited} onAct={act} onClose={close} />}
       {opened && member && (
         <PetChat
           open={open}

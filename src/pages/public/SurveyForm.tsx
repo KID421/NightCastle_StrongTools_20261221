@@ -27,7 +27,7 @@ const OTHER = '__other__'
 export default function SurveyForm() {
   const { id = '' } = useParams()
   const [params] = useSearchParams()
-  const { session } = useAuth()
+  const { session, guestLimited } = useAuth()
   const [form, setForm] = useState<FormData | null>(null)
   const [missing, setMissing] = useState(false)
   const [answers, setAnswers] = useState<Record<string, Answer>>({})
@@ -72,7 +72,9 @@ export default function SurveyForm() {
     const msg = {
       closed: ['這份問卷已經結束', '謝謝你的關注！'],
       done: ['你已經填過這份問卷了', '謝謝你的回饋！'],
-      login: ['請先登入', '這份問卷開放給夜城成員填寫，請用 Discord 登入後再回來。'],
+      login: guestLimited
+        ? ['目前沒有開放填寫', '這份問卷暫時只開放給夜城夥伴。']
+        : ['請先登入', '這份問卷開放給夜城成員填寫，請用 Discord 登入後再回來。'],
       forbidden: ['沒有填寫權限', '這份問卷只開放給特定成員。'],
     }[form.state]
     return (
@@ -83,7 +85,7 @@ export default function SurveyForm() {
           <h1>{msg[0]}</h1>
           <p className="muted">{form.title}</p>
           <p className="muted">{msg[1]}</p>
-          {form.state === 'login' && (
+          {form.state === 'login' && !guestLimited && (
             <Link
               className="public-submit as-button"
               to="/login"

@@ -33,7 +33,6 @@ export default function PublicTicket() {
   const [error, setError] = useState<string | null>(null)
   const [checkMsg, setCheckMsg] = useState<string | null>(null)
   const [editInv, setEditInv] = useState<InvoiceInfo | null>(null)
-  const isMember = profile && profile.role !== 'pending'
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.rpc('registration_ticket', { p_token: token })
@@ -325,7 +324,7 @@ export default function PublicTicket() {
             </p>
           )}
 
-          {isMember && valid && (
+          {isStaff(profile?.role) && valid && (
             <div className="ticket-staff">
               <button onClick={checkIn} disabled={Boolean(t.checked_in_at)}>
                 <UserCheck size={16} /> {t.checked_in_at ? '已報到' : '工作人員：辦理報到'}

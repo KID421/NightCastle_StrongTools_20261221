@@ -6,6 +6,8 @@ import { refreshOwnMember, syncGuildMember, type NameSync } from '../lib/discord
 interface AuthState {
   session: Session | null
   profile: Profile | null
+  /** 一般成員，而且管理員還沒對一般成員開放其他功能（0066）：只能用報名相關頁面 */
+  guestLimited: boolean
   loading: boolean
   profileError: string | null
   signIn: () => Promise<void>
@@ -27,6 +29,7 @@ const NAME_GAP = 60_000
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
+  const [guestOpen, setGuestOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [profileError, setProfileError] = useState<string | null>(null)
 
@@ -49,6 +52,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return
     }
     if (data) {
+      // 先知道有沒有開放再顯示畫面。沒執行 0066 或讀取失敗時當作沒開放
+      if ((data as Profile).role === 'guest') {
+        const { data: s } = await supabase.from('app_settings').select('guest_features').maybeSingle()
+        setGuestOpen(Boolean((s as { guest_features: boolean } | null)?.guest_features))
+      }
       setProfile(data as Profile)
       return
     }
@@ -135,9 +143,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const refreshProfile = () => loadProfile(session?.user.id)
+  const guestLimited = profile?.role === 'guest' && !guestOpen
 
   return (
-    <AuthContext.Provider value={{ session, profile, loading, profileError, signIn, signOut, refreshProfile, nameSync, syncName }}>
+    <AuthContext.Provider value={{ session, profile, guestLimited, loading, profileError, signIn, signOut, refreshProfile, nameSync, syncName }}>
       {children}
     </AuthContext.Provider>
   )

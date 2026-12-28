@@ -10,7 +10,7 @@ import CoinDefaults from '../components/CoinDefaults'
 
 const roleHint: Record<Role, string> = {
   pending: '還不能使用',
-  guest: '看最新消息、填問卷、投票',
+  guest: '報名活動、看自己的票券',
   member: '使用所有內部工具',
   admin: '另外可管理成員與設定',
 }
@@ -22,6 +22,9 @@ export default function Members() {
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState<RoleFilter>('all')
   const [defaultRole, setDefaultRole] = useState<'pending' | 'guest' | null>(null)
+
+  // 一般成員能不能用報名以外的功能；null＝讀取中或還沒執行 0066
+  const [guestOpen, setGuestOpen] = useState<boolean | null>(null)
 
   // 夜幣餘額；null＝還沒執行 0028，不顯示夜幣欄位
   const [coins, setCoins] = useState<Map<string, number> | null>(null)
@@ -44,6 +47,7 @@ export default function Members() {
 
   useEffect(() => {
     load()
+    void loadGuestOpen()
     supabase
       .from('app_settings')
       .select('default_role')
@@ -60,6 +64,21 @@ export default function Members() {
       .update({ default_role: v, updated_at: new Date().toISOString() })
       .eq('id', true)
     if (error) setError(`${error.message}（請先執行 0023、0024 的 SQL）`)
+  }
+
+  const loadGuestOpen = async () => {
+    const { data } = await supabase.from('app_settings').select('guest_features').maybeSingle()
+    setGuestOpen((data as { guest_features: boolean } | null)?.guest_features ?? null)
+  }
+  const saveGuestOpen = async (v: boolean) => {
+    setGuestOpen(v)
+    const { error } = await supabase
+      .from('app_settings')
+      .update({ guest_features: v, updated_at: new Date().toISOString() })
+      .eq('id', true)
+    if (!error) return
+    setError(error.message)
+    void loadGuestOpen()
   }
 
   const approveAll = async () => {
@@ -95,7 +114,7 @@ export default function Members() {
             <strong>新登入的人自動成為一般成員</strong>
             <small className="muted">
               開啟後，用 Discord
-              登入的人不用等審核，就能看最新消息、填問卷和投票。要使用內部工具，仍需管理員改成「夥伴」。
+              登入的人不用等審核，直接成為一般成員。要使用內部工具，仍需管理員改成「夥伴」。
             </small>
           </div>
           <label className="switch">
@@ -104,6 +123,26 @@ export default function Members() {
               disabled={defaultRole === null}
               checked={defaultRole === 'guest'}
               onChange={(e) => saveDefault(e.target.checked ? 'guest' : 'pending')}
+            />
+            <span />
+          </label>
+        </div>
+        <div className="settings-row">
+          <div className="settings-text">
+            <strong>對一般成員開放其他功能</strong>
+            <small className="muted">
+              關閉時，一般成員登入後只能報名活動、看自己的報名和票券。開啟後，還能用最新消息、工具人
+              AI、投票、問卷、作品牆、夜城街道和夜幣。對方重新整理後生效，夥伴和管理員不受影響。
+              {guestOpen === null && '（這個開關要先執行 0066 的 SQL）'}
+            </small>
+          </div>
+          <label className="switch">
+            <input
+              type="checkbox"
+              aria-label="對一般成員開放其他功能"
+              disabled={guestOpen === null}
+              checked={guestOpen === true}
+              onChange={(e) => saveGuestOpen(e.target.checked)}
             />
             <span />
           </label>
