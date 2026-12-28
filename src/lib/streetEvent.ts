@@ -26,7 +26,6 @@ export interface NextEvent {
   starts_at: string
 }
 
-export const GIANT_X = 3745
 /** 每人每秒最多翻 2 下，和資料庫的上限一致 */
 export const TURN_GAP = 500
 
@@ -188,80 +187,13 @@ function outlined(ctx: CanvasRenderingContext2D, text: string, x: number, y: num
   ctx.fillText(text, x, y)
 }
 
-/** 生的粉紅色慢慢烤成焦褐色 */
-function roastColor(p: number, from: number[], to: number[]) {
-  return `rgb(${from.map((a, i) => Math.round(a + (to[i] - a) * p)).join(', ')})`
-}
-
-/** 巨大香腸烤架。x 是畫面座標，turnedAt 是自己最後一次翻面的時間 */
-export function drawGiant(ctx: CanvasRenderingContext2D, e: LiveEvent, x: number, ground: number, now: number, turnedAt: number) {
+/** 巨大香腸上方的進度；(x, top) 是標題的畫面位置，烤架本身在 streetScene.ts */
+export function drawGiantLabel(ctx: CanvasRenderingContext2D, e: LiveEvent, x: number, top: number) {
   const p = Math.min(1, e.total / e.goal)
   const done = p >= 1
-  const spin = Math.max(0, 1 - (now - turnedAt) / 260)
   ctx.save()
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  // 火
-  if (!done)
-    for (let i = 0; i < 7; i++) {
-      const h = 15 + 7 * Math.sin(now / 110 + i * 1.7)
-      const fx = x - 54 + i * 18
-      ctx.fillStyle = i % 2 ? '#ff7a30' : '#ffb03c'
-      ctx.beginPath()
-      ctx.moveTo(fx - 8, ground)
-      ctx.quadraticCurveTo(fx - 4, ground - h * 0.6, fx, ground - h)
-      ctx.quadraticCurveTo(fx + 4, ground - h * 0.6, fx + 8, ground)
-      ctx.fill()
-    }
-  // 支架與鐵叉
-  ctx.strokeStyle = '#6a6785'
-  ctx.lineWidth = 5
-  ctx.lineCap = 'round'
-  ctx.beginPath()
-  for (const d of [-1, 1]) {
-    ctx.moveTo(x + d * 92, ground)
-    ctx.lineTo(x + d * 88, ground - 58)
-  }
-  ctx.moveTo(x - 98, ground - 58)
-  ctx.lineTo(x + 98, ground - 58)
-  ctx.stroke()
-  // 香腸本體，翻面時跳一下
-  ctx.translate(x, ground - 58 - spin * 5)
-  ctx.scale(1, 1 - spin * 0.25)
-  ctx.fillStyle = roastColor(p, [214, 140, 130], [122, 40, 24])
-  ctx.beginPath()
-  for (const d of [-1, 1]) {
-    ctx.moveTo(d * 70, 0)
-    ctx.lineTo(d * 86, -11)
-    ctx.lineTo(d * 86, 11)
-  }
-  ctx.fill()
-  ctx.fillStyle = roastColor(p, [240, 170, 158], [178, 74, 44])
-  ctx.beginPath()
-  ctx.roundRect(-74, -25, 148, 50, 25)
-  ctx.fill()
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.3)'
-  ctx.lineWidth = 2
-  ctx.stroke()
-  ctx.strokeStyle = `rgba(60, 15, 5, ${0.5 * p})`
-  ctx.lineWidth = 6
-  ctx.beginPath()
-  for (let i = -2; i <= 2; i++) {
-    ctx.moveTo(i * 25 - 6, 14)
-    ctx.lineTo(i * 25 + 6, -10)
-  }
-  ctx.stroke()
-  ctx.fillStyle = 'rgba(255, 235, 215, 0.55)'
-  ctx.beginPath()
-  ctx.roundRect(-52, -18, 80, 5, 2.5)
-  ctx.fill()
-  ctx.restore()
-
-  // 進度
-  ctx.save()
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  const top = ground - 180 // 高過站在前面的人的名字與倒數
   ctx.font = `700 14px ${FONT}`
   outlined(ctx, done ? '🎉 巨大香腸烤好了！' : '合力烤巨大香腸', x, top, '#ffd84d')
   if (!done) {
@@ -293,6 +225,6 @@ export function drawBanner(ctx: CanvasRenderingContext2D, e: LiveEvent, now: num
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.font = `700 13px ${FONT}`
-  outlined(ctx, `🎪 ${e.name}　剩 ${countdown(e.until - now)}`, x, 38, '#fff')
+  outlined(ctx, `🎪 ${e.name}　剩 ${countdown(e.until - now)}`, x, 46, '#fff')
   ctx.restore()
 }

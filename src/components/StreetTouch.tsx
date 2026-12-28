@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { ArrowBigUp, AudioLines, Flame, Maximize, Minimize, Smile, Star, Users, Volume2, VolumeX, X } from 'lucide-react'
-import { EMOTES, STAR_TOTAL } from '../lib/street'
+import { EMOTES, STAR_TOTAL, type Dir } from '../lib/street'
 import { getVolume, setVolume, type StreetSound } from '../lib/sounds'
 
-type Dir = -1 | 0 | 1
 const REACH = 38 // 搖桿最多可以推多遠
 const DEAD = 10 // 推超過這個距離才開始走
 
@@ -20,7 +19,7 @@ export function useMedia(query: string) {
 }
 
 /** 虛擬搖桿。rotated＝畫面被轉了 90 度，手指方向要跟著換算 */
-export function Joystick({ rotated = false, onDir }: { rotated?: boolean; onDir: (d: Dir) => void }) {
+export function Joystick({ rotated = false, onDir }: { rotated?: boolean; onDir: (dir: Dir, dz: Dir) => void }) {
   const [knob, setKnob] = useState({ x: 0, y: 0 })
   const [held, setHeld] = useState(false)
   const pointer = useRef<number | null>(null)
@@ -33,21 +32,24 @@ export function Joystick({ rotated = false, onDir }: { rotated?: boolean; onDir:
     const [x, y] = rotated ? [sy, -sx] : [sx, sy]
     const k = Math.min(1, REACH / (Math.hypot(x, y) || 1))
     setKnob({ x: x * k, y: y * k })
-    onDir(Math.abs(x) < DEAD ? 0 : x < 0 ? -1 : 1)
+    if (Math.hypot(x, y) < DEAD) return onDir(0, 0)
+    // 分成八個方向，手指微微晃動時不會一直送訊息
+    const a = (Math.round(Math.atan2(y, x) / (Math.PI / 4)) * Math.PI) / 4
+    onDir(Math.round(Math.cos(a)) as Dir, Math.round(Math.sin(a)) as Dir)
   }
   const release = (e: PointerEvent<HTMLDivElement>) => {
     if (pointer.current !== e.pointerId) return
     pointer.current = null
     setHeld(false)
     setKnob({ x: 0, y: 0 })
-    onDir(0)
+    onDir(0, 0)
   }
 
   return (
     <div
       className={`joystick ${held ? 'held' : ''}`}
       role="group"
-      aria-label="搖桿：左右推動走路"
+      aria-label="搖桿：往任何方向推動走路"
       onPointerDown={(e) => {
         if (pointer.current !== null) return
         pointer.current = e.pointerId
@@ -95,7 +97,7 @@ export function StreetHud({
   best: number
   walking: number
   sounds: StreetSound[]
-  onDir: (d: Dir) => void
+  onDir: (dir: Dir, dz: Dir) => void
   onJump: () => void
   onEmote: (i: number) => void
   onPlay: (s: StreetSound) => void

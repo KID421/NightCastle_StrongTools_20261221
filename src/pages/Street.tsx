@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { CalendarClock, Clock, Flame, MapPin, RotateCcw, Smartphone, Star, Users, VolumeX, WifiOff } from 'lucide-react'
+import { CalendarClock, Clock, Flame, MapPin, RotateCcw, Smartphone, Star, TriangleAlert, Users, VolumeX, WifiOff } from 'lucide-react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
@@ -17,30 +17,35 @@ import SausageBoard from '../components/SausageBoard'
 import SoundBoard from '../components/SoundBoard'
 import StreetMuteDialog from '../components/StreetMuteDialog'
 import { JumpButton, Joystick, StreetHud, useMedia } from '../components/StreetTouch'
-import { createStreet, parseMove, COMBO_MS, EMOTES, FEAST_COMBO, STAR_TOTAL, type Person, type Street as Game } from '../lib/street'
+import { createStreet, parseMove, COMBO_MS, EMOTES, FEAST_COMBO, STAR_TOTAL, type Dir, type Person, type Street as Game } from '../lib/street'
 
-const keyMap: Record<string, 'left' | 'right' | 'jump'> = {
+type Way = 'left' | 'right' | 'up' | 'down'
+const keyMap: Record<string, Way | 'jump'> = {
   ArrowLeft: 'left',
   KeyA: 'left',
   ArrowRight: 'right',
   KeyD: 'right',
-  ArrowUp: 'jump',
-  KeyW: 'jump',
+  ArrowUp: 'up',
+  KeyW: 'up',
+  ArrowDown: 'down',
+  KeyS: 'down',
   Space: 'jump',
 }
 
 const SOUND_GAP = 250 // 連打時最多每 0.25 秒送一次，合併期間按的次數
 
-/** 夜城街道：橫向卷軸小遊戲，看得到其他在線成員走動 */
+/** 夜城街道：2.5D 小鎮，看得到其他在線成員走動 */
 export default function Street() {
   const { profile, session } = useAuth()
   const me = profile!.id
   const online = useOutletContext<string[]>()
   const { toast } = useUI()
   const canvas = useRef<HTMLCanvasElement>(null)
+  const stage = useRef<HTMLCanvasElement>(null)
+  const [broken, setBroken] = useState(false) // 瀏覽器開不了 3D
   const game = useRef<Game | null>(null)
   const channel = useRef<RealtimeChannel | null>(null)
-  const held = useRef({ left: false, right: false })
+  const held = useRef({ left: false, right: false, up: false, down: false })
   const [state, setState] = useState<ChannelState>('joining')
   const [walking, setWalking] = useState<string[]>([])
   const [people, setPeople] = useState<Record<string, Person>>({ [me]: profile! })
@@ -64,13 +69,20 @@ export default function Street() {
 
   // 遊戲與連線
   useEffect(() => {
-    const g = createStreet(canvas.current!, me, {
-      move: (m) => void channel.current?.send({ type: 'broadcast', event: 'move', payload: { id: me, ...m } }),
-      stars: setStars,
-      eat,
-      near: setNear,
-      roast,
-    })
+    let g: Game
+    try {
+      g = createStreet(canvas.current!, stage.current!, me, {
+        move: (m) => void channel.current?.send({ type: 'broadcast', event: 'move', payload: { id: me, ...m } }),
+        stars: setStars,
+        eat,
+        near: setNear,
+        roast,
+      })
+    } catch (e) {
+      console.error(e)
+      setBroken(true)
+      return
+    }
     game.current = g
     const feasts = new Map<string, number>()
     const timers = new Set<ReturnType<typeof setTimeout>>()
@@ -215,10 +227,10 @@ export default function Street() {
       })
   }, [others, idle])
 
-  const press = (key: 'left' | 'right', down: boolean) => {
-    held.current[key] = down
-    const { left, right } = held.current
-    game.current?.setDir(left === right ? 0 : left ? -1 : 1)
+  const press = (key: Way, on: boolean) => {
+    held.current[key] = on
+    const { left, right, up, down } = held.current
+    game.current?.setDir(left === right ? 0 : left ? -1 : 1, up === down ? 0 : up ? -1 : 1)
   }
   // 被禁聲時按語音或表情：提醒一下，連按不重複跳
   const warnedAt = useRef(-Infinity)
@@ -303,13 +315,12 @@ export default function Street() {
     }
     const onUp = (e: KeyboardEvent) => {
       const key = keyMap[e.code]
-      if (key === 'left' || key === 'right') act.current.press(key, false)
+      if (key && key !== 'jump') act.current.press(key, false)
     }
     // 切走視窗時停下來，不然角色會一直走
     const stop = () => {
-      if (!held.current.left && !held.current.right) return
-      act.current.press('left', false)
-      act.current.press('right', false)
+      if (!Object.values(held.current).some(Boolean)) return
+      for (const key of ['left', 'right', 'up', 'down'] as const) act.current.press(key, false)
       game.current?.sync()
     }
     const onHide = () => document.hidden && stop()
@@ -329,9 +340,9 @@ export default function Street() {
     if (stars === STAR_TOTAL) toast('🎉 整條街的星星都被你收集完了！')
   }, [stars, toast])
 
-  const steer = (d: -1 | 0 | 1) => {
-    held.current = { left: d < 0, right: d > 0 }
-    game.current?.setDir(d)
+  const steer = (dir: Dir, dz: Dir) => {
+    held.current = { left: dir < 0, right: dir > 0, up: dz < 0, down: dz > 0 }
+    game.current?.setDir(dir, dz)
   }
   const jump = () => game.current?.jump()
   const turn = () => game.current?.roast()
@@ -355,7 +366,7 @@ export default function Street() {
         <div>
           <h1>夜城街道</h1>
           <p className="muted sub">
-            <span className="fine-only">← → 或 A D 走路，空白鍵跳躍，數字鍵 1–5 做表情，Z X C… 播語音</span>
+            <span className="fine-only">方向鍵或 W A S D 走路，空白鍵跳躍，數字鍵 1–5 做表情，Z X C… 播語音</span>
             <span className="coarse-only">推動搖桿走路，右邊按鈕跳躍</span>
           </p>
         </div>
@@ -384,7 +395,7 @@ export default function Street() {
             <Star size={13} /> {stars} / {STAR_TOTAL}
           </span>
           {hasDecor && (
-            <button className="ghost small" title="把你的街道裝飾搬到角色站的地方" onClick={() => void placeDecor()}>
+            <button className="ghost small" title="把你的街道裝飾搬到這附近的路邊" onClick={() => void placeDecor()}>
               <MapPin size={13} /> 裝飾搬到這裡
             </button>
           )}
@@ -401,6 +412,11 @@ export default function Street() {
           <WifiOff size={15} /> 多人連線還沒開啟（請管理員先執行 0029 的 SQL），目前可以自己先逛逛。
         </p>
       )}
+      {broken && (
+        <p className="street-note">
+          <TriangleAlert size={15} /> 這個瀏覽器沒辦法顯示 3D 畫面。請更新瀏覽器，或在瀏覽器設定裡開啟「硬體加速」後重新整理。
+        </p>
+      )}
       {myMute && (
         <p className="street-note">
           <VolumeX size={15} /> 你被管理員禁聲
@@ -414,6 +430,7 @@ export default function Street() {
         </p>
       )}
       <div className={`street-stage ${immersive && portrait ? 'rotated' : ''}`}>
+        <canvas ref={stage} className="street-canvas street-3d" aria-hidden="true" />
         <canvas ref={canvas} className="street-canvas" role="img" aria-label="夜城街道遊戲畫面" />
         {immersive && (
           <StreetHud
