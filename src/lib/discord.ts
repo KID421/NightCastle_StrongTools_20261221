@@ -52,10 +52,20 @@ export async function syncGuildMember(session: Session | null, force = false): P
   }
 }
 
+/** 登入時 Discord 提供的名稱（不是伺服器暱稱） */
+export function discordAccountName(session: Session | null): string | null {
+  const m = session?.user.user_metadata as
+    | { custom_claims?: { global_name?: string }; full_name?: string; name?: string }
+    | undefined
+  return m?.custom_claims?.global_name || m?.full_name || m?.name || null
+}
+
 export interface NameSync {
   ok: boolean
   /** 給本人看的結果說明 */
   message: string
+  /** 查到不在夜城伺服器裡 */
+  absent?: boolean
   /** 有寫入時，資料庫回傳的最新個人資料 */
   profile?: Profile
 }
@@ -78,7 +88,7 @@ export async function refreshOwnMember(profile: Profile): Promise<NameSync> {
     const { data, error } = await supabase.functions.invoke('discord-sync', { method: 'GET' })
     if (error) return { ok: false, message: await syncError(error) }
     if (!data?.member)
-      return { ok: false, message: '在夜城伺服器找不到你登入用的 Discord 帳號，請確認登入的是同一個帳號，也請管理員確認伺服器 ID 與機器人設定' }
+      return { ok: false, absent: true, message: '在夜城伺服器找不到你登入用的 Discord 帳號，請確認登入的是同一個帳號，也請管理員確認伺服器 ID 與機器人設定' }
     const member = data.member as GuildMember
     const { name, avatar } = memberDisplay(data.guild_id as string, member)
     if (!name) return { ok: false, message: 'Discord 沒有回傳名稱' }

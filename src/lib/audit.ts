@@ -262,7 +262,7 @@ const enumLabels: Record<string, Record<string, string>> = {
   show_results: { always: '隨時', voted: '投票後', closed: '截止後' },
   refund_method: { card: '綠界刷退', transfer: '匯款', cash: '現金', other: '其他' },
   refund_status: { pending: '待匯回', done: '已匯回' },
-  name_style: { discord: 'Discord 名稱', masked: '姓名隱藏中間字', full: '完整姓名' },
+  name_style: { discord: 'Discord 名稱', masked: '暱稱隱藏中間字', full: '完整暱稱' },
 }
 
 const peopleFields = new Set(['assignee_ids', 'lead_ids', 'member_ids', 'keeper_id', 'borrower_id'])

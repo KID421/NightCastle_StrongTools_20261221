@@ -10,6 +10,7 @@ import InvoiceFields from '../../components/InvoiceFields'
 import { twd } from '../../lib/date'
 import type { InvoiceInfo, RegQuestion } from '../../lib/supabase'
 import { useAuth } from '../../auth/AuthProvider'
+import { discordAccountName } from '../../lib/discord'
 import EventPlace from '../../components/EventPlace'
 
 interface PublicTicket {
@@ -58,7 +59,7 @@ const fmt = (iso: string) =>
 const draftKey = (slug: string) => `nc_reg_draft_${slug}`
 interface Draft {
   ticket: string
-  form: { name: string; email: string; phone: string; discord: string; note: string }
+  form: { name: string; email: string; phone: string; note: string }
   answers: Record<string, string>
 }
 function readDraft(slug: string): Draft | null {
@@ -72,12 +73,12 @@ function readDraft(slug: string): Draft | null {
 export default function PublicEvent() {
   const { slug = '' } = useParams()
   const navigate = useNavigate()
-  const { session, loading: authLoading, signIn } = useAuth()
+  const { session, profile, loading: authLoading, signIn, nameSync, syncName } = useAuth()
   const [draft] = useState(() => readDraft(slug))
   const [ev, setEv] = useState<PublicEventData | null>(null)
   const [missing, setMissing] = useState(false)
   const [ticket, setTicket] = useState('')
-  const [form, setForm] = useState(draft?.form ?? { name: '', email: '', phone: '', discord: '', note: '' })
+  const [form, setForm] = useState(draft?.form ?? { name: '', email: '', phone: '', note: '' })
   const [agree, setAgree] = useState(false)
   const [agreeRefund, setAgreeRefund] = useState(false)
   const [answers, setAnswers] = useState<Record<string, string>>(draft?.answers ?? {})
@@ -133,6 +134,10 @@ export default function PublicEvent() {
     const d = data as { discount: number; amount: number }
     setCodeInfo({ code: code.trim().toUpperCase(), ticket, ...d })
   }
+  // 會自動存進報名資料的 Discord 名稱：在夜城伺服器裡用伺服器暱稱，不在就用 Discord 名稱
+  const accountName = discordAccountName(session)
+  const discordName =
+    (profile?.guild_synced_at && !nameSync?.absent ? profile.display_name : accountName) ?? profile?.display_name
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }))
 
   const login = () => {
@@ -146,7 +151,7 @@ export default function PublicEvent() {
     setError(null)
     if (!session) return setError('請先登入再報名')
     if (!chosen) return setError('請選擇票種')
-    if (!form.name.trim()) return setError('請填寫姓名')
+    if (!form.name.trim()) return setError('請填寫暱稱')
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim())) return setError('Email 格式不正確')
     for (const q of ev.questions ?? []) {
       if (q.required && !answers[q.id]?.trim()) return setError(`請回答「${q.label}」`)
@@ -160,18 +165,22 @@ export default function PublicEvent() {
     if (ev.refund_policy && !agreeRefund) return setError('請勾選同意退費規定')
     if (!agree) return setError('請勾選同意個人資料使用說明')
     setBusy(true)
+    // 送出前再查一次夜城伺服器暱稱，存進報名資料的才是最新的；查不到或太慢就用已知的名稱
+    const latest = await Promise.race([syncName(), new Promise<null>((done) => setTimeout(() => done(null), 4000))])
+    const inGuild = !(latest ?? nameSync)?.absent
     const { data, error } = await supabase.rpc('register_event', {
       p_slug: slug,
       p_ticket: ticket,
       p_name: form.name,
       p_email: form.email,
       p_phone: form.phone || null,
-      p_discord: form.discord || null,
       p_note: form.note || null,
       p_code: discount ? discount.code : null,
       p_answers: answers,
       p_waitlist: joiningWaitlist,
       ...(transferNow ? { p_last5: last5 } : {}),
+      // 名稱由資料庫填；只有不在夜城伺服器時才需要說明（0072）
+      ...(inGuild ? {} : { p_in_guild: false }),
     })
     if (error) {
       setBusy(false)
@@ -313,12 +322,12 @@ export default function PublicEvent() {
                 <h3>報名資料</h3>
                 <div className="public-fields">
                   <label>
-                    <span>姓名 *</span>
+                    <span>暱稱 *</span>
                     <input
                       value={form.name}
                       maxLength={50}
                       onChange={(e) => set('name', e.target.value)}
-                      autoComplete="name"
+                      autoComplete="nickname"
                     />
                   </label>
                   <label>
@@ -341,10 +350,6 @@ export default function PublicEvent() {
                       autoComplete="tel"
                     />
                   </label>
-                  <label>
-                    <span>Discord 名稱</span>
-                    <input value={form.discord} maxLength={60} onChange={(e) => set('discord', e.target.value)} />
-                  </label>
                   <label className="full">
                     <span>備註</span>
                     <textarea
@@ -356,6 +361,9 @@ export default function PublicEvent() {
                     />
                   </label>
                 </div>
+                {discordName && (
+                  <p className="muted small-text reg-discord">報名時會一併保存你的 Discord 名稱：{discordName}</p>
+                )}
                 {(ev.questions?.length ?? 0) > 0 && (
                   <>
                     <h3>其他問題</h3>

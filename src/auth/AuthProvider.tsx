@@ -15,8 +15,8 @@ interface AuthState {
   refreshProfile: () => Promise<void>
   /** 最近一次更新伺服器暱稱的結果；還沒查過時是 null */
   nameSync: NameSync | null
-  /** 立刻向 Discord 查自己的伺服器暱稱並更新 */
-  syncName: () => Promise<void>
+  /** 立刻向 Discord 查自己的伺服器暱稱並更新，回傳查詢結果 */
+  syncName: () => Promise<NameSync | null>
 }
 
 const AuthContext = createContext<AuthState | null>(null)
@@ -98,12 +98,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const syncName = useCallback(async () => {
     const current = profileRef.current
-    if (!current) return
+    if (!current) return null
     const result = await refreshOwnMember(current)
     // 查詢期間登出或換了帳號就不套用
-    if (profileRef.current?.id !== current.id) return
+    if (profileRef.current?.id !== current.id) return null
     setNameSync(result)
     if (result.profile) setProfile(result.profile)
+    return result
   }, [])
 
   // 開啟頁面時，以及之後每次切回這個頁面時，在背景更新伺服器暱稱

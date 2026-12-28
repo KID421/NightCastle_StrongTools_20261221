@@ -298,10 +298,10 @@ export default function RegistrationTab({
     const lines = [
       [
         '報名時間',
-        '姓名',
+        '暱稱',
         'Email',
         '手機',
-        'Discord',
+        'Discord 名稱',
         '票種',
         '金額',
         '狀態',
@@ -498,7 +498,7 @@ export default function RegistrationTab({
               </select>
             </div>
           )}
-          <span className="prop-label">報名問題（姓名、Email、手機、Discord 以外想問的）</span>
+          <span className="prop-label">報名問題（暱稱、Email、手機以外想問的；Discord 名稱會自動保存）</span>
           <QuestionsEditor value={questions} onChange={setQuestions} />
           <span className="prop-label">退費規定（顯示在報名頁，報名者要勾選同意）</span>
           <textarea
@@ -632,7 +632,7 @@ export default function RegistrationTab({
         </div>
         <label className="search">
           <Search size={15} />
-          <input placeholder="搜尋姓名、Email、手機…" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input placeholder="搜尋暱稱、Discord、Email、手機…" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
       </div>
 
@@ -689,6 +689,7 @@ export default function RegistrationTab({
                   <td>
                     <div className="reg-who">
                       <strong>{r.name}</strong>
+                      {r.discord && <small>Discord：{r.discord}</small>}
                       <small className="muted">{r.email}</small>
                       {categories.some((c) => r.answers?.[c.id]) && (
                         <small className="reg-answers">
@@ -770,7 +771,7 @@ export default function RegistrationTab({
               </dd>
               <dt>手機</dt>
               <dd>{openReg.phone ? <a href={`tel:${openReg.phone}`}>{openReg.phone}</a> : '—'}</dd>
-              <dt>Discord</dt>
+              <dt>Discord 名稱</dt>
               <dd>{openReg.discord ?? '—'}</dd>
               <dt>備註</dt>
               <dd className="pre">{openReg.note ?? '—'}</dd>

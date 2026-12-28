@@ -74,6 +74,7 @@
 69. `0069_street_tower.sql`：夜城開發大樓的樓層（需先執行 0013、0024、0060）
 70. `0070_street_avatars.sql`：街道自訂角色與私人 bucket `street-avatars`（需先執行 0024、0060）
 71. `0071_reg_login.sql`：登入後才能報名（需先執行 0062；沒執行時只有網頁會擋）
+72. `0072_reg_nickname.sql`：報名改填暱稱，自動保存報名者的 Discord 名稱（需先執行 0014、0062；已包含 0071 的登入檢查，執行後不要再跑 0071）
 
 ### 工具人 AI
 1. 在 SQL Editor 執行 `0052_assistant.sql`。

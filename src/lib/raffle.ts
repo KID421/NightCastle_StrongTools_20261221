@@ -47,8 +47,8 @@ export interface Entrant {
 
 export const nameStyles: { value: NameStyle; label: string }[] = [
   { value: 'discord', label: 'Discord 名稱' },
-  { value: 'masked', label: '姓名隱藏中間字' },
-  { value: 'full', label: '完整姓名' },
+  { value: 'masked', label: '暱稱隱藏中間字' },
+  { value: 'full', label: '完整暱稱' },
 ]
 
 export const MAX_DRAW = 50
