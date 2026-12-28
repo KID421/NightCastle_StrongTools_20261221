@@ -157,9 +157,6 @@ export default function MyRegistrations() {
           <div className="panel empty-state">
             <Ticket size={28} aria-hidden />
             <p>目前沒有進行中的報名。</p>
-            <Link to="/site" className="site-btn small">
-              看看近期活動
-            </Link>
           </div>
         )}
 
