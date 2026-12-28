@@ -155,6 +155,8 @@ fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: colu
 .panel-head h3 { margin: 0; }
 .link { display: inline-flex; align-items: center; gap: 0.2rem; font-size: 0.85rem; color: var(--muted); }
 .link:hover { color: var(--accent); }
+.place-link { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.place-link:hover { color: var(--accent); }
 .hint { font-size: 0.8rem; margin-top: 0.75rem; }
 
 /* ---------- 提示訊息與對話框 ---------- */

@@ -66,6 +66,7 @@
 60. `0060_street_chat.sql`：夜城街道聊天（需先執行 0024、0029；內容只留 24 小時）
 61. `0061_street_spots.sql`：夜城街道的 Discord 頻道佈告欄（需先執行 0024、0035；執行後重新部署 `discord-sync`，每天同步時會自動補上頻道連結與上鎖狀態）
 62. `0062_transfer_first.sql`：銀行轉帳改為先匯款、填末 5 碼才能送出報名（需先執行 0057）
+63. `0063_location_url.sql`：活動地點的地圖連結（需先執行 0062）
 
 ### 工具人 AI
 1. 在 SQL Editor 執行 `0052_assistant.sql`。

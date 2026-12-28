@@ -9,7 +9,6 @@ import {
   ChartColumn,
   Check,
   LayoutGrid,
-  MapPin,
   Pencil,
   Plus,
   Presentation,
@@ -41,6 +40,7 @@ import EmojiPicker from '../components/EmojiPicker'
 import MentionText from '../components/MentionText'
 import { projectLeads, todoOwners } from '../lib/todo'
 import EventDialog, { draftFromEvent, newDraft, type EventDraft } from '../components/EventDialog'
+import EventPlace from '../components/EventPlace'
 
 // 編輯器比較大，進到日誌分頁才載入
 const PostsTab = lazy(() => import('./project/PostsTab'))
@@ -217,11 +217,7 @@ export default function ProjectDetail() {
             <span>
               <CalendarDays size={14} /> {projectDates(project)}
             </span>
-            {project.location && (
-              <span>
-                <MapPin size={14} /> {project.location}
-              </span>
-            )}
+            <EventPlace location={project.location} url={project.location_url} size={14} />
             {leads.length > 0 && (
               <span>
                 <AvatarStack people={leads} size={18} max={4} /> {leads.map((m) => m.display_name).join('、')} 負責

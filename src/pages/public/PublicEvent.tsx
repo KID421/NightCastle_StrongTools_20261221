@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { CalendarDays, Clock, MapPin, Ticket } from 'lucide-react'
+import { CalendarDays, Clock, Ticket } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { colorHex } from '../../lib/colors'
 import { projectDates } from '../../lib/projects'
@@ -9,6 +9,7 @@ import { saveDeviceTicket } from '../../lib/myRegs'
 import InvoiceFields from '../../components/InvoiceFields'
 import { twd } from '../../lib/date'
 import type { InvoiceInfo, RegQuestion } from '../../lib/supabase'
+import EventPlace from '../../components/EventPlace'
 
 interface PublicTicket {
   id: string
@@ -26,6 +27,7 @@ interface PublicEventData {
   starts_on: string | null
   ends_on: string | null
   location: string | null
+  location_url?: string | null
   intro: string | null
   color: string
   deadline: string | null
@@ -189,11 +191,7 @@ export default function PublicEvent() {
             <CalendarDays size={15} /> {projectDates(ev)}
             {ev.starts_on && ` · ${ev.starts_on.slice(0, 4)}`}
           </span>
-          {ev.location && (
-            <span>
-              <MapPin size={15} /> {ev.location}
-            </span>
-          )}
+          <EventPlace location={ev.location} url={ev.location_url} size={15} />
           {ev.deadline && (
             <span>
               <Clock size={15} /> 報名截止{' '}

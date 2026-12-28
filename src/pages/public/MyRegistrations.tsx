@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import QRCode from 'qrcode'
-import { CalendarDays, CheckCircle2, Clock, MapPin, QrCode, RefreshCw, Ticket } from 'lucide-react'
+import { CalendarDays, CheckCircle2, Clock, QrCode, RefreshCw, Ticket } from 'lucide-react'
 import { isStaff, supabase } from '../../lib/supabase'
 import { useAuth } from '../../auth/AuthProvider'
 import { colorHex } from '../../lib/colors'
@@ -12,6 +12,7 @@ import { deviceTickets, removeDeviceTicket } from '../../lib/myRegs'
 import { useUI } from '../../lib/ui'
 import PayInfoList from '../../components/PayInfoList'
 import { SiteShell } from './Site'
+import EventPlace from '../../components/EventPlace'
 
 interface MyReg extends TicketData {
   token: string
@@ -232,11 +233,7 @@ function RegCard({
         <span>
           <CalendarDays size={14} /> {projectDates(r)}
         </span>
-        {r.location && (
-          <span>
-            <MapPin size={14} /> {r.location}
-          </span>
-        )}
+        <EventPlace location={r.location} url={r.location_url} size={14} />
       </div>
       <p className="my-reg-line">
         {r.name} · {r.ticket} · {r.amount ? twd(r.amount) : '免費'}
