@@ -432,7 +432,7 @@ export default function RegistrationTab({
           {payMethod === 'transfer' && (
             <>
               <small className="muted">
-                報名者自行匯款並回報帳號末 5 碼，你在名單按「確認收款」後才算報名成功。帳戶只有送出報名的人看得到。
+                報名者先匯款、填帳號末 5 碼才能送出，你在名單按「確認收款」後才算報名成功。帳戶會公開顯示在報名頁。
               </small>
               <textarea
                 rows={3}
@@ -457,13 +457,13 @@ export default function RegistrationTab({
               </label>
             </div>
           )}
-          {(offlinePay || payMethod === 'transfer') && (
+          {payMethod === 'ecpay' && offlinePay && (
             <div className="props">
-              <span className="prop-label">{payMethod === 'transfer' ? '匯款期限' : '繳費期限'}</span>
+              <span className="prop-label">繳費期限</span>
               <select value={offlineDays} onChange={(e) => setOfflineDays(Number(e.target.value))}>
                 {[1, 2, 3, 5, 7].map((d) => (
                   <option key={d} value={d}>
-                    {payMethod === 'transfer' ? '報名' : '取號'}後 {d} 天內
+                    取號後 {d} 天內
                   </option>
                 ))}
               </select>

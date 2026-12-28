@@ -1316,6 +1316,8 @@ a.site-card:hover { transform: translateY(-3px); border-color: var(--line-2); }
 .pay-info dd { margin: 0; word-break: break-all; }
 .pay-info p.muted { color: var(--muted); }
 .pay-info dd.pre { white-space: pre-wrap; }
+.transfer-now { display: flex; flex-direction: column; gap: 0.6rem; }
+.transfer-now p { margin: 0; font-size: 0.9rem; }
 .transfer-form { display: flex; gap: 0.6rem; }
 .transfer-form input { flex: 1; min-width: 0; }
 /* 我的報名 */
