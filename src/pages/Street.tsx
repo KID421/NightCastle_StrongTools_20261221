@@ -18,6 +18,7 @@ import { createStreetAudio, type StreetAudio } from '../lib/streetAudio'
 import { useStreetChat, type ChatLine } from '../lib/streetChat'
 import { isPlaying, useStreetTag } from '../lib/streetTag'
 import { useStreetSpots, type StreetSpot } from '../lib/streetSpots'
+import { useStreetAvatars } from '../lib/streetAvatars'
 import { useRoomView, useStreetFloors, type Floor } from '../lib/streetFloors'
 import { HELPER } from '../lib/streetZones'
 import '../components/pet/pet.css'
@@ -33,6 +34,7 @@ import { HudTop, StreetHud, useMedia } from '../components/StreetTouch'
 import { createStreet, parseMove, COMBO_MS, EMOTES, FEAST_COMBO, STAR_TOTAL, type Decor, type Dir, type Person, type Place, type Street as Game } from '../lib/street'
 
 const PetChat = lazy(() => import('../components/pet/PetChat'))
+const StreetAvatarDialog = lazy(() => import('../components/StreetAvatarDialog'))
 const StreetLift = lazy(() => import('../components/StreetLift'))
 const StreetFloorPanel = lazy(() => import('../components/StreetFloorPanel'))
 const StreetFloorForm = lazy(() => import('../components/StreetFloorForm'))
@@ -99,6 +101,8 @@ export default function Street() {
   const [reading, setReading] = useState<string | null>(null) // 打開哪個佈告欄
   const [editing, setEditing] = useState<StreetSpot | 'new' | null>(null)
   const [helping, setHelping] = useState(false) // 正在和小腸腸聊天
+  const avatars = useStreetAvatars(me)
+  const [dressing, setDressing] = useState(false) // 開著「我的街道角色」
   const { floors, missing: noFloors, changed: floorsChanged, call: callFloor } = useStreetFloors()
   const [atPlace, setAtPlace] = useState<Place | null>(null) // 站在電梯、海報或連結架前面
   const [level, setLevel] = useState<number | null>(null) // 在開發大樓幾樓；null＝在街上
@@ -291,7 +295,7 @@ export default function Street() {
     [me, muted],
   )
   const unheard = useCallback((l: ChatLine) => game.current?.say(l.user_id, ''), [])
-  const chat = useStreetChat(me, heard, unheard, takeTag, floorsChanged)
+  const chat = useStreetChat(me, heard, unheard, takeTag, floorsChanged, avatars.changed)
   const lines = useMemo(() => {
     const hide = new Set(mutes.map((m) => m.user_id))
     return chat.lines.filter((l) => l.user_id === me || !hide.has(l.user_id))
@@ -330,6 +334,7 @@ export default function Street() {
     g.enter(room)
     if (level !== null && !room) setLevel(null)
   }, [room, level])
+  useEffect(() => game.current?.setAvatars(avatars.specs), [avatars.specs])
   const hasDecor = looks.some((l) => l.user_id === me && l.decor)
 
   // 進街道後才查到新的伺服器暱稱時，自己頭上的名字也要跟著換
@@ -617,10 +622,10 @@ export default function Street() {
               <TriangleAlert size={15} /> 這個瀏覽器沒辦法顯示 3D 畫面。請更新瀏覽器，或在瀏覽器設定裡開啟「硬體加速」後重新整理。
             </p>
           )}
-          {admin && (soundError || chat.ready === false || spotError || noTag || noFloors) && (
+          {admin && (soundError || chat.ready === false || spotError || noTag || noFloors || avatars.missing) && (
             <p className="street-note">
               <TriangleAlert size={15} />
-              {[soundError && '語音（0031）', chat.ready === false && '聊天（0060）', spotError && '佈告欄（0061）', noTag && '鬼抓人（0068）', noFloors && '大樓樓層（0069）'].filter(Boolean).join('、')}
+              {[soundError && '語音（0031）', chat.ready === false && '聊天（0060）', spotError && '佈告欄（0061）', noTag && '鬼抓人（0068）', noFloors && '大樓樓層（0069）', avatars.missing && '自訂角色（0070）'].filter(Boolean).join('、')}
               還沒開啟，請先執行括號裡的 SQL。
             </p>
           )}
@@ -687,6 +692,18 @@ export default function Street() {
                   }
                 : undefined
             }
+            onAvatar={
+              avatars.missing
+                ? undefined
+                : () => {
+                    setMenu(false)
+                    setDressing(true)
+                  }
+            }
+            avatars={avatars.list.filter((a) => a.user_id !== me)}
+            showAvatars={avatars.showAll}
+            onShowAvatars={avatars.setShowAll}
+            onBlockAvatar={(id, blocked) => void avatars.block(id, blocked).catch((e: Error) => toast(e.message, 'error'))}
             onPlaceDecor={hasDecor ? () => void placeDecor() : undefined}
             onResetStars={() => game.current?.resetStars()}
             onClose={() => setMenu(false)}
@@ -775,6 +792,24 @@ export default function Street() {
             onClose={() => setHelping(false)}
             onThinking={(on) => on && game.current?.tell('讓我想想……')}
             onAnswer={(text) => game.current?.tell(plain(text))}
+          />
+        </Suspense>
+      )}
+      {dressing && (
+        <Suspense fallback={null}>
+          <StreetAvatarDialog
+            mine={avatars.mine}
+            onSave={async (next) => {
+              await avatars.save(next, avatars.mine)
+              setDressing(false)
+              toast('換上新角色了')
+            }}
+            onRemove={async () => {
+              await avatars.remove(avatars.mine!)
+              setDressing(false)
+              toast('換回原本的角色了')
+            }}
+            onClose={() => setDressing(false)}
           />
         </Suspense>
       )}

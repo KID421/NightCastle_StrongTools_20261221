@@ -43,6 +43,7 @@ export const auditTables: Record<string, string> = {
   street_mutes: '街道禁聲',
   street_spots: '街道佈告欄',
   street_floors: '開發大樓樓層',
+  street_avatars: '街道自訂角色',
   ...financeTables,
   profiles: '成員',
   app_settings: '平台設定',
@@ -444,6 +445,7 @@ export function auditPath(e: AuditEntry): string | null {
     case 'street_mutes':
     case 'street_spots':
     case 'street_floors':
+    case 'street_avatars':
       return '/street'
     case 'site_layouts':
       return '/site'

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Clock, Flame, MapPin, Plus, RotateCcw, Settings2, Star, VolumeX } from 'lucide-react'
+import { Clock, Flame, MapPin, Plus, RotateCcw, Settings2, Shirt, Star, VolumeX } from 'lucide-react'
+import type { StreetAvatar } from '../lib/streetAvatars'
 import Drawer from './Drawer'
 import SausageBoard from './SausageBoard'
 import { duration } from '../lib/date'
@@ -51,6 +52,11 @@ export default function StreetMenu({
   onMute,
   onAddSpot,
   onTag,
+  onAvatar,
+  avatars,
+  showAvatars,
+  onShowAvatars,
+  onBlockAvatar,
   onPlaceDecor,
   onResetStars,
   onClose,
@@ -71,6 +77,13 @@ export default function StreetMenu({
   onAddSpot: () => void
   /** 開一局鬼抓人；不能開的時候不給 */
   onTag?: (minutes: number) => void
+  /** 打開自訂角色；還不能用時不給 */
+  onAvatar?: () => void
+  /** 其他人的自訂角色，管理員可以停用 */
+  avatars: StreetAvatar[]
+  showAvatars: boolean
+  onShowAvatars: (on: boolean) => void
+  onBlockAvatar: (id: string, blocked: boolean) => void
   /** 沒有裝飾時不給 */
   onPlaceDecor?: () => void
   onResetStars: () => void
@@ -111,6 +124,19 @@ export default function StreetMenu({
             )
           })}
           {!connecting && !people.length && <span className="muted">目前只有你在線</span>}
+        </div>,
+      )}
+      {section(
+        '角色',
+        <div className="street-people">
+          {onAvatar && (
+            <button className="ghost small" onClick={onAvatar}>
+              <Shirt size={13} /> 我的街道角色
+            </button>
+          )}
+          <label className="chip">
+            <input type="checkbox" checked={showAvatars} onChange={(e) => onShowAvatars(e.target.checked)} /> 顯示其他人的自訂角色
+          </label>
         </div>,
       )}
       {section(
@@ -179,6 +205,11 @@ export default function StreetMenu({
             <Link to="/settings?section=sounds" className="btn ghost small">
               <Settings2 size={14} /> 管理語音
             </Link>
+            {avatars.map((a) => (
+              <button key={a.user_id} className={`chip ${a.blocked ? '' : 'on'}`} title={a.blocked ? '恢復這個人的自訂角色' : '停用這個人的自訂角色'} onClick={() => onBlockAvatar(a.user_id, !a.blocked)}>
+                {a.blocked ? '恢復' : '停用'}角色：{a.name ?? '未命名'}
+              </button>
+            ))}
             {spotNote && <small className="muted">佈告欄：{spotNote}</small>}
           </div>,
         )}

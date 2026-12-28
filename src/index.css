@@ -2097,6 +2097,11 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 .floor-game-form > div { display: flex; flex-direction: column; gap: 0.45rem; min-width: 0; }
 @media (max-width: 520px) { .floor-game-form { grid-template-columns: 1fr; } }
 
+.avatar-preview { height: 230px; display: flex; align-items: flex-end; justify-content: center; padding: 0.6rem; border-radius: 12px; background: linear-gradient(#d9b978, #b99a5e 62%, #8f7d4f 62%); overflow: hidden; }
+.avatar-preview canvas { width: 100%; height: 100%; }
+.avatar-preview img { max-width: 90%; object-fit: contain; object-position: bottom; }
+.avatar-preview p { align-self: center; color: #2c1c33; }
+
 /* 鬼抓人 */
 .tag-bar { position: absolute; left: 50%; top: calc(11.5% + 0.6rem + var(--pad-t)); transform: translateX(-50%); z-index: 2; width: max-content; max-width: min(34rem, 92%); display: flex; flex-direction: column; align-items: center; gap: 0.45rem; padding: 0.7rem 1rem; border-radius: 16px; background: rgba(24, 18, 32, 0.88); border: 1px solid rgba(255, 255, 255, 0.18); color: #fff; font-size: 0.88rem; text-align: center; }
 .tag-bar > span { overflow-wrap: anywhere; max-height: 4.5em; overflow-y: auto; }

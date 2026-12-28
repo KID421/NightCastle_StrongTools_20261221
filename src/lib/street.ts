@@ -1,5 +1,6 @@
 /** 夜城街道：2.5D 小鎮的規則、物理與疊在上面的文字（不含 React 與連線）。3D 畫面在 streetScene.ts，地圖在 streetWorld.ts */
-import { createScene, STRETCH, type Card } from './streetScene'
+import { AVATAR_H, type AvatarSpec } from './streetAvatars'
+import { createScene, STRETCH, type Card, type Figure } from './streetScene'
 import type { DecorModel } from './streetDecor'
 import { decorInfo, hasDecorModel } from './streetDecorInfo'
 import { drawSausage, SAUSAGE_FACE } from './streetLooks'
@@ -213,6 +214,10 @@ const NO_MODEL: DecorModel = { group: null!, update: () => {}, remove: () => {} 
 
 /** 立牌的大小與腳底位置 */
 const CARD = { w: 96, h: 104, foot: 94 }
+/** 自訂圖片用的立牌：比較大、比較細緻 */
+const BIG = { w: 170, h: 136, foot: 126, density: 3 }
+/** 同時最多顯示幾個 3D 角色，超過的先用原本的樣子 */
+const MAX_FIGURES = window.matchMedia('(pointer: coarse)').matches ? 8 : 16
 
 export interface Street {
   setDir: (dir: Dir, dz: Dir) => void
@@ -243,6 +248,8 @@ export interface Street {
   setDecors: (decors: Decor[]) => void
   /** 和某個人的裝飾互動；r 是 0–9999 的隨機數，決定結果 */
   poke: (owner: string, r: number) => void
+  /** 成員上傳的自訂角色 */
+  setAvatars: (list: Map<string, AvatarSpec>) => void
   /** 搭電梯：去哪一間房間，null＝回到街上的大樓門口 */
   enter: (view: RoomView | null) => void
   /** 目前這一層的內容更新了 */
@@ -290,7 +297,10 @@ export function createStreet(
   const others = new Map<string, Body>()
   const sleepers = new Map<string, Body>()
   const people = new Map<string, Face>()
-  const cards = new Map<string, { card: Card; paintedAt: number }>()
+  const cards = new Map<string, { card: Card; paintedAt: number; big: boolean; drawn: string }>()
+  let avatars = new Map<string, AvatarSpec>()
+  /** 正在畫面上的自訂角色 */
+  const customs = new Map<string, { spec: AvatarSpec; img: HTMLImageElement | null; figure: Figure | null; heading: number; at: number }>()
   let spots: Placed[] = []
   let atSpot: string | null = null
   interface Thing {
@@ -438,6 +448,8 @@ export function createStreet(
 
   const drawPerson = (c: CanvasRenderingContext2D, id: string, b: Body, now: number, asleep: boolean) => {
     const sausage = asSausage(b, now, asleep)
+    const own = customs.get(id)
+    if (own?.img && !sausage) return drawCustom(c, own.img, own.spec.size, b)
     const info = infoOf(id)
     // 腳：依照走過的距離擺動
     const swing = b.grounded ? (moving(b) ? Math.sin(b.step / 9) * 6 : 0) : 5
@@ -476,18 +488,37 @@ export function createStreet(
     else drawHat(c, costumeOf(now), f.x, f.y, f.r, b.face)
   }
 
-  /** 鬼：紅色的臉與兩支角 */
-  const drawHorns = (c: CanvasRenderingContext2D, x: number, y: number, r: number) => {
+  /** 自訂圖片在立牌上多大 */
+  const fit = (img: HTMLImageElement, size: number) => {
+    const s = Math.min((AVATAR_H * size) / img.height, (BIG.w - 14) / img.width)
+    return { w: img.width * s, h: img.height * s }
+  }
+  const drawCustom = (c: CanvasRenderingContext2D, img: HTMLImageElement, size: number, b: Body) => {
+    const { w, h } = fit(img, size)
+    c.save()
+    const t = moving(b) ? b.step / 11 : 0
+    c.translate(0, b.grounded ? -Math.abs(Math.sin(t)) * 4 : -3)
+    c.rotate(Math.sin(t) * 0.07)
+    c.scale(b.face, 1)
+    c.drawImage(img, -w / 2, -h, w, h)
+    c.restore()
+    if (b.oni) drawHorns(c, 0, 12 - h, 13, false)
+  }
+
+  /** 鬼：紅色的臉與兩支角；自訂角色只長角 */
+  const drawHorns = (c: CanvasRenderingContext2D, x: number, y: number, r: number, mask = true) => {
     c.save()
     c.translate(x, y)
     c.fillStyle = 'rgba(214, 30, 40, 0.42)'
-    c.beginPath()
-    c.arc(0, 0, r, 0, 7)
-    c.fill()
-    c.strokeStyle = '#ff3b3b'
-    c.lineWidth = 3
-    c.stroke()
-    c.fillStyle = '#ffd34d'
+    if (mask) {
+      c.beginPath()
+      c.arc(0, 0, r, 0, 7)
+      c.fill()
+      c.strokeStyle = '#ff3b3b'
+      c.lineWidth = 3
+      c.stroke()
+    }
+    c.fillStyle = mask ? '#ffd34d' : '#ff4a3a'
     for (const s of [-1, 1]) {
       c.beginPath()
       c.moveTo(s * r * 0.25, -r * 0.92)
@@ -496,7 +527,7 @@ export function createStreet(
       c.fill()
     }
     c.fillStyle = '#fff'
-    for (const s of [-1, 1]) {
+    if (mask) for (const s of [-1, 1]) {
       c.beginPath()
       c.moveTo(s * r * 0.2, r * 0.45)
       c.lineTo(s * r * 0.5, r * 0.45)
@@ -535,10 +566,22 @@ export function createStreet(
     }))
   }
 
+  /** 正在用自訂角色的樣子（不是香腸，也讀取完成） */
+  const shownCustom = (id: string, b: Body, now: number, asleep: boolean) => {
+    const own = customs.get(id)
+    return own && !asSausage(b, now, asleep) && (own.img || own.figure?.ready()) ? own : null
+  }
+  /** 名字與泡泡要離腳底多高 */
+  const tallOf = (id: string, b: Body, now: number, asleep: boolean) => {
+    const own = shownCustom(id, b, now, asleep)
+    if (own) return (own.img ? fit(own.img, own.spec.size).h : AVATAR_H * own.spec.size * 0.92) + (b.oni ? 18 : 6)
+    return asSausage(b, now, asleep) || ['party', 'santa'].includes(costumeOf(now)) ? 84 : 66
+  }
+
   // 不能貼進 3D 的頭像，直接畫在上層
   const drawFaceOver = (id: string, b: Body, now: number, asleep: boolean) => {
     const img = infoOf(id)?.over
-    if (!img) return
+    if (!img || shownCustom(id, b, now, asleep)) return
     const f = faceAt(b, asSausage(b, now, asleep))
     const [x, y, z] = [b.x + b.ox + f.x, b.y + b.oy - f.y * STRETCH, b.z + b.oz]
     if (hidden(x, y, z)) return
@@ -567,9 +610,7 @@ export function createStreet(
   }
 
   const drawTag = (id: string, b: Body, now: number, asleep: boolean) => {
-    const costume = costumeOf(now)
-    const hat = costume === 'party' || costume === 'santa'
-    const tall = asSausage(b, now, asleep) || hat ? 84 : 66
+    const tall = tallOf(id, b, now, asleep)
     const p = onScreen(b.x + b.ox, b.y + b.oy + tall * STRETCH, b.z + b.oz)
     if (!p.seen) return
     const { x } = p
@@ -620,7 +661,7 @@ export function createStreet(
   const drawBubble = (id: string, b: Body, now: number) => {
     const age = now - b.saidAt
     if (!b.words.length || age > SAY_MS) return
-    const tall = asSausage(b, now, false) || ['party', 'santa'].includes(costumeOf(now)) ? 84 : 66
+    const tall = tallOf(id, b, now, false)
     const p = onScreen(b.x + b.ox, b.y + b.oy + tall * STRETCH, b.z + b.oz)
     if (!p.seen) return
     bubble(b.words, p.x, p.y - (people.get(id)?.look?.title ? 42 : 27), Math.min(1, age / 120, (SAY_MS - age) / 500), id === me ? '#efeaff' : '#fffaf0')
@@ -824,20 +865,70 @@ export function createStreet(
   }
 
   // 每個人的立牌：沒有就做一個，離開的收掉
-  const cardOf = (id: string) => {
+  const cardOf = (id: string, big: boolean) => {
     let c = cards.get(id)
-    if (!c) cards.set(id, (c = { card: scene.card(CARD.w, CARD.h, CARD.foot, 1, { ghost: id === me }), paintedAt: -9999 }))
+    if (c && c.big !== big) {
+      c.card.remove()
+      c = undefined
+    }
+    const kind = { ghost: id === me }
+    if (!c) cards.set(id, (c = { card: big ? scene.card(BIG.w, BIG.h, BIG.foot, BIG.density, kind) : scene.card(CARD.w, CARD.h, CARD.foot, 1, kind), paintedAt: -9999, big, drawn: '' }))
     return c
   }
+  const dropCustom = (id: string) => {
+    customs.get(id)?.figure?.remove()
+    customs.delete(id)
+  }
+  const dropPerson = (id: string) => {
+    cards.get(id)?.card.remove()
+    cards.delete(id)
+    dropCustom(id)
+  }
+  /** 這個人的自訂角色；走進畫面才開始下載 */
+  const customOf = (id: string, near: boolean) => {
+    const spec = avatars.get(id === HOST && room ? room.owner : id)
+    const old = customs.get(id)
+    if (old && old.spec === spec) return old
+    if (old) dropCustom(id)
+    if (!spec || !near) return null
+    if (spec.kind === '3d' && id !== me && [...customs.values()].filter((c) => c.figure).length >= MAX_FIGURES) return null
+    const own = { spec, img: null as HTMLImageElement | null, figure: spec.kind === '3d' ? scene.figure(spec) : null, heading: 0, at: 0 }
+    customs.set(id, own)
+    if (spec.kind === '2d') {
+      const img = new Image()
+      img.crossOrigin = 'anonymous'
+      img.onload = () => (own.img = img)
+      img.src = spec.url
+    }
+    return own
+  }
   const showPerson = (id: string, b: Body, now: number, asleep: boolean) => {
-    const c = cardOf(id)
     const [x, y, z] = [b.x + b.ox, b.y + b.oy, b.z + b.oz]
-    c.card.place(x, y, z, b.grounded ? y : Math.min(y, standing(x, y, z)))
     const v = scene.center()
     const visible = Math.abs(x - v.x) < v.w * 0.75 + 100
+    const own = customOf(id, visible)
+    const c = cardOf(id, !!own?.img)
+    c.card.place(x, y, z, b.grounded ? y : Math.min(y, standing(x, y, z)))
+    if (own?.figure) {
+      const on = visible && own.figure.ready() && !asSausage(b, now, asleep)
+      own.figure.show(on)
+      if (on) {
+        if (moving(b)) own.heading = Math.atan2(b.dir, b.dz)
+        own.figure.place(x, y, z)
+        own.figure.update(calm ? 0 : Math.min(0.1, (now - own.at) / 1000), moving(b), own.heading, b.oni)
+        own.at = now
+        return c.card.show(false)
+      }
+    }
     c.card.show(visible)
     if (!visible || now - c.paintedAt < (asleep ? 1000 : REDRAW)) return
     c.paintedAt = now
+    if (c.big) {
+      // 大張的比較花時間，樣子沒變就不重畫
+      const look = [own!.spec.path, moving(b) && Math.floor(b.step / 6), b.grounded, b.face, b.oni, asleep, asSausage(b, now, asleep) && now].join()
+      if (look === c.drawn) return
+      c.drawn = look
+    }
     c.card.paint((g) => {
       if (asleep) g.filter = 'saturate(0.45) brightness(0.8)'
       drawPerson(g, id, b, now, asleep)
@@ -1084,10 +1175,7 @@ export function createStreet(
       : [LIFT]
     setFurniture(view?.links ? [{ x: x0 + ROOM.kiosk.x, z: ROOM.kiosk.z, w: 58, d: 20, h: 85 }] : [])
     host = view?.npc?.look === 'host' ? spawn(x0 + ROOM.npc.x, ROOM.npc.z) : null
-    if (!host && cards.has(HOST)) {
-      cards.get(HOST)!.card.remove()
-      cards.delete(HOST)
-    }
+    if (!host) dropPerson(HOST)
     putDecors()
   }
 
@@ -1174,11 +1262,7 @@ export function createStreet(
         if (x > RIVER.x0 - 30 && x < RIVER.x1 + 30) x += RIVER.x1 - RIVER.x0 + 60
         sleepers.set(id, spawn(x, 188))
       })
-      for (const [id, c] of cards)
-        if (id !== me && id !== HOST && !w.includes(id) && !sleepers.has(id)) {
-          c.card.remove()
-          cards.delete(id)
-        }
+      for (const id of cards.keys()) if (id !== me && id !== HOST && !w.includes(id) && !sleepers.has(id)) dropPerson(id)
     },
     crowdByFloor() {
       const count = new Map<number, number>()
@@ -1216,6 +1300,11 @@ export function createStreet(
       if (!d) return
       d.pokedAt = performance.now()
       d.words = wrap(text)
+    },
+    setAvatars(list) {
+      // 內容一樣的留著，不用重新下載
+      const same = (a?: AvatarSpec, b?: AvatarSpec) => a && b && a.path === b.path && a.size === b.size && a.turn === b.turn
+      avatars = new Map([...list].map(([id, a]) => [id, same(avatars.get(id), a) ? avatars.get(id)! : a]))
     },
     enter(view) {
       putRoom(view)

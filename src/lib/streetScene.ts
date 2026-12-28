@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { PITCH, paint } from './streetKit'
 import type { DecorModel } from './streetDecor'
+import type { createFigure, Template } from './avatarModel'
+import type { AvatarSpec } from './streetAvatars'
 import { buildTown } from './streetTown'
 import type { Board } from './streetYards'
 import { HOME_KEYS, homes } from './streetZones'
@@ -31,7 +33,17 @@ export interface Card {
   remove: () => void
 }
 
+/** 成員上傳的 3D 角色；還在下載或讀不到時 ready 是 false */
+export interface Figure {
+  ready: () => boolean
+  place: (x: number, y: number, z: number) => void
+  show: (visible: boolean) => void
+  update: (dt: number, busy: boolean, heading: number, oni: boolean) => void
+  remove: () => void
+}
+
 export interface Scene3D {
+  figure: (spec: AvatarSpec) => Figure
   /** 鏡頭看向哪裡；ease＝這一格靠近多少，1 是直接到 */
   look: (x: number, y: number, z: number, ease: number) => void
   /** 世界座標換成畫面比例（0–1），以及那個距離每單位佔畫面高度的比例 */
@@ -203,6 +215,8 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
     sun.position.copy(sun.target.position).addScaledVector(SUN, 1.5)
   }
 
+  /** 下載過的角色模型；同一個人換房間不用重抓 */
+  const templates = new Map<string, Promise<{ make: typeof import('./avatarModel'); t: Template }>>()
   let clearRoom = () => {}
 
   return {
@@ -328,6 +342,39 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
         },
       }
     },
+    figure({ path, url, size, turn }) {
+      let it: ReturnType<typeof createFigure> | null = null
+      let gone = false
+      let load = templates.get(path)
+      if (!load) {
+        load = Promise.all([import('./avatarModel'), fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))]).then(async ([make, data]) => ({ make, t: await make.loadModel(data) }))
+        templates.set(path, load)
+      }
+      load.then(
+        ({ make, t }) => {
+          if (gone) return
+          it = make.createFigure(t, size, turn)
+          it.group.visible = false
+          scene.add(it.group)
+        },
+        (e) => console.warn('角色模型讀不到', e),
+      )
+      return {
+        ready: () => !!it,
+        place: (x, y, z) => void it?.group.position.set(x, y, z),
+        show: (visible) => {
+          if (it) it.group.visible = visible
+        },
+        update(dt, busy, heading, oni) {
+          it?.update(dt, busy, heading)
+          it?.oni(oni)
+        },
+        remove() {
+          gone = true
+          it?.remove()
+        },
+      }
+    },
     star: (i, visible) => (starMeshes[i].visible = visible),
     snack: (i, visible) => (snackMeshes[i].visible = visible),
     giant(g) {
@@ -387,6 +434,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
       renderer.render(scene, camera)
     },
     destroy() {
+      for (const p of templates.values()) p.then(({ t }) => t.dispose(), () => {})
       scene.traverse((o) => {
         if (!(o instanceof THREE.Mesh || o instanceof THREE.Sprite || o instanceof THREE.Points)) return
         o.geometry.dispose()
