@@ -144,6 +144,7 @@ export default function PublicEvent() {
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
+    if (!session) return setError('請先登入再報名')
     if (!chosen) return setError('請選擇票種')
     if (!form.name.trim()) return setError('請填寫姓名')
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim())) return setError('Email 格式不正確')
@@ -241,8 +242,7 @@ export default function PublicEvent() {
             <div>
               <strong>報名前請先登入</strong>
               <p className="muted small-text">
-                用 Discord 登入再報名，票券會存到你的帳號，換手機也能在「我的報名」找到。沒有 Discord
-                也可以直接填下面的表單。
+                登入 Discord 後才能填寫報名資料。票券會存到你的帳號，換手機也能在「我的報名」找到。
               </p>
             </div>
             <button type="button" onClick={login}>
@@ -308,201 +308,205 @@ export default function PublicEvent() {
               {ev.tickets.length === 0 && <p className="muted">還沒有開放的票種。</p>}
             </div>
 
-            <h3>報名資料</h3>
-            <div className="public-fields">
-              <label>
-                <span>姓名 *</span>
-                <input
-                  value={form.name}
-                  maxLength={50}
-                  onChange={(e) => set('name', e.target.value)}
-                  autoComplete="name"
-                />
-              </label>
-              <label>
-                <span>Email *</span>
-                <input
-                  type="email"
-                  value={form.email}
-                  maxLength={120}
-                  onChange={(e) => set('email', e.target.value)}
-                  autoComplete="email"
-                />
-              </label>
-              <label>
-                <span>手機</span>
-                <input
-                  type="tel"
-                  value={form.phone}
-                  maxLength={30}
-                  onChange={(e) => set('phone', e.target.value)}
-                  autoComplete="tel"
-                />
-              </label>
-              <label>
-                <span>Discord 名稱</span>
-                <input value={form.discord} maxLength={60} onChange={(e) => set('discord', e.target.value)} />
-              </label>
-              <label className="full">
-                <span>備註</span>
-                <textarea
-                  rows={3}
-                  maxLength={500}
-                  placeholder="飲食禁忌、想對主辦說的話…"
-                  value={form.note}
-                  onChange={(e) => set('note', e.target.value)}
-                />
-              </label>
-            </div>
-            {(ev.questions?.length ?? 0) > 0 && (
+            {session && (
               <>
-                <h3>其他問題</h3>
-                <div className="public-fields">
-                  {ev.questions!.map((q) => (
-                    <label key={q.id} className={q.type === 'textarea' ? 'full' : ''}>
-                      <span>
-                        {q.label}
-                        {q.required && ' *'}
-                      </span>
-                      {q.type === 'select' ? (
-                        <select
-                          value={answers[q.id] ?? ''}
-                          onChange={(e) => setAnswers((a) => ({ ...a, [q.id]: e.target.value }))}
-                        >
-                          <option value="">請選擇</option>
-                          {(q.options ?? []).map((o) => (
-                            <option key={o} value={o}>
-                              {o}
-                            </option>
-                          ))}
-                        </select>
-                      ) : q.type === 'textarea' ? (
-                        <textarea
-                          rows={3}
-                          maxLength={500}
-                          value={answers[q.id] ?? ''}
-                          onChange={(e) => setAnswers((a) => ({ ...a, [q.id]: e.target.value }))}
-                        />
-                      ) : (
-                        <input
-                          maxLength={200}
-                          value={answers[q.id] ?? ''}
-                          onChange={(e) => setAnswers((a) => ({ ...a, [q.id]: e.target.value }))}
-                        />
-                      )}
-                    </label>
-                  ))}
-                </div>
-              </>
-            )}
-
-            {ev.has_codes && chosen && chosen.price > 0 && (
-              <div className="code-row">
-                <input
-                  placeholder="折扣碼（選填）"
-                  value={code}
-                  onChange={(e) => {
-                    setCode(e.target.value.toUpperCase())
-                    setCodeError(null)
-                  }}
-                  onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), void applyCode())}
-                />
-                <button type="button" className="ghost" onClick={() => void applyCode()} disabled={!code.trim()}>
-                  套用
-                </button>
-                {discount && <span className="pos small-text">已折抵 {twd(discount.discount)}</span>}
-                {codeError && <span className="error small-text">{codeError}</span>}
-              </div>
-            )}
-
-            {ev.invoice !== false && chosen && chosen.price > 0 && (
-              <>
-                <h3>發票</h3>
-                <InvoiceFields value={invoice} onChange={setInvoice} />
-              </>
-            )}
-
-            {transferNow && (
-              <>
-                <h3>匯款</h3>
-                <div className="pay-info transfer-now">
-                  <p className="muted">
-                    請先匯款 {twd(price)} 到下面的帳戶，再填寫你的帳號末 5 碼送出報名。
-                  </p>
-                  <dl>
-                    <dt>匯款金額</dt>
-                    <dd>
-                      <strong>{twd(price)}</strong>
-                    </dd>
-                    <dt>匯款帳戶</dt>
-                    <dd className="pre">{ev.transfer_info ?? '請聯絡主辦單位'}</dd>
-                  </dl>
-                </div>
+                <h3>報名資料</h3>
                 <div className="public-fields">
                   <label>
-                    <span>你的帳號末 5 碼 *</span>
+                    <span>姓名 *</span>
                     <input
-                      inputMode="numeric"
-                      maxLength={5}
-                      placeholder="匯款完成後填寫"
-                      value={last5}
-                      onChange={(e) => setLast5(e.target.value.replace(/\D/g, ''))}
+                      value={form.name}
+                      maxLength={50}
+                      onChange={(e) => set('name', e.target.value)}
+                      autoComplete="name"
+                    />
+                  </label>
+                  <label>
+                    <span>Email *</span>
+                    <input
+                      type="email"
+                      value={form.email}
+                      maxLength={120}
+                      onChange={(e) => set('email', e.target.value)}
+                      autoComplete="email"
+                    />
+                  </label>
+                  <label>
+                    <span>手機</span>
+                    <input
+                      type="tel"
+                      value={form.phone}
+                      maxLength={30}
+                      onChange={(e) => set('phone', e.target.value)}
+                      autoComplete="tel"
+                    />
+                  </label>
+                  <label>
+                    <span>Discord 名稱</span>
+                    <input value={form.discord} maxLength={60} onChange={(e) => set('discord', e.target.value)} />
+                  </label>
+                  <label className="full">
+                    <span>備註</span>
+                    <textarea
+                      rows={3}
+                      maxLength={500}
+                      placeholder="飲食禁忌、想對主辦說的話…"
+                      value={form.note}
+                      onChange={(e) => set('note', e.target.value)}
                     />
                   </label>
                 </div>
-              </>
-            )}
-
-            {ev.refund_policy && (
-              <div className="refund-policy">
-                <strong>退費規定</strong>
-                <p>{ev.refund_policy}</p>
-                <label className="check">
-                  <input type="checkbox" checked={agreeRefund} onChange={(e) => setAgreeRefund(e.target.checked)} />
-                  我已閱讀並同意退費規定
-                </label>
-              </div>
-            )}
-
-            <label className="check">
-              <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-              我同意夜城使用以上資料聯絡活動相關事宜
-            </label>
-            {error && (
-              <p className="error">
-                {error}
-                {error.includes('已經報名') && (
+                {(ev.questions?.length ?? 0) > 0 && (
                   <>
-                    {' '}
-                    <Link to="/my" className="link">
-                      到「我的報名」查看
-                    </Link>
+                    <h3>其他問題</h3>
+                    <div className="public-fields">
+                      {ev.questions!.map((q) => (
+                        <label key={q.id} className={q.type === 'textarea' ? 'full' : ''}>
+                          <span>
+                            {q.label}
+                            {q.required && ' *'}
+                          </span>
+                          {q.type === 'select' ? (
+                            <select
+                              value={answers[q.id] ?? ''}
+                              onChange={(e) => setAnswers((a) => ({ ...a, [q.id]: e.target.value }))}
+                            >
+                              <option value="">請選擇</option>
+                              {(q.options ?? []).map((o) => (
+                                <option key={o} value={o}>
+                                  {o}
+                                </option>
+                              ))}
+                            </select>
+                          ) : q.type === 'textarea' ? (
+                            <textarea
+                              rows={3}
+                              maxLength={500}
+                              value={answers[q.id] ?? ''}
+                              onChange={(e) => setAnswers((a) => ({ ...a, [q.id]: e.target.value }))}
+                            />
+                          ) : (
+                            <input
+                              maxLength={200}
+                              value={answers[q.id] ?? ''}
+                              onChange={(e) => setAnswers((a) => ({ ...a, [q.id]: e.target.value }))}
+                            />
+                          )}
+                        </label>
+                      ))}
+                    </div>
                   </>
                 )}
-              </p>
-            )}
-            <button type="submit" className="public-submit" disabled={busy || !chosen}>
-              {busy
-                ? '處理中…'
-                : joiningWaitlist
-                  ? '登記候補'
-                  : price > 0
-                    ? `${transferNow ? '我已匯款，送出報名' : '前往付款'} ${twd(price)}${discount ? `（原價 ${twd(chosen!.price)}）` : ''}`
-                    : '送出報名'}
-            </button>
-            {joiningWaitlist && (
-              <p className="muted small-text center">
-                這個票種已額滿。登記候補後，有名額時主辦會聯絡你並提供付款連結，候補不需要先付款。
-              </p>
-            )}
-            {chosen && price > 0 && !joiningWaitlist && (
-              <p className="muted small-text center">
-                {ev.pay_method === 'transfer'
-                  ? '送出後由主辦核對匯款，確認收到款項後才算報名成功。'
-                  : ev.offline_pay
-                  ? '付款由綠界科技處理，可用信用卡、ATM 轉帳、超商代碼、行動支付等方式。選 ATM 或超商的話，名額會保留到繳費期限。'
-                  : '付款由綠界科技處理，可用信用卡、網路 ATM、行動支付等方式。名額保留 30 分鐘。'}
-              </p>
+
+                {ev.has_codes && chosen && chosen.price > 0 && (
+                  <div className="code-row">
+                    <input
+                      placeholder="折扣碼（選填）"
+                      value={code}
+                      onChange={(e) => {
+                        setCode(e.target.value.toUpperCase())
+                        setCodeError(null)
+                      }}
+                      onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), void applyCode())}
+                    />
+                    <button type="button" className="ghost" onClick={() => void applyCode()} disabled={!code.trim()}>
+                      套用
+                    </button>
+                    {discount && <span className="pos small-text">已折抵 {twd(discount.discount)}</span>}
+                    {codeError && <span className="error small-text">{codeError}</span>}
+                  </div>
+                )}
+
+                {ev.invoice !== false && chosen && chosen.price > 0 && (
+                  <>
+                    <h3>發票</h3>
+                    <InvoiceFields value={invoice} onChange={setInvoice} />
+                  </>
+                )}
+
+                {transferNow && (
+                  <>
+                    <h3>匯款</h3>
+                    <div className="pay-info transfer-now">
+                      <p className="muted">
+                        請先匯款 {twd(price)} 到下面的帳戶，再填寫你的帳號末 5 碼送出報名。
+                      </p>
+                      <dl>
+                        <dt>匯款金額</dt>
+                        <dd>
+                          <strong>{twd(price)}</strong>
+                        </dd>
+                        <dt>匯款帳戶</dt>
+                        <dd className="pre">{ev.transfer_info ?? '請聯絡主辦單位'}</dd>
+                      </dl>
+                    </div>
+                    <div className="public-fields">
+                      <label>
+                        <span>你的帳號末 5 碼 *</span>
+                        <input
+                          inputMode="numeric"
+                          maxLength={5}
+                          placeholder="匯款完成後填寫"
+                          value={last5}
+                          onChange={(e) => setLast5(e.target.value.replace(/\D/g, ''))}
+                        />
+                      </label>
+                    </div>
+                  </>
+                )}
+
+                {ev.refund_policy && (
+                  <div className="refund-policy">
+                    <strong>退費規定</strong>
+                    <p>{ev.refund_policy}</p>
+                    <label className="check">
+                      <input type="checkbox" checked={agreeRefund} onChange={(e) => setAgreeRefund(e.target.checked)} />
+                      我已閱讀並同意退費規定
+                    </label>
+                  </div>
+                )}
+
+                <label className="check">
+                  <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+                  我同意夜城使用以上資料聯絡活動相關事宜
+                </label>
+                {error && (
+                  <p className="error">
+                    {error}
+                    {error.includes('已經報名') && (
+                      <>
+                        {' '}
+                        <Link to="/my" className="link">
+                          到「我的報名」查看
+                        </Link>
+                      </>
+                    )}
+                  </p>
+                )}
+                <button type="submit" className="public-submit" disabled={busy || !chosen}>
+                  {busy
+                    ? '處理中…'
+                    : joiningWaitlist
+                      ? '登記候補'
+                      : price > 0
+                        ? `${transferNow ? '我已匯款，送出報名' : '前往付款'} ${twd(price)}${discount ? `（原價 ${twd(chosen!.price)}）` : ''}`
+                        : '送出報名'}
+                </button>
+                {joiningWaitlist && (
+                  <p className="muted small-text center">
+                    這個票種已額滿。登記候補後，有名額時主辦會聯絡你並提供付款連結，候補不需要先付款。
+                  </p>
+                )}
+                {chosen && price > 0 && !joiningWaitlist && (
+                  <p className="muted small-text center">
+                    {ev.pay_method === 'transfer'
+                      ? '送出後由主辦核對匯款，確認收到款項後才算報名成功。'
+                      : ev.offline_pay
+                      ? '付款由綠界科技處理，可用信用卡、ATM 轉帳、超商代碼、行動支付等方式。選 ATM 或超商的話，名額會保留到繳費期限。'
+                      : '付款由綠界科技處理，可用信用卡、網路 ATM、行動支付等方式。名額保留 30 分鐘。'}
+                  </p>
+                )}
+              </>
             )}
           </form>
         )}

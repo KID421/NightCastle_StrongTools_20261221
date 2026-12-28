@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigationType } from 'react-router-dom'
 import QRCode from 'qrcode'
-import { CalendarDays, CheckCircle2, Clock, QrCode, RefreshCw, Ticket } from 'lucide-react'
+import { CalendarDays, CheckCircle2, Clock, LogOut, QrCode, RefreshCw, Ticket } from 'lucide-react'
 import { isStaff, supabase } from '../../lib/supabase'
 import { useAuth } from '../../auth/AuthProvider'
 import { colorHex } from '../../lib/colors'
@@ -11,7 +11,6 @@ import { goToPayment, ticketBadge, ticketUrl, type TicketData } from '../../lib/
 import { deviceTickets, removeDeviceTicket } from '../../lib/myRegs'
 import { useUI } from '../../lib/ui'
 import PayInfoList from '../../components/PayInfoList'
-import { SiteShell } from './Site'
 import type { SiteData, SiteEvent } from './SiteCards'
 import EventPlace from '../../components/EventPlace'
 import RegInfo from '../../components/RegInfo'
@@ -43,7 +42,7 @@ const byUrgency = (a: MyReg, b: MyReg) =>
 
 /** 報名者專區：自己所有報名的狀態、付款與入場 QR Code */
 export default function MyRegistrations() {
-  const { session, profile, guestLimited, loading, signIn } = useAuth()
+  const { session, profile, guestLimited, loading, signIn, signOut } = useAuth()
   const [regs, setRegs] = useState<MyReg[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
@@ -53,6 +52,11 @@ export default function MyRegistrations() {
   useEffect(() => {
     document.title = '我的報名｜夜城'
   }, [])
+  // 從其他頁點進來時回到最上面（上一頁不動）
+  const navType = useNavigationType()
+  useEffect(() => {
+    if (navType !== 'POP') window.scrollTo(0, 0)
+  }, [navType])
 
   const load = useCallback(async () => {
     if (loading) return
@@ -104,15 +108,28 @@ export default function MyRegistrations() {
   const canRegister = events.filter((e) => e.reg_slug && !liveProjects.has(e.id))
 
   return (
-    <SiteShell>
+    <main className="public-shell">
       <div className="my-regs">
         <div className="my-regs-head">
           <h1>我的報名</h1>
-          {list.length > 0 && (
-            <button className="ghost small" onClick={refresh} disabled={refreshing}>
-              <RefreshCw size={14} /> {refreshing ? '更新中…' : '更新狀態'}
-            </button>
-          )}
+          <div className="my-regs-tools">
+            {list.length > 0 && (
+              <button className="ghost small" onClick={refresh} disabled={refreshing}>
+                <RefreshCw size={14} /> {refreshing ? '更新中…' : '更新狀態'}
+              </button>
+            )}
+            {/* 這一頁沒有導覽列，登出和回平台的入口放在這裡 */}
+            {profile && profile.role !== 'pending' && !guestLimited && (
+              <Link to="/" className="link small-text">
+                回平台
+              </Link>
+            )}
+            {session && (
+              <button className="ghost small" onClick={() => void signOut()}>
+                <LogOut size={14} /> 登出
+              </button>
+            )}
+          </div>
         </div>
 
         {error && (
@@ -210,7 +227,7 @@ export default function MyRegistrations() {
         </details>
       </div>
       {qrFor && <QrDialog r={qrFor} onClose={() => setQrFor(null)} />}
-    </SiteShell>
+    </main>
   )
 }
 
