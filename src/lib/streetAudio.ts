@@ -2,7 +2,7 @@
 import { RIVER } from './streetWorld'
 import { mixer, silence } from './sounds'
 
-export type Sfx = 'stone' | 'wood' | 'grass' | 'jump' | 'land' | 'star' | 'eat' | 'chat' | 'open' | 'emote'
+export type Sfx = 'stone' | 'wood' | 'grass' | 'jump' | 'land' | 'star' | 'eat' | 'chat' | 'open' | 'emote' | 'bell' | 'leaf' | 'meow' | 'arcade' | 'gong'
 
 // ---------- 音量 ----------
 export type Track = 'music' | 'sfx'
@@ -147,6 +147,37 @@ export function playSfx(c: Ctx, out: AudioNode, buf: AudioBuffer, kind: Sfx, at:
     case 'open':
       hiss(c, out, buf, at, 0.16, 0.1, 2600, 0.8)
       return [67, 74].forEach((p, i) => note(c, out, at + i * 0.08, hz(p), 0.35, 0.1, 'triangle'))
+    case 'bell':
+      return [84, 91, 96].forEach((p, i) => note(c, out, at + i * 0.05, hz(p), 1.1, 0.07, 'sine'))
+    case 'leaf':
+      for (const k of [0, 0.09, 0.2, 0.3]) hiss(c, out, buf, at + k, 0.12, 0.12, 3800 + k * 3000, 0.8)
+      return [88, 93].forEach((p, i) => note(c, out, at + 0.32 + i * 0.08, hz(p), 0.4, 0.09, 'triangle'))
+    case 'meow': {
+      const o = c.createOscillator()
+      const f = c.createBiquadFilter()
+      const g = c.createGain()
+      o.type = 'sawtooth'
+      o.frequency.setValueAtTime(520 * vary, at)
+      o.frequency.linearRampToValueAtTime(790 * vary, at + 0.14)
+      o.frequency.linearRampToValueAtTime(470 * vary, at + 0.48)
+      f.type = 'bandpass'
+      f.Q.value = 3
+      f.frequency.setValueAtTime(900, at)
+      f.frequency.linearRampToValueAtTime(1900, at + 0.18)
+      f.frequency.linearRampToValueAtTime(800, at + 0.48)
+      g.gain.setValueAtTime(0, at)
+      g.gain.linearRampToValueAtTime(0.2, at + 0.07)
+      g.gain.linearRampToValueAtTime(0, at + 0.5)
+      o.connect(f).connect(g).connect(out)
+      o.start(at)
+      return o.stop(at + 0.52)
+    }
+    case 'arcade':
+      return [72, 76, 79, 84, 79, 84, 88].forEach((p, i) => note(c, out, at + i * 0.075, hz(p), 0.09, 0.05, 'square'))
+    case 'gong':
+      note(c, out, at, 146, 1.8, 0.2, 'sine')
+      note(c, out, at, 221, 1.4, 0.08, 'sine')
+      return note(c, out, at, 392, 0.9, 0.05, 'triangle')
     case 'emote':
       return note(c, out, at, 740 * vary, 0.14, 0.12, 'triangle')
   }

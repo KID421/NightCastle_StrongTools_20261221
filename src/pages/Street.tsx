@@ -8,6 +8,7 @@ import { useUI } from '../lib/ui'
 import { joinPrivate, useOnline, type ChannelState } from '../lib/online'
 import { formatDateTime } from '../lib/date'
 import { useStreetRecorder } from '../lib/streetStats'
+import { decorInfo } from '../lib/streetDecorInfo'
 import { useStreetLooks } from '../lib/streetLooks'
 import { useStreetEvent } from '../lib/streetEvent'
 import { useStreetMutes } from '../lib/streetMutes'
@@ -24,7 +25,7 @@ import StreetMuteDialog from '../components/StreetMuteDialog'
 import StreetSpotForm from '../components/StreetSpotForm'
 import UpdateBanner from '../components/UpdateBanner'
 import { HudTop, StreetHud, useMedia } from '../components/StreetTouch'
-import { createStreet, parseMove, COMBO_MS, EMOTES, FEAST_COMBO, STAR_TOTAL, type Dir, type Person, type Street as Game } from '../lib/street'
+import { createStreet, parseMove, COMBO_MS, EMOTES, FEAST_COMBO, STAR_TOTAL, type Decor, type Dir, type Person, type Street as Game } from '../lib/street'
 
 const StreetSpotPanel = lazy(() => import('../components/StreetSpotPanel'))
 
@@ -41,6 +42,7 @@ const keyMap: Record<string, Way | 'jump'> = {
   Space: 'jump',
 }
 
+const POKE_GAP = 900 // 和裝飾互動，最多多久一次
 const SOUND_GAP = 250 // 連打時最多每 0.25 秒送一次，合併期間按的次數
 
 /** 夜城街道：2.5D 小鎮，看得到其他在線成員走動。整頁都是遊戲，不放在 Layout 裡 */
@@ -78,6 +80,7 @@ export default function Street() {
   const canHear = useAudioUnlock()
   const { spots, error: spotError, reload: reloadSpots } = useStreetSpots()
   const [atSpot, setAtSpot] = useState<string | null>(null) // 站在哪個佈告欄前面
+  const [atDecor, setAtDecor] = useState<Decor | null>(null) // 站在誰的裝飾旁邊
   const [reading, setReading] = useState<string | null>(null) // 打開哪個佈告欄
   const [editing, setEditing] = useState<StreetSpot | 'new' | null>(null)
   const [menu, setMenu] = useState(false)
@@ -102,6 +105,7 @@ export default function Street() {
         near: setNear,
         roast,
         spot: setAtSpot,
+        decor: setAtDecor,
         sound: (kind) => audio.current?.play(kind),
         at: (x, z) => audio.current?.at(x, z),
       })
@@ -114,6 +118,7 @@ export default function Street() {
     const sound = createStreetAudio()
     audio.current = sound
     const feasts = new Map<string, number>()
+    const pokes = new Map<string, number>()
     const timers = new Set<ReturnType<typeof setTimeout>>()
     // 有人進來或搬了裝飾：重讀一次外觀，合併連續的變動
     let lookTimer: ReturnType<typeof setTimeout> | undefined
@@ -161,6 +166,14 @@ export default function Street() {
             if (Date.now() - (feasts.get(id) ?? 0) < 5000) return
             feasts.set(id, Date.now())
             g.feast()
+          })
+          .on('broadcast', { event: 'poke' }, ({ payload }) => {
+            const { id, d, r } = (payload ?? {}) as { id?: unknown; d?: unknown; r?: unknown }
+            if (typeof id !== 'string' || id === me || muted.current.has(id) || typeof d !== 'string') return
+            // 正常玩不會這麼快，太密集的不理會
+            if (Date.now() - (pokes.get(id) ?? 0) < POKE_GAP / 2) return
+            pokes.set(id, Date.now())
+            g.poke(d, Math.min(Math.max(Math.floor(Number(r)) || 0, 0), 9999))
           })
           .on('broadcast', { event: 'sound' }, ({ payload }) => {
             const { id, n, s } = (payload ?? {}) as { id?: unknown; n?: unknown; s?: unknown }
@@ -249,7 +262,7 @@ export default function Street() {
   }, [people, looks])
   useEffect(() => {
     game.current?.setDecors(
-      looks.flatMap((l) => (l.decor && l.decor_x !== null ? [{ code: l.decor, x: l.decor_x, label: l.name }] : [])),
+      looks.flatMap((l) => (l.decor && l.decor_x !== null ? [{ id: l.user_id, code: l.decor, x: l.decor_x, label: l.name }] : [])),
     )
   }, [looks])
   const placeDecor = async () => {
@@ -359,7 +372,16 @@ export default function Street() {
     audio.current?.play('open')
     setReading(spot.id)
   }
-  const use = () => (near ? game.current?.roast() : look())
+  // 和裝飾互動：街上的人看到同一個結果。被禁聲的人自己玩得到，但不會打擾別人
+  const pokedAt = useRef(-Infinity)
+  const poke = () => {
+    if (!atDecor || performance.now() - pokedAt.current < POKE_GAP) return
+    pokedAt.current = performance.now()
+    const r = Math.floor(Math.random() * 10000)
+    game.current?.poke(atDecor.id, r)
+    if (!muted.current.has(me)) void channel.current?.send({ type: 'broadcast', event: 'poke', payload: { id: me, d: atDecor.id, r } })
+  }
+  const use = () => (near ? game.current?.roast() : spot ? look() : poke())
   const openChat = (open: boolean) => {
     if (open && silenced()) return
     if (open) stop.current()
@@ -533,7 +555,7 @@ export default function Street() {
           {!canHear && <p className="street-note next">🔈 {touch ? '點一下畫面' : '點一下或按任意鍵'}，開啟音樂和音效</p>}
         </div>
 
-        {(near || spot) && (
+        {(near || spot || atDecor) && (
           <button
             className={`roast-btn ${near ? '' : 'look'}`}
             // 翻面要能連打，按下就算；查看會打開面板，等放開才算，不然同一下會按到面板外面把它關掉
@@ -541,7 +563,7 @@ export default function Street() {
             onMouseDown={(e) => e.preventDefault()}
             onClick={(e) => (!near || e.detail === 0) && use()}
           >
-            {near ? '🔥 翻面' : `${spot!.emoji} 查看${spot!.name}`}
+            {near ? '🔥 翻面' : spot ? `${spot.emoji} 查看${spot.name}` : decorInfo[atDecor!.code].verb}
             {!touch && <kbd>E</kbd>}
           </button>
         )}

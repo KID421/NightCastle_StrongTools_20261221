@@ -129,10 +129,10 @@ export const trees: [number, number, number][] = [
   [330, -190, 1], [505, -262, 1.1], [850, -300, 1.1], [1095, -262, 1], [1500, -210, 1.2], [1530, -560, 1.1],
   [1860, -250, 1.1], [1980, -200, 1.25], [1840, -560, 1.1], [2010, -580, 1.2], [2670, -260, 0.95], [2975, -230, 1.15], [3060, -270, 1],
   [3800, -240, 1.2], [3890, -290, 1.05], [4180, -215, 1.2], [4120, -560, 1.2], [4280, -300, 1.15], [4270, -480, 1.1],
-  // 南邊各區之間
-  [70, 420, 1.2], [190, 330, 1], [330, 470, 1.15], [400, 320, 1.05], [1015, 345, 1.1], [975, 515, 1], [1880, 330, 1.2], [1960, 480, 1.05],
-  [2120, 380, 1.2], [2260, 300, 1], [2280, 490, 1.15], [2960, 480, 1.1], [3040, 330, 1.2], [3170, 420, 1.05], [3850, 330, 1.15],
-  [3960, 480, 1.1], [4120, 350, 1.2], [4240, 490, 1], [4450, 330, 1.15], [4590, 470, 1.2], [4730, 340, 1.1],
+  // 南邊各區之間；靠近南牆，才不會擋住路邊的裝飾
+  [70, 440, 1.1], [190, 505, 1], [330, 480, 1.1], [1006, 478, 0.9], [1880, 440, 1.1], [1960, 505, 1.05], [2120, 450, 1.1], [2215, 510, 1],
+  [2960, 490, 1.1], [3065, 445, 1.1], [3170, 505, 1.05], [3850, 445, 1.1], [3960, 510, 1.1], [4110, 450, 1.1], [4240, 500, 1],
+  [4450, 445, 1.1], [4590, 505, 1.1], [4730, 450, 1.05],
   [4385, -400, 1.1], [4730, -330, 1.2], [4560, -470, 1.25], [60, -400, 1.2], [140, -570, 1.1], [420, -590, 1], [780, -590, 1.15],
   [1130, -600, 1.05], [1400, -590, 1.15], [2480, -600, 1.05], [2990, -600, 1.05], [3500, -590, 1.15], [3790, -590, 1.1],
 ]
@@ -182,10 +182,12 @@ export const solids: Box[] = [
 
 /** 佈告欄：依照資料庫的內容擺放，隨時會變 */
 const boards: Box[] = []
+/** 成員擺的裝飾 */
+const things: Box[] = []
 export function setBoards(list: { x: number; z: number }[]) {
   boards.splice(0, boards.length, ...list.map((b) => box(b.x, b.z, BOARD.w, 14, BOARD.y + BOARD.h + 20)))
 }
-export const allSolids = () => [solids, boards]
+export const allSolids = () => [solids, boards, things]
 
 /** 地形高度，不含房子與箱子。水面不能走，回傳無限高 */
 export function ground(x: number, z: number): number {
@@ -215,7 +217,7 @@ const feet = [
 
 function height(x: number, z: number): number {
   let top = ground(x, z)
-  for (const list of [solids, boards])
+  for (const list of [solids, boards, things])
     for (const s of list) if (x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && s.top > top) top = s.top
   return top
 }
@@ -260,8 +262,29 @@ export function walk(p: { x: number; y: number; z: number }, dx: number, dz: num
 
 /** 成員的裝飾排在南側路邊（資料庫只記東西向的位置） */
 export const DECOR_Z = 156
-export function decorSpot(x: number) {
-  // 河上不能擺，移到最近的岸邊
-  if (x > RIVER.x0 - 40 && x < RIVER.x1 + 40) x = x < (RIVER.x0 + RIVER.x1) / 2 ? RIVER.x0 - 40 : RIVER.x1 + 40
-  return { x, y: ground(x, DECOR_Z), z: DECOR_Z }
+/** 替每個裝飾找位置：不擋河、南邊各區的入口與山丘的邊，也不和別人的疊在一起 */
+export function placeDecors<T extends { x: number }>(list: T[]) {
+  const no = [
+    [RIVER.x0 - 45, RIVER.x1 + 45],
+    [HILL.x - 45, HILL.x + 45],
+    ...ZONE_KEYS.map((k) => [zones[k].x - 75, zones[k].x + 75]),
+  ]
+  let last = -Infinity
+  return [...list]
+    .sort((a, b) => a.x - b.x)
+    .map((decor) => {
+      let x = clamp(decor.x, 60, WORLD_W - 60)
+      // 移到比較近的那一邊；和左邊的裝飾太近時往右排
+      for (const [a, b] of no) if (x > a && x < b) x = x - a < b - x ? a : b
+      x = Math.max(x, last + DECOR_GAP)
+      for (const [a, b] of no) if (x > a && x < b) x = b
+      last = x
+      return { decor, x, y: ground(x, DECOR_Z), z: DECOR_Z }
+    })
+    .filter((d) => d.x <= WORLD_W - 40)
+}
+const DECOR_GAP = 72
+
+export function setDecorSolids(list: { x: number; y: number; z: number; size: [number, number, number] }[]) {
+  things.splice(0, things.length, ...list.map(({ x, y, z, size: [w, d, h] }) => box(x, z, w, d, y + h)))
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { Kit, createMaterials, paint, rng, type P, type Textures } from './streetKit'
+import { Kit, createMaterials, paint, rng, type Materials, type P, type Textures } from './streetKit'
 import {
   benches, BOAT, bridges, CRATE, crates, dock, EDGE, inYard, grills, ground, HILL, houses, lamps, PLAZA, RIVER, stairs, TERRACE, trees, WINDMILL, WORLD_W, YARD,
   type House,
@@ -674,6 +674,7 @@ function pier(k: Kit) {
 }
 
 export interface Town {
+  materials: Materials
   /** 蓋佈告欄與各區入口的牌樓；重蓋時先拆掉舊的 */
   setBoards: (list: Board[]) => void
   /** 旋轉木馬 */
@@ -845,6 +846,7 @@ export function buildTown(scene: THREE.Scene, time: { value: number }, fog: THRE
   scene.add(carousel)
 
   return {
+    materials: list,
     smoke,
     blades,
     carousel,

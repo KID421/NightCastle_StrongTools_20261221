@@ -1,0 +1,57 @@
+import type { Sfx } from './streetAudio'
+
+/** 街道裝飾的互動：按鈕寫什麼、會說什麼、有什麼聲音。3D 模型在 streetDecor.ts，商店預覽圖在 public/decor/ */
+interface DecorInfo {
+  /** 按鈕上的字 */
+  verb: string
+  sound: Sfx
+  /** 互動時飛出來的東西 */
+  bits: string[]
+  /** 碰撞範圍：寬、深、高 */
+  size: [number, number, number]
+  /** r 是 0–9999 的隨機數，大家看到同一個結果 */
+  say: (r: number) => string
+}
+
+const pick = (list: string[]) => (r: number) => list[r % list.length]
+
+export const decorInfo: Record<string, DecorInfo> = {
+  lantern: {
+    verb: '🏮 點亮燈籠',
+    sound: 'bell',
+    bits: ['✨', '✨', '🔥'],
+    size: [30, 26, 100],
+    say: pick(['燈亮了，路就在前面', '平安順心', '今晚也要早點睡', '願你的遊戲一上架就大賣', '有燈的地方就是夜城']),
+  },
+  plant: {
+    verb: '🌿 搖搖發財樹',
+    sound: 'leaf',
+    bits: ['🪙', '🍃', '🪙'],
+    size: [36, 34, 92],
+    say: pick(['掉下一枚幸運金幣！（是幻覺）', '財源滾滾來', '沙沙沙……', '再搖葉子要掉光了', '發財從存檔開始']),
+  },
+  cat: {
+    verb: '🐱 摸摸招財貓',
+    sound: 'meow',
+    bits: ['❤️', '✨', '🪙'],
+    size: [44, 38, 78],
+    say: pick(['今日運勢：大吉！適合開新專案', '今日運勢：中吉，記得先備份', '今日運勢：小吉，會遇到好隊友', '今日運勢：吉，Bug 會自己現形', '今日運勢：末吉，先吃根香腸吧', '喵～']),
+  },
+  arcade: {
+    verb: '🕹️ 玩一局',
+    sound: 'arcade',
+    bits: ['👾', '⭐', '💥'],
+    size: [52, 48, 112],
+    say: (r) => (r >= 9500 ? `${(r * 10).toLocaleString('zh-TW')} 分！破紀錄！` : r < 800 ? '第一關就輸了……再來一次！' : `GAME OVER　${(r * 10).toLocaleString('zh-TW')} 分`),
+  },
+  statue: {
+    verb: '🌭 拜一拜銅像',
+    sound: 'gong',
+    bits: ['✨', '🌭', '✨'],
+    size: [60, 50, 118],
+    say: pick(['香腸保佑你專案準時完成', '心誠則靈，腸腸久久', '銅像對你眨了眨眼', '鎮街之寶，百 Bug 不侵', '香腸大人收到你的願望了']),
+  },
+}
+
+/** 沒有這種裝飾（例如網站還沒更新）時不顯示 */
+export const hasDecorModel = (code: string) => Object.hasOwn(decorInfo, code)

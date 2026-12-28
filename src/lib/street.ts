@@ -1,8 +1,10 @@
 /** 夜城街道：2.5D 小鎮的規則、物理與疊在上面的文字（不含 React 與連線）。3D 畫面在 streetScene.ts，地圖在 streetWorld.ts */
 import { createScene, STRETCH, type Card } from './streetScene'
-import { drawDecor, drawSausage, SAUSAGE_FACE } from './streetLooks'
+import type { DecorModel } from './streetDecor'
+import { decorInfo, hasDecorModel } from './streetDecorInfo'
+import { drawSausage, SAUSAGE_FACE } from './streetLooks'
 import { drawBanner, drawGiantLabel, drawHat, drawMood, TURN_GAP, type LiveEvent } from './streetEvent'
-import { allSolids, decorSpot, EDGE, GIANT, grills, ground, RIVER, setBoards, snacks, standing, stars, surface, walk, WORLD_W } from './streetWorld'
+import { allSolids, EDGE, GIANT, grills, ground, placeDecors, RIVER, setBoards, setDecorSolids, snacks, standing, stars, surface, walk, WORLD_W } from './streetWorld'
 import { BOARD, placeSpots, zones, ZONE_KEYS, type Placed, type ZoneSpot } from './streetZones'
 import type { Sfx } from './streetAudio'
 
@@ -28,6 +30,7 @@ const REGRILL_MS = 30000 // 吃掉的香腸多久後烤好下一根
 
 /** 聊天泡泡停留多久 */
 const SAY_MS = 7000
+const POKE_MS = 4200
 const SAY_FONT = '600 13px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
 
 export const EMOTES = ['👋', '😂', '❤️', '🔥', '🎉']
@@ -81,6 +84,8 @@ export interface Person {
 
 /** 成員擺在街上的裝飾（0039） */
 export interface Decor {
+  /** 主人的 id，每個人最多擺一個 */
+  id: string
   code: string
   x: number
   label: string
@@ -215,6 +220,8 @@ export interface Street {
   setCrowd: (walking: string[], idle: string[]) => void
   setPeople: (people: Person[]) => void
   setDecors: (decors: Decor[]) => void
+  /** 和某個人的裝飾互動；r 是 0–9999 的隨機數，決定結果 */
+  poke: (owner: string, r: number) => void
   /** 自己現在站在哪裡 */
   position: () => number
   resetStars: () => void
@@ -237,6 +244,8 @@ export function createStreet(
     roast: () => void
     /** 走到哪個佈告欄旁邊；離開時是 null */
     spot: (id: string | null) => void
+    /** 走到哪個裝飾旁邊；離開時是 null */
+    decor: (d: Decor | null) => void
     /** 自己的動作發出的聲音 */
     sound: (kind: Sfx) => void
     /** 每一格都告訴音效自己在哪裡，河邊聽得到水聲 */
@@ -253,7 +262,17 @@ export function createStreet(
   const cards = new Map<string, { card: Card; paintedAt: number }>()
   let spots: Placed[] = []
   let atSpot: string | null = null
-  let decors: { decor: Decor; spot: { x: number; y: number; z: number }; card: Card; paintedAt: number }[] = []
+  interface Thing {
+    decor: Decor
+    x: number
+    y: number
+    z: number
+    model: DecorModel
+    pokedAt: number
+    words: string[]
+  }
+  let decors: Thing[] = []
+  let atDecor: Thing | null = null
   const got = new Set<number>()
   let walking: string[] = []
   let idle: string[] = []
@@ -520,30 +539,55 @@ export function createStreet(
     const tall = asSausage(b, now, false) || ['party', 'santa'].includes(costumeOf(now)) ? 84 : 66
     const p = onScreen(b.x + b.ox, b.y + b.oy + tall * STRETCH, b.z + b.oz)
     if (!p.seen) return
+    bubble(b.words, p.x, p.y - (people.get(id)?.look?.title ? 42 : 27), Math.min(1, age / 120, (SAY_MS - age) / 500), id === me ? '#efeaff' : '#fffaf0')
+  }
+  /** (px, bottom)＝尖角指向哪裡 */
+  const bubble = (words: string[], px: number, bottom: number, alpha: number, color: string) => {
     ctx.save()
-    ctx.globalAlpha = Math.min(1, age / 120, (SAY_MS - age) / 500)
+    ctx.globalAlpha = Math.max(0, alpha)
     ctx.font = SAY_FONT
     const line = 17
-    const w = Math.max(...b.words.map((t) => ctx.measureText(t).width)) + 20
-    const h = b.words.length * line + 12
-    const x = clamp(p.x, w / 2 + 6, viewW - w / 2 - 6)
-    const y = Math.max(40, p.y - (people.get(id)?.look?.title ? 42 : 27) - h)
-    ctx.fillStyle = id === me ? '#efeaff' : '#fffaf0'
+    const w = Math.max(...words.map((t) => ctx.measureText(t).width)) + 20
+    const h = words.length * line + 12
+    const x = clamp(px, w / 2 + 6, viewW - w / 2 - 6)
+    const y = Math.max(40, bottom - h)
+    ctx.fillStyle = color
     ctx.strokeStyle = 'rgba(44, 28, 51, 0.8)'
     ctx.lineWidth = 2
     box(x - w / 2, y, w, h, 10)
     ctx.stroke()
     ctx.beginPath()
-    ctx.moveTo(p.x - 6, y + h - 1)
-    ctx.lineTo(p.x, y + h + 7)
-    ctx.lineTo(p.x + 6, y + h - 1)
+    ctx.moveTo(px - 6, y + h - 1)
+    ctx.lineTo(px, y + h + 7)
+    ctx.lineTo(px + 6, y + h - 1)
     ctx.stroke()
     ctx.fill()
     box(x - w / 2, y, w, h, 10)
     ctx.fill()
     ctx.fillStyle = '#2c1c33'
-    b.words.forEach((t, i) => ctx.fillText(t, x, y + 6 + line * (i + 0.5)))
+    words.forEach((t, i) => ctx.fillText(t, x, y + 6 + line * (i + 0.5)))
     ctx.restore()
+  }
+  /** 裝飾被互動時：飛出來的小東西與它說的話 */
+  const drawPoked = (d: Thing, now: number) => {
+    const age = now - d.pokedAt
+    if (age > POKE_MS) return
+    const info = decorInfo[d.decor.code]
+    const p = onScreen(d.x, d.y + info.size[2], d.z)
+    if (!p.seen) return
+    if (!calm && age < 1500) {
+      ctx.save()
+      ctx.font = '17px sans-serif'
+      for (let i = 0; i < 9; i++) {
+        const t = age / 1500 - (i % 3) * 0.08
+        if (t < 0) continue
+        const side = ((i * 0.618) % 1) * 2 - 1
+        ctx.globalAlpha = Math.max(0, 1 - t) ** 0.7
+        ctx.fillText(info.bits[i % info.bits.length], p.x + side * 62 * Math.sqrt(t), p.y + 30 - 74 * t + 62 * t * t)
+      }
+      ctx.restore()
+    }
+    bubble(d.words, p.x, p.y - 8, Math.min(1, age / 120, (POKE_MS - age) / 400), '#fff3c9')
   }
   /** 太長的話分成最多四行 */
   const wrap = (text: string) => {
@@ -776,6 +820,17 @@ export function createStreet(
     }
     const id = best?.spot.id ?? null
     if (id !== atSpot) on.spot((atSpot = id))
+    // 裝飾：前後左右都可以摸得到
+    let thing: Thing | null = null
+    let close2 = 62
+    for (const d of decors) {
+      const r = Math.hypot(d.x - mine.x, d.z - mine.z)
+      if (r < close2 && Math.abs(d.y - mine.y) < 70) [thing, close2] = [d, r]
+    }
+    if (thing !== atDecor) {
+      atDecor = thing
+      on.decor(thing?.decor ?? null)
+    }
     on.at(mine.x, mine.z)
 
     if (dirty ? now - lastSend > SEND_GAP : moving(mine) && now - lastSend > RESYNC) send(now)
@@ -786,11 +841,7 @@ export function createStreet(
     for (const id of walking) showPerson(id, other(id), now, false)
     sleepers.forEach((b, id) => showPerson(id, b, now, true))
     const v = scene.center()
-    for (const d of decors) {
-      if (Math.abs(d.spot.x - v.x) > v.w * 0.75 + 100 || now - d.paintedAt < (calm ? Infinity : 110)) continue
-      d.paintedAt = now
-      d.card.paint((g) => drawDecor(g, d.decor.code, calm ? 0 : now), false)
-    }
+    for (const d of decors) if (Math.abs(d.x - v.x) < v.w * 0.75 + 150) d.model.update(calm ? 0 : now, calm ? 1e6 : Math.min(now - d.pokedAt, 1e6))
     const giant = live && live.goal > 0 ? live : null
     scene.giant(giant && { progress: Math.min(1, giant.total / giant.goal), spin: Math.max(0, 1 - (now - turnedAt) / 260) })
     scene.render(now, gap)
@@ -805,7 +856,7 @@ export function createStreet(
     if (live && !calm) drawMood(ctx, live.costume, now, viewW, VIEW_H)
     ctx.font = '500 10px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
     for (const d of decors) {
-      const p = onScreen(d.spot.x, d.spot.y, d.spot.z)
+      const p = onScreen(d.x, d.y, d.z + 24)
       if (p.seen) outlined(d.decor.label, p.x, p.y + 9, 'rgba(255, 250, 240, 0.92)', 3)
     }
     ctx.font = '700 13px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
@@ -842,6 +893,7 @@ export function createStreet(
       drawFaceOver(id, b, now, asleep)
       drawTag(id, b, now, asleep)
     }
+    for (const d of decors) drawPoked(d, now)
     for (const { id, b } of crowd) drawBubble(id, b, now)
     drawBubble(me, mine, now)
     drawMap(now)
@@ -948,13 +1000,24 @@ export function createStreet(
       }
     },
     setDecors(list) {
-      for (const d of decors) d.card.remove()
-      decors = list.map((decor) => {
-        const spot = decorSpot(decor.x)
-        const card = scene.card(104, 104, 94, 2)
-        card.place(spot.x, spot.y, spot.z)
-        return { decor, spot, card, paintedAt: -Infinity }
+      const known = list.filter((d) => hasDecorModel(d.code))
+      const old = new Map(decors.map((d) => [d.decor.id, d]))
+      for (const d of decors) d.model.remove()
+      decors = placeDecors(known).flatMap((p) => {
+        const model = scene.decor(p.decor.code, p.x, p.y, p.z)
+        const was = old.get(p.decor.id)
+        return model ? [{ ...p, model, pokedAt: was?.pokedAt ?? -Infinity, words: was?.words ?? [] }] : []
       })
+      setDecorSolids(decors.map((d) => ({ ...d, size: decorInfo[d.decor.code].size })))
+    },
+    poke(owner, r) {
+      const d = decors.find((x) => x.decor.id === owner)
+      if (!d) return
+      const { say, sound } = decorInfo[d.decor.code]
+      d.pokedAt = performance.now()
+      d.words = wrap(say(r))
+      // 太遠的聽不到
+      if (Math.hypot(d.x - mine.x, d.z - mine.z) < 700) on.sound(sound)
     },
     position: () => Math.round(mine.x),
     resetStars() {
@@ -967,6 +1030,7 @@ export function createStreet(
       cancelAnimationFrame(raf)
       observer.disconnect()
       setBoards([])
+      setDecorSolids([])
       scene.destroy()
     },
   }

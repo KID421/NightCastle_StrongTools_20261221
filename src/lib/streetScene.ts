@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { PITCH, paint } from './streetKit'
+import { createDecors, type DecorModel } from './streetDecor'
 import { buildTown } from './streetTown'
 import type { Board } from './streetYards'
 import { EDGE, GIANT, GIANT_BAR, snacks, stars, WORLD_W } from './streetWorld'
@@ -42,6 +43,8 @@ export interface Scene3D {
   /** 巨大香腸：progress 0–1，spin 1→0 是剛翻面；null＝沒有活動 */
   giant: (g: { progress: number; spin: number } | null) => void
   setBoards: (list: Board[]) => void
+  /** 成員的裝飾；不認得的種類回傳 null */
+  decor: (code: string, x: number, y: number, z: number) => DecorModel | null
   resize: (w: number, h: number) => void
   render: (now: number, dt: number) => void
   destroy: () => void
@@ -79,6 +82,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
   })
   const time = { value: 0 }
   const town = buildTown(scene, time, fog)
+  const makeDecor = createDecors(town.materials)
 
   // 炊煙
   const puff = paint(32, 32, (c) => {
@@ -316,6 +320,15 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
       })
     },
     setBoards: town.setBoards,
+    decor(code, x, y, z) {
+      const d = makeDecor(code)
+      if (!d) return null
+      d.group.position.set(x, y, z)
+      // 稍微轉個角度，看得到側面
+      d.group.rotation.y = code === 'arcade' ? -0.42 : code === 'cat' ? -0.22 : -0.12
+      scene.add(d.group)
+      return d
+    },
     resize(w, h) {
       size = { w, h }
       camera.aspect = w / h
