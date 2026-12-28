@@ -37,7 +37,7 @@ export const stairs = [
   { axis: 'x' as const, from: 4180, to: 4330, lo: -62, hi: 92, h: HILL.h },
 ]
 
-export type HouseKind = 'castle' | 'hall' | 'diner' | 'workshop' | 'barn' | 'banquet' | 'observatory' | 'cottage'
+export type HouseKind = 'castle' | 'hall' | 'diner' | 'barn' | 'banquet' | 'observatory' | 'cottage'
 export interface House {
   kind: HouseKind
   x: number
@@ -61,7 +61,6 @@ export const houses: House[] = [
   { kind: 'castle', x: 165, z: NORTH, w: 210, d: 120, h: 170, roof: '#5b4bb0', wall: '#b9b2c4', label: '夜城大門', color: '#c9b8ff' },
   { kind: 'hall', x: 735, z: NORTH, w: 200, d: 150, h: 112, roof: '#2f8f8c', wall: '#f3e3c3', label: '夜城廣場', color: '#a8e4ff', gable: true },
   { kind: 'diner', x: 1330, z: NORTH, w: 210, d: 145, h: 104, roof: '#c4502f', wall: '#f0d8b0', label: '深夜食堂', color: '#ffc27a' },
-  { kind: 'workshop', x: 2150, z: NORTH, w: 220, d: 150, h: 116, roof: '#3b8f62', wall: '#efe0c0', label: 'GAME JAM 基地', color: '#9af0c4', gable: true },
   { kind: 'barn', x: 2800, z: NORTH, w: 210, d: 150, h: 100, roof: '#5f6f9c', wall: '#b5653f', label: '器材倉庫', color: '#ffe08a', gable: true },
   { kind: 'banquet', x: 3520, z: NORTH, w: 270, d: 165, h: 124, roof: '#b8405a', wall: '#f6e2c6', label: '尾牙會場', color: '#ffb3c4' },
   { kind: 'observatory', x: 4540, z: NORTH, w: 230, d: 150, h: 96, y: HILL.h, roof: '#4a6fb5', wall: '#eadfce', label: '觀星台', color: '#b8ecff' },

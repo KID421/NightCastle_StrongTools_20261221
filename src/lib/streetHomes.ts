@@ -28,6 +28,8 @@ interface Look {
   ground: (k: Kit, r: () => number, h: Home, p: Parts) => void
   upper: (k: Kit, r: () => number, h: Home, p: Parts) => void
   residents: Resident[]
+  /** 會動的東西；回傳每一格要做的事 */
+  moving?: (upper: THREE.Group) => (now: number) => void
   /** 飄雪的範圍：寬、高、深 */
   snow?: [number, number, number]
 }
@@ -159,7 +161,123 @@ const maomao: Look = {
   snow: [270, 270, 190],
 }
 
-const looks: Record<HomeKey, Look> = { maomao }
+/** 開發大樓：台北 101 一節一節往外展開的塔身，中間是《獵人》天空競技場那樣的空中擂台 */
+const JADE = '#5fae9f'
+const DEEP = '#3f8579'
+const tower: Look = {
+  ground(k, r, { w, d }, { doorAt, windowAt, lantern, bush }) {
+    k.box('stone', 0, 0, -d / 2, w + 8, 18, d + 8, '#cbbfa9')
+    k.box('plaster', 0, 16, -d / 2, w, FLOOR - 16, d, '#efe3cb')
+    k.box('flat', 0, FLOOR - 6, -d / 2, w + 12, 8, d + 12, GOLD)
+    k.box('flat', 0, FLOOR + 2, -d / 2, w, 1, d, '#cfe2d6')
+    doorAt(k, 0, 2, 50, 60, '#2c6f66')
+    k.box('flat', 0, 6, 7, 2, 60, 2, GOLD)
+    for (const s of [-1, 1]) {
+      for (const x of [58, 94]) windowAt(k, r, s * x, 30, 2, 24, 40)
+      for (const z of [-d * 0.2, -d * 0.5, -d * 0.8]) k.at((s * w) / 2, 0, z, () => windowAt(k, r, 0, 34, 0, 28, 36), (s * Math.PI) / 2)
+      // 門口的石柱
+      k.box('stone', s * 44, 0, 24, 18, 10, 18, '#d9ccb4')
+      k.cyl('stone', s * 44, 10, 24, 7, 6, 64, 10, '#efe3cb')
+      k.cyl('flat', s * 44, 70, 24, 7, 10, 7, 10, GOLD)
+      lantern(k, s * 34, 48, 9, '#c8ffe6', 0.8)
+      bush(k, r, s * (w / 2 - 16), 0, 16, 0.8, true)
+      bush(k, r, s * (w / 2 + 20), 0, -30, 1, false)
+    }
+    for (const [y, q] of [[0, 1], [4, 0.82]]) k.box('stone', 0, y, 18, 96 * q, 5, 38 * q, '#ddd0b8')
+    k.box('plaster', 0, 76, 14, 112, 6, 34, '#efe3cb')
+    k.box('plank', 0, HOME_SIGN.y - 17, HOME_SIGN.z - 4, 134, 34, 7, '#6b4430')
+  },
+  upper(k, r, { d }, { lantern }) {
+    const mid = -d / 2
+    /** 上下寬度不同的方形塔身，四面都有一排排亮著的窗 */
+    const block = (y: number, h: number, low: number, high: number, rows: number) => {
+      for (let side = 0; side < 4; side++)
+        k.at(0, 0, mid, () => {
+          k.quad('plaster', [-low, y, low], [low, y, low], [high, y + h, high], [-high, y + h, high], JADE, [0.82, 0.82, 1, 1])
+          const at = (u: number, v: number, out: number): [number, number, number] => {
+            const q = low + (high - low) * v
+            return [u * q, y + h * v, q + out]
+          }
+          // 樑與柱
+          for (const u of [-0.98, -0.5, 0, 0.5, 0.98]) k.quad('flat', at(u - 0.025, 0, 1), at(u + 0.025, 0, 1), at(u + 0.025, 1, 1), at(u - 0.025, 1, 1), DEEP)
+          for (let row = 0; row < rows; row++)
+            for (let i = 0; i < 4; i++) {
+              const [u0, v0] = [-0.94 + i * 0.48, (row + 0.22) / rows]
+              const v1 = (row + 0.8) / rows
+              const lit = r() < 0.72
+              k.quad(lit ? 'glow' : 'flat', at(u0, v0, 1.4), at(u0 + 0.4, v0, 1.4), at(u0 + 0.4, v1, 1.4), at(u0, v1, 1.4), lit ? (r() < 0.25 ? '#c9fff0' : '#ffd98a') : '#2f6a63', [0.85, 0.85, 1, 1])
+            }
+        }, (side * Math.PI) / 2)
+      k.box('flat', 0, y + h, mid, high * 2 + 6, 4, high * 2 + 6, GOLD)
+      k.box('shingle', 0, y + h + 4, mid, high * 2 + 2, 1.5, high * 2 + 2, '#4d8f84')
+      // 四個角的如意飾
+      for (const x of [-1, 1]) for (const z of [-1, 1]) k.cyl('flat', x * (high + 2), y + h + 5, mid + z * (high + 2), 4, 1, 9, 6, '#ffe39a')
+    }
+    // 底部往內收的塔座，正面有一枚古錢
+    block(FLOOR, 92, 84, 60, 3)
+    k.at(0, FLOOR + 48, mid + 74, () => {
+      k.cyl('flat', 0, 0, 0, 21, 21, 5, 22, GOLD)
+      k.cyl('flat', 0, 5, 0, 16, 16, 1, 22, '#c98f2c')
+      k.box('flat', 0, 5, 0, 13, 3, 13, GOLD)
+      k.box('flat', 0, 7, 0, 7, 2, 7, DEEP)
+    }, Math.PI / 2 - 0.25, 'x')
+    // 往外展開的竹節
+    let y = FLOOR + 97
+    for (let i = 0; i < 5; i++, y += 59) block(y, 54, 55, 65, 2)
+    // 天空競技場：圓形擂台、柱子與旗子
+    const ring = y
+    k.cyl('stone', 0, ring, mid, 58, 104, 20, 24, '#d8c8a6')
+    k.cyl('stone', 0, ring + 20, mid, 108, 108, 8, 24, '#efe0bd')
+    k.cyl('flat', 0, ring + 28, mid, 98, 98, 1, 24, '#d99a62')
+    k.cyl('flat', 0, ring + 28, mid, 109, 109, 3, 24, GOLD)
+    for (let i = 0; i < 16; i++) {
+      const a = ((i + 0.5) / 16) * Math.PI * 2
+      const [x, z] = [Math.sin(a) * 102, mid + Math.cos(a) * 102]
+      k.cyl('stone', x, ring + 31, z, 4, 3.4, 26, 7, '#f3e6c8')
+      if (i % 2) k.cyl('glow', x, ring + 57, z, 3, 5, 8, 7, '#ffb347')
+      else {
+        k.box('flat', x, ring + 57, z, 1.6, 26, 1.6, '#6b4430')
+        k.tri('flat', [x, ring + 68, z], [x + 19, ring + 74, z], [x, ring + 82, z], i % 4 ? '#e2475a' : '#6a5ae0')
+      }
+    }
+    // 擂台上方的塔身越來越細
+    block(ring + 29, 48, 41, 49, 2)
+    block(ring + 82, 45, 34, 41, 2)
+    block(ring + 132, 40, 26, 32, 2)
+    const top = ring + 177
+    k.cyl('flat', 0, top, mid, 24, 18, 12, 12, JADE)
+    k.cyl('flat', 0, top + 12, mid, 15, 10, 14, 12, GOLD)
+    k.cyl('flat', 0, top + 26, mid, 6, 1.4, 74, 8, '#e9d9a6')
+    for (const [q, h] of [[9, 34], [7, 50], [5, 66]]) k.cyl('flat', 0, top + h, mid, q, q, 3, 10, GOLD)
+    // 外牆電梯的軌道
+    for (const x of [-9, 9]) k.box('flat', x, FLOOR, 2, 2.5, ring - FLOOR + 4, 2.5, GOLD)
+    for (let q = FLOOR + 30; q < ring; q += 59) k.box('flat', 0, q, -14, 20, 3, 34, DEEP)
+    for (const s of [-1, 1]) lantern(k, s * 70, FLOOR + 3, -12, '#c8ffe6', 1)
+  },
+  residents: [
+    { code: 'penguin', x: -62, y: 507, z: -36, size: 0.5, turn: 0.4 },
+    { code: 'kitty', x: 62, y: 507, z: -36, size: 0.5, turn: -0.4 },
+  ],
+  moving(upper) {
+    const box = new THREE.Group()
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(17, 24, 13), new THREE.MeshBasicMaterial({ color: '#d5fff2' }))
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(20, 4, 16), new THREE.MeshLambertMaterial({ color: GOLD }))
+    lid.position.y = 14
+    box.add(cab, lid)
+    box.position.z = 8
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(5, 12, 8), new THREE.MeshBasicMaterial({ color: '#ff6a5a' }))
+    beacon.position.set(0, 758, -100)
+    upper.add(box, beacon)
+    return (now) => {
+      // 上去停一下、下來停一下
+      const t = (Math.sin(now / 3200) * 1.3 + 1) / 2
+      box.position.y = 104 + Math.min(1, Math.max(0, t)) * 342
+      beacon.scale.setScalar(0.8 + Math.max(0, Math.sin(now / 420)) * 0.7)
+    }
+  },
+}
+
+const looks: Record<HomeKey, Look> = { maomao, tower }
 
 /** 蓋好所有大樓；update 每一格呼叫，at 是自己站的位置 */
 export function buildHomes(scene: THREE.Scene, k: Kit, r: () => number, mats: Materials, parts: Parts, makeDecor: (code: string) => DecorModel | null) {
@@ -190,13 +308,14 @@ export function buildHomes(scene: THREE.Scene, k: Kit, r: () => number, mats: Ma
       upper.add(snow)
     }
     scene.add(upper)
-    return { h, look, upper, residents, snow }
+    return { h, look, upper, residents, snow, move: look.moving?.(upper) }
   })
 
   return (now: number, dt: number, at: { x: number; z: number }) => {
-    for (const { h, look, upper, residents, snow } of built) {
-      upper.visible = !(at.z < h.z - h.d && at.z > h.z - h.d - 260 && Math.abs(at.x - h.x) < h.w / 2 + 30)
+    for (const { h, look, upper, residents, snow, move } of built) {
+      upper.visible = !(at.z < h.z - h.d && at.z > h.z - h.d - h.behind && Math.abs(at.x - h.x) < h.w / 2 + 30)
       if (!upper.visible || Math.abs(at.x - h.x) > 1000) continue
+      move?.(now)
       residents.forEach(({ who, model }, i) => {
         model.update(now + i * 777, 1e6)
         if (!who.slide) return
