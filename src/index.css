@@ -1336,9 +1336,6 @@ a.site-card:hover { transform: translateY(-3px); border-color: var(--line-2); }
 .reg-answers { color: var(--text); }
 .reg-info { display: flex; flex-direction: column; gap: 0.45rem; padding: 0.8rem 1rem; border: 1px solid var(--line-2); border-radius: 12px; background: var(--panel-2); font-size: 0.9rem; }
 .reg-info ul { margin: 0; padding-left: 1.1rem; line-height: 1.7; }
-.reg-info dl { display: block; margin: 0; }
-.reg-info dt { color: var(--muted); font-size: 0.85rem; }
-.reg-info dd { margin: 0 0 0.35rem; overflow-wrap: anywhere; }
 .my-reg-note svg { vertical-align: -2px; }
 .my-reg-note.warn { color: var(--warn); }
 .my-reg-note.pos { color: var(--pos); }

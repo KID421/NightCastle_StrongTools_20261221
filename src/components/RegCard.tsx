@@ -5,7 +5,7 @@ import { CalendarDays, CheckCircle2, Clock } from 'lucide-react'
 import { supabase, type InvoiceInfo } from '../lib/supabase'
 import { colorHex } from '../lib/colors'
 import { twd, ymd } from '../lib/date'
-import { projectDates } from '../lib/projects'
+import { eventWhen } from '../lib/projects'
 import { goToPayment, invoiceError, invoiceLabel, ticketBadge, ticketUrl, type TicketData } from '../lib/registration'
 import EventPlace from './EventPlace'
 import InvoiceFields from './InvoiceFields'
@@ -75,7 +75,7 @@ export default function RegCard({
       <h2>{t.event}</h2>
       <div className="project-meta">
         <span>
-          <CalendarDays size={14} /> {projectDates(t)}
+          <CalendarDays size={14} /> {eventWhen(t)}
         </span>
         <EventPlace location={t.location} url={t.location_url} size={14} />
       </div>
@@ -201,7 +201,7 @@ export default function RegCard({
       {valid && !t.checked_in_at && <EntryQr token={token} t={t} />}
 
       {error && <p className="error">{error}</p>}
-      {(valid || waiting) && <RegInfo notice={t.notice} answers={t.answers} />}
+      {(valid || waiting) && <RegInfo notice={t.notice} />}
       {t.refund_policy && (valid || waiting) && (
         <details className="refund-policy small">
           <summary>退費規定</summary>
