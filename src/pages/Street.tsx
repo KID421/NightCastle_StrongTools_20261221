@@ -261,6 +261,11 @@ export default function Street() {
   }
   const hasDecor = looks.some((l) => l.user_id === me && l.decor)
 
+  // 進街道後才查到新的伺服器暱稱時，自己頭上的名字也要跟著換
+  useEffect(() => {
+    if (profile) setPeople((p) => ({ ...p, [profile.id]: profile }))
+  }, [profile])
+
   // 還沒看過的人才去查名字與頭像
   const asked = useRef(new Set([me]))
   useEffect(() => {
