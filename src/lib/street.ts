@@ -5,7 +5,7 @@ import { decorInfo, hasDecorModel } from './streetDecorInfo'
 import { drawSausage, SAUSAGE_FACE } from './streetLooks'
 import { drawBanner, drawGiantLabel, drawHat, drawMood, TURN_GAP, type LiveEvent } from './streetEvent'
 import { allSolids, EDGE, GIANT, grills, ground, placeDecors, RIVER, setBoards, setDecorSolids, snacks, standing, stars, surface, walk, WORLD_W } from './streetWorld'
-import { BOARD, placeSpots, zones, ZONE_KEYS, type Placed, type ZoneSpot } from './streetZones'
+import { BOARD, HOME_KEYS, homes, placeSpots, zones, ZONE_KEYS, type Placed, type ZoneSpot } from './streetZones'
 import type { Sfx } from './streetAudio'
 
 const VIEW_H = 420 // 疊在畫面上的文字用這個高度計算
@@ -701,6 +701,12 @@ export function createStreet(
       ctx.fill()
       ctx.globalAlpha = 1
     }
+    ctx.font = '11px sans-serif'
+    for (const k of HOME_KEYS) {
+      const p = at(homes[k].x, homes[k].z)
+      ctx.fillStyle = '#fff'
+      ctx.fillText(homes[k].icon, p.x, p.y - 4)
+    }
     ctx.fillStyle = 'rgba(110, 190, 220, 0.6)'
     ctx.fillRect(at(RIVER.x0, 0).x, y0, ((RIVER.x1 - RIVER.x0) / WORLD_W) * w, h)
     const dot = (b: Body, color: string, r: number) => {
@@ -818,8 +824,6 @@ export function createStreet(
       const d = Math.hypot(p.x - mine.x, (p.z + 30 - mine.z) * 1.15)
       if (d < reach) [best, reach] = [p, d]
     }
-    const id = best?.spot.id ?? null
-    if (id !== atSpot) on.spot((atSpot = id))
     // 裝飾：前後左右都可以摸得到
     let thing: Thing | null = null
     let close2 = 62
@@ -827,6 +831,10 @@ export function createStreet(
       const r = Math.hypot(d.x - mine.x, d.z - mine.z)
       if (r < close2 && Math.abs(d.y - mine.y) < 70) [thing, close2] = [d, r]
     }
+    // 兩種都搆得到時選比較近的
+    if (thing && best && close2 < reach) best = null
+    const id = best?.spot.id ?? null
+    if (id !== atSpot) on.spot((atSpot = id))
     if (thing !== atDecor) {
       atDecor = thing
       on.decor(thing?.decor ?? null)
@@ -844,7 +852,7 @@ export function createStreet(
     for (const d of decors) if (Math.abs(d.x - v.x) < v.w * 0.75 + 150) d.model.update(calm ? 0 : now, calm ? 1e6 : Math.min(now - d.pokedAt, 1e6))
     const giant = live && live.goal > 0 ? live : null
     scene.giant(giant && { progress: Math.min(1, giant.total / giant.goal), spin: Math.max(0, 1 - (now - turnedAt) / 260) })
-    scene.render(now, gap)
+    scene.render(now, gap, mine)
 
     // 上層
     ctx.setTransform(scale, 0, 0, scale, 0, 0)
@@ -952,8 +960,8 @@ export function createStreet(
     },
     setSpots(list) {
       spots = placeSpots(list)
-      setBoards(spots)
-      scene.setBoards(spots.map(({ spot, x, z }) => ({ x, z, zone: spot.zone, zone_name: spot.zone_name, emoji: spot.emoji, name: spot.name })))
+      setBoards(spots.filter((p) => !p.door))
+      scene.setBoards(spots.map(({ spot, x, z, door }) => ({ x, z, door, zone: spot.zone, zone_name: spot.zone_name, emoji: spot.emoji, name: spot.name })))
     },
     feast() {
       const now = performance.now()
@@ -1003,7 +1011,9 @@ export function createStreet(
       const known = list.filter((d) => hasDecorModel(d.code))
       const old = new Map(decors.map((d) => [d.decor.id, d]))
       for (const d of decors) d.model.remove()
-      decors = placeDecors(known).flatMap((p) => {
+      // 大樓門口的動物位置固定
+      const pets = HOME_KEYS.flatMap((k) => homes[k].pets.map((p) => ({ decor: p, x: p.x, y: ground(p.x, p.z), z: p.z })))
+      decors = [...placeDecors(known), ...pets].flatMap((p) => {
         const model = scene.decor(p.decor.code, p.x, p.y, p.z)
         const was = old.get(p.decor.id)
         return model ? [{ ...p, model, pokedAt: was?.pokedAt ?? -Infinity, words: was?.words ?? [] }] : []

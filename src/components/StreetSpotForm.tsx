@@ -3,7 +3,7 @@ import { Plus, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useUI } from '../lib/ui'
 import { audienceNames, feedNames, zoneNames, type Feed, type SpotAudience, type StreetSpot } from '../lib/streetSpots'
-import { zones, type Zone } from '../lib/streetZones'
+import { zoneInfo, type Zone } from '../lib/streetZones'
 
 /** 管理員新增或修改街上的佈告欄 */
 export default function StreetSpotForm({ spot, spots, onSaved, onClose }: { spot: StreetSpot | null; spots: StreetSpot[]; onSaved: () => void; onClose: () => void }) {
@@ -31,7 +31,7 @@ export default function StreetSpotForm({ spot, spots, onSaved, onClose }: { spot
     e.preventDefault()
     const links = f.links.map((l) => ({ title: l.title.trim(), url: l.url.trim() })).filter((l) => l.title)
     const others = spots.filter((s) => s.zone === f.zone && s.id !== spot?.id).length
-    if (others >= zones[f.zone].slots.length) return setError(`這一區最多放 ${zones[f.zone].slots.length} 個，請換一區`)
+    if (others >= zoneInfo(f.zone).slots.length) return setError(`這一區最多放 ${zoneInfo(f.zone).slots.length} 個，請換一區`)
     if ([f.url.trim(), ...links.map((l) => l.url)].some((u) => u && !u.startsWith('https://'))) return setError('連結要以 https:// 開頭')
     setBusy(true)
     const row = { ...f, emoji: f.emoji.trim() || '📌', name: f.name.trim(), zone_name: f.zone_name.trim(), url: f.url.trim() || null, links }
@@ -41,7 +41,7 @@ export default function StreetSpotForm({ spot, spots, onSaved, onClose }: { spot
     // 一區只有一塊招牌
     if (!error) await supabase.from('street_spots').update({ zone_name: row.zone_name }).eq('zone', row.zone).neq('zone_name', row.zone_name)
     setBusy(false)
-    if (error) return setError(error.code === '23505' ? '這一區已經有同名的佈告欄' : error.message)
+    if (error) return setError(error.code === '23505' ? '這一區已經有同名的佈告欄' : error.code === '23514' ? '請先執行 0065_street_homes 的 SQL' : error.message)
     toast('佈告欄更新了')
     onSaved()
   }
@@ -66,7 +66,7 @@ export default function StreetSpotForm({ spot, spots, onSaved, onClose }: { spot
           </label>
           <label>
             名稱（和 Discord 頻道一樣，才能自動對應連結）
-            <input required value={f.name} maxLength={20} onChange={(e) => set('name', e.target.value)} />
+            <input required value={f.name} maxLength={40} onChange={(e) => set('name', e.target.value)} />
           </label>
         </div>
         <div className="spot-form-row">

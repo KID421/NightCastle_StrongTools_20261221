@@ -44,6 +44,20 @@ export const decorInfo: Record<string, DecorInfo> = {
     size: [52, 48, 112],
     say: (r) => (r >= 9500 ? `${(r * 10).toLocaleString('zh-TW')} 分！破紀錄！` : r < 800 ? '第一關就輸了……再來一次！' : `GAME OVER　${(r * 10).toLocaleString('zh-TW')} 分`),
   },
+  penguin: {
+    verb: '🐧 跟企鵝打招呼',
+    sound: 'penguin',
+    bits: ['❄️', '🐟', '❄️'],
+    size: [32, 28, 74],
+    say: pick(['嘎！歡迎光臨', '有帶魚嗎？', '請走紅毯，小心地滑', '冰屋冷氣永遠十八度', '今天也要搖搖擺擺地前進', '主人在忙著做遊戲，嘎']),
+  },
+  kitty: {
+    verb: '🐈 摸摸貓咪',
+    sound: 'meow',
+    bits: ['❤️', '🐾', '✨'],
+    size: [32, 32, 64],
+    say: pick(['喵～（瞇起眼睛）', '呼嚕呼嚕呼嚕……', '再摸一下就要收費了', '（翻肚，但這是陷阱）', '魚是我的，企鵝也是我的', '喵？你有預約嗎']),
+  },
   statue: {
     verb: '🌭 拜一拜銅像',
     sound: 'gong',

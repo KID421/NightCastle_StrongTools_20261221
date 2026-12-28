@@ -1,11 +1,13 @@
 import * as THREE from 'three'
-import { Kit, createMaterials, paint, rng, type Materials, type P, type Textures } from './streetKit'
+import { Kit, createMaterials, paint, rng, type P, type Textures } from './streetKit'
 import {
   benches, BOAT, bridges, CRATE, crates, dock, EDGE, inYard, grills, ground, HILL, houses, lamps, PLAZA, RIVER, stairs, TERRACE, trees, WINDMILL, WORLD_W, YARD,
   type House,
 } from './streetWorld'
+import { createDecors, type DecorModel } from './streetDecor'
+import { buildHomes } from './streetHomes'
 import { horses, noticeBoards, yards, type Board } from './streetYards'
-import { zones, ZONE_KEYS, GATE } from './streetZones'
+import { GATE, HOME_KEYS, homes, zones, ZONE_KEYS } from './streetZones'
 
 /** 夜城街道的小鎮：地面、河、房子、樹與路燈。全部由程式產生，沒有外部模型 */
 
@@ -674,7 +676,9 @@ function pier(k: Kit) {
 }
 
 export interface Town {
-  materials: Materials
+  makeDecor: (code: string) => DecorModel | null
+  /** 個人大樓的動物與飄雪；at 是自己站的位置 */
+  moveHomes: (now: number, dt: number, at: { x: number; z: number }) => void
   /** 蓋佈告欄與各區入口的牌樓；重蓋時先拆掉舊的 */
   setBoards: (list: Board[]) => void
   /** 旋轉木馬 */
@@ -754,6 +758,8 @@ export function buildTown(scene: THREE.Scene, time: { value: number }, fog: THRE
   k.quad('stone', [TERRACE.x1, 0, TERRACE.z], [TERRACE.x1, 0, -1700], [TERRACE.x1, TERRACE.h, -1700], [TERRACE.x1, TERRACE.h, TERRACE.z], '#c4b69c', [0.72, 0.72, 1, 1])
 
   houses.forEach((h) => house(k, scene, h, r, smoke))
+  const makeDecor = createDecors(list)
+  const moveHomes = buildHomes(scene, k, r, list, { windowAt, doorAt, lantern, bush }, makeDecor)
   windmill(k)
   grills.forEach((g) => stall(k, g.x, g.z))
   lamps.forEach(([x, z]) => lampPost(k, x, z))
@@ -789,6 +795,7 @@ export function buildTown(scene: THREE.Scene, time: { value: number }, fog: THRE
   const free = (x: number, z: number) => {
     if (x > RIVER.x0 - 45 && x < RIVER.x1 + 45) return false
     if (houses.some((h) => Math.abs(x - h.x) < h.w / 2 + 14 && z < h.z + 26 && z > h.z - h.d - 14)) return false
+    if (HOME_KEYS.some((q) => Math.abs(x - homes[q].x) < homes[q].w / 2 + 16 && z < homes[q].z + 30 && z > homes[q].z - homes[q].d - 14)) return false
     if (ZONE_KEYS.some((q) => inYard(q, x, z, 8) || (z > 0 && z < zones[q].z && Math.abs(x - zones[q].x) < 46))) return false
     return !grills.some((g) => Math.abs(x - g.x) < 100 && Math.abs(z - g.z) < 60)
   }
@@ -846,7 +853,8 @@ export function buildTown(scene: THREE.Scene, time: { value: number }, fog: THRE
   scene.add(carousel)
 
   return {
-    materials: list,
+    makeDecor,
+    moveHomes,
     smoke,
     blades,
     carousel,

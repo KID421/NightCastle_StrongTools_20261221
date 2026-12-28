@@ -41,6 +41,7 @@ export const zoneNames: Record<Zone, string> = {
   harbor: '河邊棧橋',
   park: '旋轉木馬',
   guild: '舞台帳篷',
+  maomao: '貓貓大樓（第一個是大門的介紹）',
 }
 
 export function useStreetSpots() {

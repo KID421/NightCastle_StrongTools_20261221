@@ -2,7 +2,7 @@
 import { RIVER } from './streetWorld'
 import { mixer, silence } from './sounds'
 
-export type Sfx = 'stone' | 'wood' | 'grass' | 'jump' | 'land' | 'star' | 'eat' | 'chat' | 'open' | 'emote' | 'bell' | 'leaf' | 'meow' | 'arcade' | 'gong'
+export type Sfx = 'stone' | 'wood' | 'grass' | 'jump' | 'land' | 'star' | 'eat' | 'chat' | 'open' | 'emote' | 'bell' | 'leaf' | 'meow' | 'arcade' | 'gong' | 'penguin'
 
 // ---------- 音量 ----------
 export type Track = 'music' | 'sfx'
@@ -152,6 +152,27 @@ export function playSfx(c: Ctx, out: AudioNode, buf: AudioBuffer, kind: Sfx, at:
     case 'leaf':
       for (const k of [0, 0.09, 0.2, 0.3]) hiss(c, out, buf, at + k, 0.12, 0.12, 3800 + k * 3000, 0.8)
       return [88, 93].forEach((p, i) => note(c, out, at + 0.32 + i * 0.08, hz(p), 0.4, 0.09, 'triangle'))
+    case 'penguin': {
+      // 兩聲短短的「嘎」
+      for (const [k, f0] of [[0, 330], [0.2, 390]]) {
+        const o = c.createOscillator()
+        const f = c.createBiquadFilter()
+        const g = c.createGain()
+        o.type = 'square'
+        o.frequency.setValueAtTime(f0 * vary, at + k)
+        o.frequency.exponentialRampToValueAtTime(f0 * 0.7 * vary, at + k + 0.15)
+        f.type = 'bandpass'
+        f.Q.value = 2.5
+        f.frequency.value = 1100
+        g.gain.setValueAtTime(0, at + k)
+        g.gain.linearRampToValueAtTime(0.16, at + k + 0.02)
+        g.gain.exponentialRampToValueAtTime(0.001, at + k + 0.17)
+        o.connect(f).connect(g).connect(out)
+        o.start(at + k)
+        o.stop(at + k + 0.2)
+      }
+      return
+    }
     case 'meow': {
       const o = c.createOscillator()
       const f = c.createBiquadFilter()
