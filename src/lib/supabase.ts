@@ -139,6 +139,8 @@ export interface Project {
   starts_on: string | null
   ends_on: string | null
   location: string | null
+  /** 地圖連結（0063） */
+  location_url?: string | null
   description: string | null
   color: string
   budget: number

@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   CalendarDays,
   Gamepad2,
-  MapPin,
   Megaphone,
   Pencil,
   Play,
@@ -26,6 +25,7 @@ import RichContent from '../../components/RichContent'
 import SiteNav from '../../components/SiteNav'
 import BlockView, { useSiteUrls } from './SiteBlocks'
 import { Cover, year, PostCard, UpdateList, type SiteData, type SiteDiscord, type SiteEvent, type SitePost } from './SiteCards'
+import EventPlace from '../../components/EventPlace'
 
 /** 官網共用外框：品牌、導覽、夥伴登入、頁尾 */
 export function SiteShell({
@@ -230,11 +230,7 @@ export function SiteEventPage() {
           <span>
             <CalendarDays size={15} /> {projectDates(p)} {year(p)}
           </span>
-          {p.location && (
-            <span>
-              <MapPin size={15} /> {p.location}
-            </span>
-          )}
+          <EventPlace location={p.location} url={p.location_url} size={15} />
         </div>
         {p.summary && <p className="site-lead">{p.summary}</p>}
         {p.reg_slug && (

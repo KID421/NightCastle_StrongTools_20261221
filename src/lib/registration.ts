@@ -23,6 +23,7 @@ export interface TicketData {
   starts_on: string | null
   ends_on: string | null
   location: string | null
+  location_url?: string | null
   color: string
   discount?: number
   pay_before?: string | null

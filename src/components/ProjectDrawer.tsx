@@ -39,6 +39,7 @@ export default function ProjectDrawer({
   const [startsOn, setStartsOn] = useState(project.starts_on ?? '')
   const [endsOn, setEndsOn] = useState(project.ends_on ?? '')
   const [location, setLocation] = useState(project.location ?? '')
+  const [locationUrl, setLocationUrl] = useState(project.location_url ?? '')
   const [color, setColor] = useState(project.color ?? 'violet')
   const [leadIds, setLeadIds] = useState<string[]>(projectLeads(project))
   const nameRef = useRef<HTMLInputElement>(null)
@@ -66,6 +67,8 @@ export default function ProjectDrawer({
     e.preventDefault()
     if (!name.trim()) return setError('請輸入活動名稱')
     if (startsOn && endsOn && endsOn < startsOn) return setError('結束日不能早於開始日')
+    if (locationUrl.trim() && !/^https?:\/\//.test(locationUrl.trim()))
+      return setError('地圖連結要以 https:// 開頭，請貼上 Google 地圖的分享連結')
     const cats = rows.map((r) => r.category.trim()).filter(Boolean)
     if (new Set(cats).size !== cats.length) return setError('預算分類有重複')
     setSaving(true)
@@ -75,6 +78,7 @@ export default function ProjectDrawer({
       starts_on: startsOn || null,
       ends_on: endsOn || startsOn || null,
       location: location.trim() || null,
+      location_url: locationUrl.trim() || null,
       color,
       lead_id: leadIds[0] ?? null,
       lead_ids: leadIds,
@@ -190,6 +194,13 @@ export default function ProjectDrawer({
           </div>
           <span className="prop-label">地點</span>
           <input placeholder="例：宜蘭包棟民宿" value={location} onChange={(e) => setLocation(e.target.value)} />
+          <span className="prop-label">地圖連結</span>
+          <input
+            type="url"
+            placeholder="貼上 Google 地圖的分享連結"
+            value={locationUrl}
+            onChange={(e) => setLocationUrl(e.target.value)}
+          />
           <span className="prop-label">負責人</span>
           <MemberPicker members={members} value={leadIds} onChange={setLeadIds} placeholder="未指定" />
           <span className="prop-label">顏色</span>

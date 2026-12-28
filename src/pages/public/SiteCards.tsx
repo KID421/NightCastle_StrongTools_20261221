@@ -14,6 +14,7 @@ export interface SiteEvent {
   starts_on: string | null
   ends_on: string | null
   location: string | null
+  location_url?: string | null
   summary: string | null
   color: string
   cover: string | null

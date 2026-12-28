@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import QRCode from 'qrcode'
-import { CalendarDays, CheckCircle2, Clock, MapPin, Ticket, UserCheck } from 'lucide-react'
+import { CalendarDays, CheckCircle2, Clock, Ticket, UserCheck } from 'lucide-react'
 import { isStaff, supabase, type InvoiceInfo } from '../../lib/supabase'
 import { colorHex } from '../../lib/colors'
 import { projectDates } from '../../lib/projects'
@@ -19,6 +19,7 @@ import TransferPay from '../../components/TransferPay'
 import InvoiceFields from '../../components/InvoiceFields'
 import { twd } from '../../lib/date'
 import { useAuth } from '../../auth/AuthProvider'
+import EventPlace from '../../components/EventPlace'
 
 export default function PublicTicket() {
   const { token = '' } = useParams()
@@ -135,11 +136,7 @@ export default function PublicTicket() {
             <span>
               <CalendarDays size={14} /> {projectDates(t)}
             </span>
-            {t.location && (
-              <span>
-                <MapPin size={14} /> {t.location}
-              </span>
-            )}
+            <EventPlace location={t.location} url={t.location_url} size={14} />
           </div>
         </div>
 
