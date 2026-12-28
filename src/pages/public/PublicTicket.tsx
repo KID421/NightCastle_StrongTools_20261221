@@ -15,6 +15,7 @@ import {
 } from '../../lib/registration'
 import { deviceTickets, saveDeviceTicket } from '../../lib/myRegs'
 import PayInfoList from '../../components/PayInfoList'
+import TransferPay from '../../components/TransferPay'
 import InvoiceFields from '../../components/InvoiceFields'
 import { twd } from '../../lib/date'
 import { useAuth } from '../../auth/AuthProvider'
@@ -44,14 +45,14 @@ export default function PublicTicket() {
 
   // 剛從綠界回來時，付款通知可能晚幾秒到：待付款狀態下每 3 秒更新一次，最多 1 分鐘
   useEffect(() => {
-    if (t?.status !== 'pending') return
+    if (t?.status !== 'pending' || t.transfer) return
     let n = 0
     const id = setInterval(() => {
       if (++n > 20) return clearInterval(id)
       void load()
     }, 3000)
     return () => clearInterval(id)
-  }, [t?.status, load])
+  }, [t?.status, t?.transfer, load])
 
   useEffect(() => {
     if (t && (t.status === 'paid' || t.status === 'free')) {
@@ -251,7 +252,11 @@ export default function PublicTicket() {
             </div>
           )}
 
-          {t.status === 'pending' && !hasPayInfo && (
+          {t.status === 'pending' && t.transfer && (
+            <TransferPay token={token} amount={t.amount} transfer={t.transfer} payBefore={t.pay_before} onDone={load} />
+          )}
+
+          {t.status === 'pending' && !hasPayInfo && !t.transfer && (
             <div className="ticket-pending">
               <p>
                 <Clock size={16} />{' '}
@@ -273,7 +278,11 @@ export default function PublicTicket() {
           {t.status === 'expired' && (
             <div className="ticket-pending">
               <p>
-                {t.promoted ? '遞補的付款期限已過，請聯絡主辦單位。' : '保留的名額已超過 30 分鐘沒有付款，請重新報名。'}
+                {t.transfer
+                  ? '匯款期限已過，名額已釋出。如果你已經匯款，請在下方回報；還沒匯款請重新報名。'
+                  : t.promoted
+                    ? '遞補的付款期限已過，請聯絡主辦單位。'
+                    : '保留的名額已超過 30 分鐘沒有付款，請重新報名。'}
               </p>
               {t.slug && (
                 <Link className="public-submit as-button" to={`/e/${t.slug}`}>
@@ -281,6 +290,9 @@ export default function PublicTicket() {
                 </Link>
               )}
             </div>
+          )}
+          {t.status === 'expired' && t.transfer && (
+            <TransferPay token={token} amount={t.amount} transfer={t.transfer} onDone={load} />
           )}
           {error && <p className="error">{error}</p>}
           {t.refund_policy && (valid || t.status === 'pending' || t.status === 'waitlist') && (
