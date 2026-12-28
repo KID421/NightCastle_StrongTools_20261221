@@ -36,6 +36,8 @@ interface PublicEventData {
   refund_policy?: string | null
   has_codes?: boolean
   offline_pay?: boolean
+  pay_method?: 'ecpay' | 'transfer'
+  pay_days?: number
   invoice?: boolean
 }
 
@@ -154,7 +156,7 @@ export default function PublicEvent() {
         return navigate(`/r/${r.token}`)
       }
     }
-    if (r.status === 'free' || r.status === 'waitlist') return navigate(`/r/${r.token}`)
+    if (r.status === 'free' || r.status === 'waitlist' || ev.pay_method === 'transfer') return navigate(`/r/${r.token}`)
     try {
       await goToPayment(r.token)
     } catch (err) {
@@ -409,7 +411,7 @@ export default function PublicEvent() {
                 : joiningWaitlist
                   ? '登記候補'
                   : price > 0
-                    ? `前往付款 ${twd(price)}${discount ? `（原價 ${twd(chosen!.price)}）` : ''}`
+                    ? `${ev.pay_method === 'transfer' ? '送出報名，查看匯款帳戶' : '前往付款'} ${twd(price)}${discount ? `（原價 ${twd(chosen!.price)}）` : ''}`
                     : '送出報名'}
             </button>
             {joiningWaitlist && (
@@ -419,7 +421,9 @@ export default function PublicEvent() {
             )}
             {chosen && price > 0 && !joiningWaitlist && (
               <p className="muted small-text center">
-                {ev.offline_pay
+                {ev.pay_method === 'transfer'
+                  ? `送出後會顯示匯款帳戶，請在 ${ev.pay_days ?? 2} 天內匯款並回報末 5 碼。主辦確認收到款項後，才算報名成功。`
+                  : ev.offline_pay
                   ? '付款由綠界科技處理，可用信用卡、ATM 轉帳、超商代碼、行動支付等方式。選 ATM 或超商的話，名額會保留到繳費期限。'
                   : '付款由綠界科技處理，可用信用卡、網路 ATM、行動支付等方式。名額保留 30 分鐘。'}
               </p>

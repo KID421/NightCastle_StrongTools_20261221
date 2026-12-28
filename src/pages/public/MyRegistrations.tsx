@@ -253,7 +253,12 @@ function RegCard({
           <p className="muted small-text">入帳後可能要等幾分鐘才會更新。</p>
         </div>
       )}
-      {r.status === 'pending' && !r.pay_info && r.pay_before && (
+      {r.status === 'pending' && r.transfer?.reported_at && (
+        <p className="my-reg-note">
+          <Clock size={15} /> 已回報匯款（末 5 碼 {r.transfer.last5}），主辦確認收到後就報名成功。
+        </p>
+      )}
+      {r.status === 'pending' && !r.pay_info && !r.transfer?.reported_at && r.pay_before && (
         <p className="my-reg-note warn">
           <Clock size={15} /> {r.promoted && '你已從候補遞補成功！'}請在 {fmt(r.pay_before)} 前完成付款，逾時名額會釋出。
         </p>
@@ -265,7 +270,12 @@ function RegCard({
       )}
 
       <div className="my-reg-actions">
-        {r.status === 'pending' && !r.pay_info && (
+        {r.status === 'pending' && r.transfer && !r.transfer.reported_at && (
+          <Link to={`/r/${r.token}`} className="button-like my-reg-main">
+            查看匯款帳戶並回報
+          </Link>
+        )}
+        {r.status === 'pending' && !r.pay_info && !r.transfer && (
           <button className="my-reg-main" disabled={busy} onClick={() => run(() => goToPayment(r.token))}>
             {busy ? '請稍候…' : `前往付款 ${twd(r.amount)}`}
           </button>

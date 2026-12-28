@@ -37,10 +37,14 @@ export interface TicketData {
   invoice_info?: InvoiceInfo | null
   invoice?: { no: string; date: string; status: 'issued' | 'void'; random: string | null; allowance: number } | null
   invoice_enabled?: boolean
+  /** 銀行轉帳待匯款時才有（0057） */
+  transfer?: { info: string | null; last5: string | null; reported_at: string | null } | null
 }
 
 /** 給報名者看的狀態文字 */
-export function ticketBadge(t: Pick<TicketData, 'status' | 'pay_info' | 'refund_status'>) {
+export function ticketBadge(t: Pick<TicketData, 'status' | 'pay_info' | 'refund_status' | 'transfer'>) {
+  if (t.status === 'pending' && t.transfer)
+    return t.transfer.reported_at ? { label: '等待主辦確認匯款', tone: 'info' } : { label: '待匯款', tone: 'warn' }
   if (t.status === 'pending' && t.pay_info) return { label: '待繳費', tone: 'warn' }
   if (t.status === 'refunded' && t.refund_status === 'pending') return { label: '退費處理中', tone: 'warn' }
   return regStatuses[t.status]
@@ -51,8 +55,12 @@ export const payBefore = (r: { created_at: string; hold_until?: string | null })
   r.hold_until ? new Date(r.hold_until).getTime() : new Date(r.created_at).getTime() + 30 * 60_000
 
 /** 超過付款期限沒付款的報名視為逾時（名額會釋出） */
-export const isExpired = (r: { status: string; created_at: string; hold_until?: string | null }) =>
-  r.status === 'pending' && Date.now() > payBefore(r)
+export const isExpired = (r: {
+  status: string
+  created_at: string
+  hold_until?: string | null
+  transfer_reported_at?: string | null
+}) => r.status === 'pending' && !r.transfer_reported_at && Date.now() > payBefore(r)
 
 /** 名單上顯示的狀態（加上待匯回、ATM／超商待繳費） */
 export function regBadge(r: {
@@ -61,9 +69,13 @@ export function regBadge(r: {
   hold_until?: string | null
   pay_info?: PayInfo | null
   refund_status?: string | null
+  pay_via?: string
+  transfer_reported_at?: string | null
 }) {
   if (r.status === 'refunded' && r.refund_status === 'pending') return { label: '待匯回退款', tone: 'warn' }
   if (isExpired(r)) return regStatuses.expired
+  if (r.status === 'pending' && r.pay_via === 'transfer')
+    return r.transfer_reported_at ? { label: '待確認匯款', tone: 'info' } : { label: '待匯款', tone: 'warn' }
   if (r.status === 'pending' && r.pay_info)
     return { label: r.pay_info.vAccount ? '待 ATM 繳費' : '待超商繳費', tone: 'warn' }
   return regStatuses[r.status]

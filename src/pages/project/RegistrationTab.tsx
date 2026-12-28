@@ -95,7 +95,11 @@ export default function RegistrationTab({
   const [editingCode, setEditingCode] = useState<Partial<DiscountCode> | null>(null)
   const [offlinePay, setOfflinePay] = useState(project.reg_offline_pay ?? false)
   const [offlineDays, setOfflineDays] = useState(project.reg_offline_days ?? 2)
+  const [payMethod, setPayMethod] = useState(project.reg_pay_method ?? 'ecpay')
+  const [transferInfo, setTransferInfo] = useState(project.reg_transfer_info ?? '')
   const dirty =
+    payMethod !== (project.reg_pay_method ?? 'ecpay') ||
+    transferInfo !== (project.reg_transfer_info ?? '') ||
     enabled !== project.reg_enabled ||
     slug !== (project.reg_slug ?? '') ||
     deadline !== toLocalInput(project.reg_deadline) ||
@@ -171,6 +175,8 @@ export default function RegistrationTab({
     if (s && !/^[a-z0-9][a-z0-9-]{1,48}$/.test(s))
       return toast('網址代稱只能用小寫英文、數字和 -，至少 2 個字', 'error')
     if (enabled && !tickets.some((t) => t.active)) return toast('請先新增至少一種票種', 'error')
+    if (enabled && payMethod === 'transfer' && !transferInfo.trim() && tickets.some((t) => t.active && t.price > 0))
+      return toast('請填寫匯款帳戶，報名者才知道要匯到哪裡', 'error')
     const qs = questions
       .map((q) => ({
         ...q,
@@ -192,6 +198,8 @@ export default function RegistrationTab({
         reg_questions: qs,
         reg_offline_pay: offlinePay,
         reg_offline_days: offlineDays,
+        reg_pay_method: payMethod,
+        reg_transfer_info: transferInfo.trim() || null,
       })
       .eq('id', project.id)
     if (error) return toast(error.code === '23505' ? '這個網址代稱已經被其他活動使用' : error.message, 'error')
@@ -208,6 +216,20 @@ export default function RegistrationTab({
     const { error } = await supabase.rpc('check_in', { p_token: r.ticket_token, p_undo: undo })
     if (error) return toast(error.message, 'error')
     toast(undo ? `已取消 ${r.name} 的報到` : `${r.name} 報到完成`)
+    void load()
+  }
+
+  const confirmTransfer = async (r: Registration) => {
+    const ok = await confirm({
+      title: `已收到 ${r.name} 的匯款 ${twd(r.amount)}？`,
+      body: `${r.transfer_last5 ? `對方回報的帳號末 5 碼是 ${r.transfer_last5}。` : '對方還沒有回報末 5 碼。'}確認後報名成功，並在記帳記一筆報名費收入。`,
+      okLabel: '確認收款',
+    })
+    if (!ok) return
+    const { error } = await supabase.rpc('confirm_transfer', { p_id: r.id })
+    if (error) return toast(error.message, 'error')
+    setOpenReg(null)
+    toast(`${r.name} 報名成功，已記入收入`)
     void load()
   }
 
@@ -265,6 +287,7 @@ export default function RegistrationTab({
         '報到時間',
         '備註',
         '綠界交易編號',
+        '匯款末五碼',
         '折扣碼',
         '折抵',
         '退費金額',
@@ -287,6 +310,7 @@ export default function RegistrationTab({
           r.checked_in_at ? new Date(r.checked_in_at).toLocaleString('zh-TW', { hour12: false }) : '',
           r.note ?? '',
           r.payment?.TradeNo ?? '',
+          r.transfer_last5 ?? '',
           r.discount_code ?? '',
           r.discount_amount ? String(r.discount_amount) : '',
           r.refund_amount != null ? String(r.refund_amount) : '',
@@ -392,25 +416,54 @@ export default function RegistrationTab({
               <span />
             </label>
           </div>
-          <div className="settings-row">
-            <div className="settings-text">
-              <strong>開放 ATM 轉帳與超商代碼</strong>
-              <small className="muted">
-                沒有信用卡的人也能報名，名額會保留到繳費期限。退費要由你自己匯回（平台會記錄）。
-              </small>
-            </div>
-            <label className="switch">
-              <input type="checkbox" checked={offlinePay} onChange={(e) => setOfflinePay(e.target.checked)} />
-              <span />
-            </label>
+          <span className="prop-label">付費票的收款方式</span>
+          <div className="seg">
+            <button type="button" className={payMethod === 'ecpay' ? 'on' : ''} onClick={() => setPayMethod('ecpay')}>
+              綠界線上付款
+            </button>
+            <button
+              type="button"
+              className={payMethod === 'transfer' ? 'on' : ''}
+              onClick={() => setPayMethod('transfer')}
+            >
+              銀行轉帳
+            </button>
           </div>
-          {offlinePay && (
+          {payMethod === 'transfer' && (
+            <>
+              <small className="muted">
+                報名者自行匯款並回報帳號末 5 碼，你在名單按「確認收款」後才算報名成功。帳戶只有送出報名的人看得到。
+              </small>
+              <textarea
+                rows={3}
+                aria-label="匯款帳戶"
+                placeholder={'銀行：\n帳號：\n戶名：'}
+                value={transferInfo}
+                onChange={(e) => setTransferInfo(e.target.value)}
+              />
+            </>
+          )}
+          {payMethod === 'ecpay' && (
+            <div className="settings-row">
+              <div className="settings-text">
+                <strong>開放 ATM 轉帳與超商代碼</strong>
+                <small className="muted">
+                  沒有信用卡的人也能報名，名額會保留到繳費期限。退費要由你自己匯回（平台會記錄）。
+                </small>
+              </div>
+              <label className="switch">
+                <input type="checkbox" checked={offlinePay} onChange={(e) => setOfflinePay(e.target.checked)} />
+                <span />
+              </label>
+            </div>
+          )}
+          {(offlinePay || payMethod === 'transfer') && (
             <div className="props">
-              <span className="prop-label">繳費期限</span>
+              <span className="prop-label">{payMethod === 'transfer' ? '匯款期限' : '繳費期限'}</span>
               <select value={offlineDays} onChange={(e) => setOfflineDays(Number(e.target.value))}>
                 {[1, 2, 3, 5, 7].map((d) => (
                   <option key={d} value={d}>
-                    取號後 {d} 天內
+                    {payMethod === 'transfer' ? '報名' : '取號'}後 {d} 天內
                   </option>
                 ))}
               </select>
@@ -604,6 +657,11 @@ export default function RegistrationTab({
                         遞補
                       </button>
                     )}
+                    {r.status === 'pending' && r.pay_via === 'transfer' && (
+                      <button className="ghost small" onClick={() => confirmTransfer(r)}>
+                        確認收款
+                      </button>
+                    )}
                     {ok &&
                       (r.checked_in_at ? (
                         <span className="pos small-text checked-at">
@@ -676,12 +734,21 @@ export default function RegistrationTab({
                   </dd>
                 </>
               )}
-              {openReg.hold_until && openReg.status === 'pending' && (
+              {openReg.pay_via === 'transfer' && (
+                <>
+                  <dt>匯款末 5 碼</dt>
+                  <dd>
+                    {openReg.transfer_last5 ?? '尚未回報'}
+                    {openReg.transfer_reported_at && `（${fmtDate(openReg.transfer_reported_at)} 回報）`}
+                  </dd>
+                </>
+              )}
+              {openReg.hold_until && !openReg.transfer_reported_at && openReg.status === 'pending' && (
                 <>
                   <dt>付款期限</dt>
                   <dd>
                     {new Date(openReg.hold_until).toLocaleString('zh-TW', { hour12: false })}
-                    {openReg.pay_info ? '（ATM／超商）' : '（候補遞補）'}
+                    {openReg.pay_via === 'transfer' ? '（匯款）' : openReg.pay_info ? '（ATM／超商）' : '（候補遞補）'}
                   </dd>
                 </>
               )}
@@ -691,10 +758,14 @@ export default function RegistrationTab({
                 <>
                   <dt>付款時間</dt>
                   <dd>{new Date(openReg.paid_at).toLocaleString('zh-TW', { hour12: false })}</dd>
-                  <dt>綠界交易</dt>
-                  <dd>
-                    {openReg.payment?.TradeNo ?? '—'} · {openReg.payment?.PaymentType ?? ''}
-                  </dd>
+                  {openReg.pay_via !== 'transfer' && (
+                    <>
+                      <dt>綠界交易</dt>
+                      <dd>
+                        {openReg.payment?.TradeNo ?? '—'} · {openReg.payment?.PaymentType ?? ''}
+                      </dd>
+                    </>
+                  )}
                 </>
               )}
               <dt>報到</dt>
@@ -711,6 +782,11 @@ export default function RegistrationTab({
               {openReg.checked_in_at && (
                 <button className="ghost small" onClick={() => checkIn(openReg, true).then(() => setOpenReg(null))}>
                   取消報到
+                </button>
+              )}
+              {openReg.status === 'pending' && openReg.pay_via === 'transfer' && (
+                <button className="small" onClick={() => confirmTransfer(openReg)}>
+                  確認收款
                 </button>
               )}
               {openReg.status === 'waitlist' && (

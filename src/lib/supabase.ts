@@ -159,6 +159,9 @@ export interface Project {
   /** ATM／超商付款（0022） */
   reg_offline_pay?: boolean
   reg_offline_days?: number
+  /** 收款方式與匯款帳戶（0057） */
+  reg_pay_method?: 'ecpay' | 'transfer'
+  reg_transfer_info?: string | null
   /** @ 與 #（0016） */
   tags?: string[]
   mentions?: string[]
@@ -263,6 +266,10 @@ export interface Registration {
   refund_status?: 'pending' | 'done' | null
   refund_bank?: string | null
   refund_done_at?: string | null
+  /** 銀行轉帳（0057） */
+  pay_via?: 'ecpay' | 'transfer'
+  transfer_last5?: string | null
+  transfer_reported_at?: string | null
 }
 
 export type RefundMethod = 'card' | 'transfer' | 'cash' | 'other'
