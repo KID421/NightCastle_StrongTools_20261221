@@ -1571,7 +1571,10 @@ a.site-card:hover { transform: translateY(-3px); border-color: var(--line-2); }
 }
 
 /* ===== 夜城街道（小遊戲） ===== */
-.street-canvas { display: block; width: 100%; height: clamp(300px, 56vh, 540px); border: 1px solid var(--line); border-radius: var(--radius-lg); background: #0a0b1a; }
+.street-canvas { display: block; width: 100%; height: clamp(300px, 56vh, 540px); border: 1px solid var(--line); border-radius: var(--radius-lg); background: transparent; }
+/* 下層是 3D 小鎮，上層是名字與活動資訊 */
+.street-canvas:not(.street-3d) { position: relative; }
+.street-canvas.street-3d { position: absolute; inset: 0; background: #e6c98c; }
 .street-note { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.75rem; padding: 0.55rem 0.75rem; border-radius: 8px; font-size: 0.88rem; color: #e9c48a; background: rgba(242, 169, 59, 0.08); border: 1px solid rgba(242, 169, 59, 0.25); }
 .street-controls { display: flex; align-items: center; justify-content: center; gap: 0.75rem; margin: 0.75rem 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .street-pad { display: none; }

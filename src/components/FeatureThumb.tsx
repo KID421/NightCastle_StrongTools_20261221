@@ -323,46 +323,45 @@ const thumbs: Record<string, ReactNode> = {
       <Dot x={256} y={76} r={5} c={R} />
     </>
   ),
-  // 夜城街道：夜景與兩個角色
+  // 夜城街道：斜俯視的小鎮、河與橋，兩個角色
   '/street': (
     <>
-      <rect width={320} height={180} fill="#1a1640" />
-      <circle cx={262} cy={38} r={18} fill="#ffe9b0" />
+      <rect width={320} height={180} fill="#a9ba5c" />
+      <rect width={320} height={52} fill="#e9cd8a" />
+      {[14, 128, 176, 296].map((x, i) => (
+        <g key={x}>
+          <circle cx={x} cy={48 + (i % 2) * 6} r={24} fill={i % 3 ? '#7a9e3e' : '#8aac42'} />
+          <circle cx={x - 7} cy={40 + (i % 2) * 6} r={13} fill="#a9c653" />
+        </g>
+      ))}
+      <path d="M0 104h320v46H0z" fill="#dcc497" />
+      {range(22).map((i) => (
+        <Box key={i} x={((i * 31) % 320) - 4} y={108 + (i % 4) * 10} w={22} h={7} r={2} c={i % 3 ? '#e8d3a8' : '#cdb386'} />
+      ))}
+      <path d="M206 30h40l26 150h-62z" fill="#3f7480" />
+      {range(7).map((i) => (
+        <Ln key={i} x={216 + (i % 3) * 12} y={48 + i * 19} w={12} c="#a9d0cc" />
+      ))}
+      <path d="M196 106q38-22 74 0l4 40q-40-22-78 0z" fill="#b5533a" />
+      <path d="M194 104q40-24 78 0M192 144q42-24 84 0" fill="none" stroke="#d98a5c" strokeWidth={6} strokeLinecap="round" />
+      <rect x={40} y={62} width={72} height={44} fill="#f3e3c3" />
+      <path d="M28 66l48-42 48 42z" fill="#2f8f8c" />
+      <Box x={50} y={78} w={16} h={14} r={1} c="#ffd07a" />
+      <Box x={86} y={78} w={16} h={14} r={1} c="#ffd07a" />
+      <Box x={70} y={80} w={12} h={26} r={1} c="#94503a" />
       {[
-        [30, 22],
-        [84, 40],
-        [130, 18],
-        [196, 30],
-        [300, 70],
-      ].map(([x, y]) => (
-        <Dot key={x} x={x} y={y} r={1.6} c="#fff" />
-      ))}
-      <path d="M0 146V84h34V62h36v30h28V54h40v44h26V70h44v28h30V80h36v-14h46v80z" fill="#2a2360" />
-      {range(14).map((i) => (
-        <Box key={i} x={42 + ((i * 37) % 250)} y={104 + (i % 3) * 12} w={6} h={7} r={1} c={i % 4 ? '#4b3f95' : GOLD} />
-      ))}
-      <rect y={146} width={320} height={34} fill="#0f0d24" />
-      {range(5).map((i) => (
-        <Box key={i} x={16 + i * 66} y={162} w={34} h={4} r={2} c="#4b3f95" />
-      ))}
-      <Box x={40} y={78} w={74} h={24} r={4} c="#12102b" />
-      <rect x={40} y={78} width={74} height={24} rx={4} fill="none" stroke={B} strokeWidth={2.5} />
-      <Ln x={54} y={87} w={46} c={B} />
-      <path d="M74 102h5v44h-5z" fill="#4b3f95" />
-      {[
-        [150, G],
-        [196, '#ef6fae'],
-      ].map(([x, c]) => (
-        <g key={x} transform={`translate(${x} 146)`}>
-          <path d="M-7-12h5V0h-5zM2-12h5V0H2z" fill="#0b0a1c" />
+        [120, 142, B],
+        [164, 128, '#ef6fae'],
+      ].map(([x, y, c]) => (
+        <g key={x} transform={`translate(${x} ${y})`}>
+          <ellipse cx={8} cy={0} rx={16} ry={4} fill="#8f7f66" opacity={0.5} />
+          <path d="M-7-12h5V0h-5zM2-12h5V0H2z" fill="#2c1c33" />
           <rect x={-10} y={-32} width={20} height={22} rx={6} fill={String(c)} />
-          <circle cy={-42} r={12} fill="#ffe0c2" />
+          <circle cy={-42} r={12} fill="#ffe0c2" stroke="#2c1c33" strokeWidth={2} />
           <circle cx={-3} cy={-42} r={1.8} fill="#1a1640" />
           <circle cx={5} cy={-42} r={1.8} fill="#1a1640" />
         </g>
       ))}
-      <path d="M214 82h38a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6h-30l-10 8 2-8a6 6 0 0 1-6-6V88a6 6 0 0 1 6-6z" fill="#fff" />
-      <path d="M222 95q12 8 24-2" fill="none" stroke="#c4552d" strokeWidth={7} strokeLinecap="round" />
     </>
   ),
   // 夜幣：大金幣與七天簽到

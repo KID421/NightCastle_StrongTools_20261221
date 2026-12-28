@@ -175,7 +175,7 @@ function Pic({
   )
 }
 
-const streetIntro = '用自己的 Discord 頭像走進夜城，跳平台、收集星星，遇見其他在線的成員。'
+const streetIntro = '用自己的 Discord 頭像走進夜城小鎮，過橋、爬樓梯、收集星星，遇見其他在線的成員。'
 
 const goTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
 

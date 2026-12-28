@@ -1,0 +1,312 @@
+import * as THREE from 'three'
+import { PITCH, paint } from './streetKit'
+import { buildTown } from './streetTown'
+import { GIANT, GIANT_BAR, snacks, stars, WORLD_W } from './streetWorld'
+
+/** 夜城街道的 3D 畫面：鏡頭、光線、霧，以及立在街上的紙片人。不知道連線與遊戲規則 */
+
+const FOV = 34
+const SEEN = 520 // 鏡頭中心大約看得到這麼高的範圍
+const DIST = SEEN / 2 / Math.tan((FOV / 2) * (Math.PI / 180))
+/** 立牌是直的，斜著看會變矮，先拉高補回來 */
+export const STRETCH = 1 / Math.cos(PITCH)
+const HAZE = '#f0d592'
+const SUN = new THREE.Vector3(-650, 600, 215)
+
+/** 立牌：內容用 2D 畫布畫，像素感放大 */
+export interface Card {
+  ctx: CanvasRenderingContext2D
+  mesh: THREE.Mesh
+  /** 重畫內容；原點在腳底中央 */
+  paint: (draw: (ctx: CanvasRenderingContext2D) => void, outline?: boolean) => void
+  place: (x: number, y: number, z: number) => void
+  remove: () => void
+}
+
+export interface Scene3D {
+  /** 鏡頭看向哪裡；ease＝這一格靠近多少，1 是直接到 */
+  look: (x: number, y: number, z: number, ease: number) => void
+  /** 世界座標換成畫面比例（0–1），以及那個距離每單位佔畫面高度的比例 */
+  project: (x: number, y: number, z: number) => { x: number; y: number; unit: number; front: boolean }
+  eye: () => THREE.Vector3
+  /** 鏡頭橫向看得到的範圍（畫面中央） */
+  center: () => { x: number; z: number; w: number }
+  card: (w: number, h: number, foot: number, density: number, ghost?: boolean) => Card
+  star: (i: number, visible: boolean) => void
+  snack: (i: number, visible: boolean) => void
+  /** 巨大香腸：progress 0–1，spin 1→0 是剛翻面；null＝沒有活動 */
+  giant: (g: { progress: number; spin: number } | null) => void
+  resize: (w: number, h: number) => void
+  render: (now: number, dt: number) => void
+  destroy: () => void
+}
+
+export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
+  const phone = window.matchMedia('(pointer: coarse)').matches
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFShadowMap
+  const scene = new THREE.Scene()
+  scene.background = new THREE.Color(HAZE)
+  const fog = new THREE.Fog(HAZE, DIST * 0.95, DIST * 1.85)
+  scene.fog = fog
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 60, 3200)
+  camera.rotation.x = -PITCH
+
+  scene.add(new THREE.HemisphereLight('#ffeccb', '#7d8272', 1.6))
+  const sun = new THREE.DirectionalLight('#ffd798', 4.1)
+  sun.castShadow = true
+  sun.shadow.mapSize.setScalar(phone ? 1024 : 2048)
+  Object.assign(sun.shadow.camera, { left: -950, right: 950, top: 800, bottom: -800, near: 100, far: 2600 })
+  sun.shadow.bias = -0.0006
+  sun.shadow.normalBias = 1.6
+  scene.add(sun, sun.target)
+
+  const cards = new Set<THREE.Mesh>()
+  const time = { value: 0 }
+  const town = buildTown(scene, time, fog)
+
+  // 炊煙
+  const puff = paint(32, 32, (c) => {
+    const g = c.createRadialGradient(16, 16, 2, 16, 16, 16)
+    g.addColorStop(0, 'rgba(255, 246, 226, 0.8)')
+    g.addColorStop(1, 'rgba(255, 246, 226, 0)')
+    c.fillStyle = g
+    c.fillRect(0, 0, 32, 32)
+  })
+  const PUFFS = 5
+  const smoke = town.smoke.flatMap((s, i) =>
+    Array.from({ length: calm ? 0 : PUFFS }, (_, n) => {
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, transparent: true, depthWrite: false }))
+      scene.add(sprite)
+      return { sprite, s, phase: n / PUFFS + i * 0.37 }
+    }),
+  )
+
+  // 星星
+  const shape = new THREE.Shape()
+  for (let i = 0; i < 10; i++) {
+    const [a, r] = [(i / 10) * Math.PI * 2 + Math.PI / 2, i % 2 ? 6 : 13]
+    shape[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r)
+  }
+  const starGeo = new THREE.ExtrudeGeometry(shape, { depth: 4, bevelSize: 1.5, bevelThickness: 1.5, bevelSegments: 1 }).translate(0, 0, -2)
+  const starMat = new THREE.MeshLambertMaterial({ color: '#ffd23c', emissive: '#c07a10' })
+  const starMeshes = stars.map(([x, y, z]) => {
+    const m = new THREE.Mesh(starGeo, starMat)
+    m.position.set(x, y, z)
+    m.castShadow = true
+    scene.add(m)
+    return m
+  })
+
+  // 攤位上的香腸
+  const link = new THREE.CapsuleGeometry(6, 21, 4, 10).rotateZ(Math.PI / 2)
+  const meat = new THREE.MeshLambertMaterial({ color: '#d9603f', emissive: '#4a1408' })
+  const snackMeshes = snacks.map((s) => {
+    const m = new THREE.Mesh(link, meat)
+    m.position.set(s.x, s.y, s.z)
+    scene.add(m)
+    return m
+  })
+
+  // 巨大香腸與烤架
+  const roast = new THREE.Group()
+  roast.position.set(GIANT.x, 0, GIANT.z)
+  const raw = [new THREE.Color('#f0aa9e'), new THREE.Color('#a8431f')]
+  const skin = new THREE.MeshLambertMaterial({ color: raw[0] })
+  const spit = new THREE.Group()
+  spit.position.y = GIANT_BAR
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(25, 102, 8, 18).rotateZ(Math.PI / 2), skin)
+  const iron = new THREE.MeshLambertMaterial({ color: '#77728c' })
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 206, 8).rotateZ(Math.PI / 2), iron)
+  spit.add(body, bar)
+  const char = new THREE.MeshLambertMaterial({ color: '#5a1c0c', transparent: true })
+  for (let i = -2; i <= 2; i++)
+    for (const side of [0, Math.PI]) {
+      const mark = new THREE.Mesh(new THREE.TorusGeometry(25.3, 2, 5, 12, 1.5), char)
+      mark.rotation.set(side - 0.4, Math.PI / 2 + 0.35, 0, 'XYZ')
+      mark.position.x = i * 25
+      spit.add(mark)
+    }
+  roast.add(spit)
+  for (const s of [-1, 1])
+    for (const t of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.6, 66, 6), iron)
+      leg.position.set(s * 93, 30, t * 9)
+      leg.rotation.x = -t * 0.3
+      roast.add(leg)
+    }
+  const flames = Array.from({ length: 9 }, (_, i) => {
+    const f = new THREE.Mesh(new THREE.ConeGeometry(9, 30, 6).translate(0, 15, 0), new THREE.MeshBasicMaterial({ color: i % 2 ? '#ff7a30' : '#ffc04a' }))
+    f.position.set(-64 + i * 16, 0, (i % 3) * 7 - 7)
+    roast.add(f)
+    return f
+  })
+  const pit = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 5, 20).scale(88, 1, 24), new THREE.MeshLambertMaterial({ color: '#4c4448' }))
+  roast.add(pit)
+  roast.traverse((o) => (o.castShadow = o instanceof THREE.Mesh && !flames.includes(o as (typeof flames)[number])))
+  roast.visible = false
+  scene.add(roast)
+
+  // 手機或顯示卡比較慢時，自動降低解析度，最後才關影子
+  const ratios = [Math.min(window.devicePixelRatio || 1, phone ? 1.6 : 2), 1.25, 1, 0.75]
+  let level = 0
+  let slow = 0
+  let size = { w: 1, h: 1 }
+  const apply = () => {
+    renderer.setPixelRatio(Math.min(ratios[0], ratios[level]))
+    renderer.setSize(size.w, size.h, false)
+  }
+  const watch = (dt: number) => {
+    if (dt > 0.2 || level >= ratios.length - 1) return
+    slow = slow * 0.97 + (dt > 0.027 ? 0.03 : 0)
+    if (slow < 0.6) return
+    slow = 0
+    level++
+    apply()
+    if (level === ratios.length - 1) sun.castShadow = false
+  }
+
+  const at = new THREE.Vector3(400, 0, 0)
+  const v = new THREE.Vector3()
+  const place = () => {
+    camera.position.set(at.x, at.y + 34 + Math.sin(PITCH) * DIST, at.z + Math.cos(PITCH) * DIST)
+    camera.updateMatrixWorld()
+    // 影子的範圍跟著走，對齊格子才不會閃
+    const snap = 8
+    sun.target.position.set(Math.round(at.x / snap) * snap, at.y, Math.round((at.z - 170) / snap) * snap)
+    sun.position.copy(sun.target.position).addScaledVector(SUN, 1.5)
+  }
+
+  return {
+    look(x, y, z, ease) {
+      const half = 330
+      v.set(Math.min(WORLD_W - half, Math.max(half, x)), y, Math.min(110, Math.max(-520, z)) - 85)
+      at.lerp(v, ease)
+      place()
+    },
+    project(x, y, z) {
+      v.set(x, y, z).applyMatrix4(camera.matrixWorldInverse)
+      const depth = -v.z
+      v.applyMatrix4(camera.projectionMatrix)
+      return { x: (v.x + 1) / 2, y: (1 - v.y) / 2, unit: 1 / (2 * depth * Math.tan((FOV / 2) * (Math.PI / 180))), front: depth > 60 }
+    },
+    eye: () => camera.position,
+    center: () => ({ x: at.x, z: at.z, w: SEEN * camera.aspect }),
+    card(w, h, foot, density, ghost = false) {
+      const c = document.createElement('canvas')
+      c.width = w * density
+      c.height = h * density
+      const ctx = c.getContext('2d')!
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      const map = new THREE.CanvasTexture(c)
+      map.colorSpace = THREE.SRGBColorSpace
+      map.magFilter = THREE.NearestFilter
+      map.generateMipmaps = false
+      map.minFilter = THREE.LinearFilter
+      const geo = new THREE.PlaneGeometry(w, h).translate(0, foot - h / 2, 0).scale(1, STRETCH, 1)
+      const mat = new THREE.MeshBasicMaterial({ map, alphaTest: 0.4, color: '#fff4e2' })
+      const mesh = new THREE.Mesh(geo, mat)
+      mesh.castShadow = true
+      scene.add(mesh)
+      cards.add(mesh)
+      // 走到房子或樹後面時，留一個淡淡的影子，看得到自己在哪
+      let behind: THREE.Mesh | null = null
+      if (ghost) {
+        behind = new THREE.Mesh(
+          geo,
+          new THREE.MeshBasicMaterial({ map, alphaTest: 0.4, color: '#8f7cff', transparent: true, opacity: 0.62, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false }),
+        )
+        behind.renderOrder = 4
+        mesh.add(behind)
+      }
+      const line = document.createElement('canvas')
+      line.width = c.width
+      line.height = c.height
+      const pen = line.getContext('2d')!
+      return {
+        ctx,
+        mesh,
+        paint(draw, outline = true) {
+          ctx.setTransform(density, 0, 0, density, 0, 0)
+          ctx.clearRect(0, 0, w, h)
+          ctx.translate(w / 2, foot)
+          draw(ctx)
+          map.needsUpdate = true
+          if (!outline) return
+          // 深色描邊，從背景裡跳出來
+          pen.globalCompositeOperation = 'copy'
+          pen.drawImage(c, 0, 0)
+          pen.globalCompositeOperation = 'source-in'
+          pen.fillStyle = '#2c1c33'
+          pen.fillRect(0, 0, line.width, line.height)
+          ctx.setTransform(1, 0, 0, 1, 0, 0)
+          ctx.globalCompositeOperation = 'destination-over'
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) ctx.drawImage(line, dx * density, dy * density)
+          ctx.globalCompositeOperation = 'source-over'
+        },
+        place: (x, y, z) => mesh.position.set(x, y, z),
+        remove() {
+          scene.remove(mesh)
+          cards.delete(mesh)
+          geo.dispose()
+          map.dispose()
+          mat.dispose()
+          ;(behind?.material as THREE.Material | undefined)?.dispose()
+        },
+      }
+    },
+    star: (i, visible) => (starMeshes[i].visible = visible),
+    snack: (i, visible) => (snackMeshes[i].visible = visible),
+    giant(g) {
+      roast.visible = !!g
+      if (!g) return
+      const now = time.value
+      skin.color.copy(raw[0]).lerp(raw[1], g.progress)
+      char.opacity = 0.15 + 0.75 * g.progress
+      spit.position.y = GIANT_BAR + Math.sin(g.spin * Math.PI) * 9
+      spit.rotation.x = (1 - g.spin) * Math.PI
+      flames.forEach((f, i) => {
+        f.visible = g.progress < 1
+        f.scale.y = 0.8 + 0.4 * Math.sin(now * 9 + i * 1.7)
+      })
+    },
+    resize(w, h) {
+      size = { w, h }
+      camera.aspect = w / h
+      camera.updateProjectionMatrix()
+      apply()
+    },
+    render(now, dt) {
+      watch(dt)
+      // 透視會讓畫面兩側的立牌往外倒，轉回來站直
+      for (const m of cards) m.rotation.z = Math.max(-0.5, Math.min(0.5, ((m.position.x - at.x) / DIST) * Math.sin(PITCH)))
+      time.value = calm ? 0 : now / 1000
+      if (!calm) town.blades.rotation.z = -now / 2600
+      for (const { sprite, s, phase } of smoke) {
+        const t = (now / 5200 + phase) % 1
+        sprite.visible = Math.abs(s.x - at.x) < 1100
+        sprite.position.set(s.x + t * 34 + Math.sin(t * 6 + phase * 9) * 5, s.y + t * 95, s.z)
+        sprite.scale.setScalar(12 + t * 40)
+        sprite.material.opacity = 0.5 * Math.min(1, t * 6) * (1 - t)
+      }
+      starMeshes.forEach((m, i) => {
+        m.rotation.y = calm ? 0.3 : now / 700 + i
+        m.position.y = stars[i][1] + (calm ? 0 : Math.sin(now / 350 + i) * 4)
+      })
+      renderer.render(scene, camera)
+    },
+    destroy() {
+      scene.traverse((o) => {
+        if (!(o instanceof THREE.Mesh || o instanceof THREE.Sprite)) return
+        o.geometry.dispose()
+        const m = o.material as THREE.MeshBasicMaterial
+        m.map?.dispose()
+        m.dispose()
+      })
+      sun.shadow.map?.dispose()
+      renderer.dispose()
+    },
+  }
+}
