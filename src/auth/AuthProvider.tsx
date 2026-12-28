@@ -1,7 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase, type Profile } from '../lib/supabase'
-import { refreshOwnMember, syncGuildMember } from '../lib/discord'
+import { refreshOwnMember, syncGuildMember, type NameSync } from '../lib/discord'
 
 interface AuthState {
   session: Session | null
@@ -11,14 +11,18 @@ interface AuthState {
   signIn: () => Promise<void>
   signOut: () => Promise<void>
   refreshProfile: () => Promise<void>
+  /** 最近一次更新伺服器暱稱的結果；還沒查過時是 null */
+  nameSync: NameSync | null
+  /** 立刻向 Discord 查自己的伺服器暱稱並更新 */
+  syncName: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthState | null>(null)
 
 // 這次開頁面是不是剛從 Discord 登入回來
 const freshLogin = typeof window !== 'undefined' && window.location.search.includes('code=')
-// 每次開啟頁面只更新一次伺服器暱稱
-let refreshedOnOpen = false
+/** 切回頁面時，至少隔這麼久才再查一次伺服器暱稱 */
+const NAME_GAP = 60_000
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
@@ -26,21 +30,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [profileError, setProfileError] = useState<string | null>(null)
 
-  const loadProfile = useCallback(async (userId: string | undefined): Promise<Profile | null> => {
+  const [nameSync, setNameSync] = useState<NameSync | null>(null)
+  const profileRef = useRef<Profile | null>(null)
+  useEffect(() => {
+    profileRef.current = profile
+  }, [profile])
+
+  const loadProfile = useCallback(async (userId: string | undefined): Promise<void> => {
     if (!userId) {
       setProfile(null)
-      return null
+      return
     }
     setProfileError(null)
     const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
     if (error) {
       setProfile(null)
       setProfileError(`讀取帳號資料失敗：${error.message}（請確認已在 Supabase 執行 supabase/migrations 的 SQL）`)
-      return null
+      return
     }
     if (data) {
       setProfile(data as Profile)
-      return data as Profile
+      return
     }
     // 找不到 profile：可能是在建立資料表之前就登入過，嘗試補建
     const { data: created, error: rpcError } = await supabase.rpc('ensure_profile')
@@ -49,25 +59,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfileError(
         `資料庫中沒有你的帳號資料${rpcError ? `（${rpcError.message}）` : ''}。請在 Supabase 執行 supabase/migrations/0003_ensure_profile.sql 後重試。`,
       )
-      return null
+      return
     }
     setProfile(created as Profile)
-    return created as Profile
   }, [])
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data }) => {
       setSession(data.session)
-      const loaded = await loadProfile(data.session?.user.id)
+      await loadProfile(data.session?.user.id)
       setLoading(false)
       // 登入完成後把網址上的 ?code= 清掉
       if (window.location.search.includes('code=')) {
         window.history.replaceState(null, '', window.location.pathname + window.location.hash)
-      }
-      // 每次開啟頁面都在背景更新伺服器暱稱；剛登入的那次由下面的登入同步處理
-      if (loaded && !freshLogin && !refreshedOnOpen) {
-        refreshedOnOpen = true
-        if (await refreshOwnMember(loaded)) await loadProfile(loaded.id)
       }
     })
     const { data: sub } = supabase.auth.onAuthStateChange((event, newSession) => {
@@ -84,6 +88,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe()
   }, [loadProfile])
 
+  const syncName = useCallback(async () => {
+    const current = profileRef.current
+    if (!current) return
+    const result = await refreshOwnMember(current)
+    // 查詢期間登出或換了帳號就不套用
+    if (profileRef.current?.id !== current.id) return
+    setNameSync(result)
+    if (result.profile) setProfile(result.profile)
+  }, [])
+
+  // 開啟頁面時，以及之後每次切回這個頁面時，在背景更新伺服器暱稱
+  const profileId = profile?.id
+  useEffect(() => {
+    if (!profileId) return
+    let last = 0
+    const check = () => {
+      if (document.hidden || Date.now() - last < NAME_GAP) return
+      last = Date.now()
+      void syncName()
+    }
+    // 延後一拍，避免開發模式的重複掛載查兩次
+    const timer = setTimeout(check, 0)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [profileId, syncName])
+
   const signIn = async () => {
     await supabase.auth.signInWithOAuth({
       provider: 'discord',
@@ -98,14 +131,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = async () => {
     await supabase.auth.signOut()
     setProfile(null)
+    setNameSync(null)
   }
 
-  const refreshProfile = async () => {
-    await loadProfile(session?.user.id)
-  }
+  const refreshProfile = () => loadProfile(session?.user.id)
 
   return (
-    <AuthContext.Provider value={{ session, profile, loading, profileError, signIn, signOut, refreshProfile }}>
+    <AuthContext.Provider value={{ session, profile, loading, profileError, signIn, signOut, refreshProfile, nameSync, syncName }}>
       {children}
     </AuthContext.Provider>
   )

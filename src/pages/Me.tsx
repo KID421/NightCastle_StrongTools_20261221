@@ -9,6 +9,7 @@ import {
   FolderKanban,
   LogOut,
   Package,
+  RefreshCw,
   Vote,
   Wallet,
 } from 'lucide-react'
@@ -44,7 +45,8 @@ const longDate = (iso: string) => new Date(iso).toLocaleDateString('zh-TW', { da
 
 /** 個人頁面：自己的帳號資訊、夜幣、參與紀錄；夥伴另外看得到手上的工作 */
 export default function Me() {
-  const { profile, session, signOut } = useAuth()
+  const { profile, session, signOut, nameSync, syncName } = useAuth()
+  const [syncing, setSyncing] = useState(false)
   const { balance, error: coinError } = useCoinBalance(profile?.id)
   const street = useStreetStats(profile?.id)
   const { looks } = useStreetLooks()
@@ -227,8 +229,24 @@ export default function Me() {
             <dd>{synced ? `${longDate(synced)}同步` : '尚未同步'}</dd>
           </dl>
           <p className="muted small-text">
-            名字和頭像來自 Discord，每次開啟網站都會更新成你在夜城伺服器的最新暱稱。Email 只有你自己在這裡看得到。
+            名字和頭像來自 Discord，每次開啟網站或切回這個頁面都會更新成你在夜城伺服器的最新暱稱。Email 只有你自己在這裡看得到。
           </p>
+          {nameSync && (
+            <p className={nameSync.ok ? 'small-text' : 'error small-text'} role="status">
+              {nameSync.message}
+            </p>
+          )}
+          <button
+            className="ghost small me-logout"
+            disabled={syncing}
+            onClick={async () => {
+              setSyncing(true)
+              await syncName()
+              setSyncing(false)
+            }}
+          >
+            <RefreshCw size={14} /> {syncing ? '更新中…' : '立即更新名稱'}
+          </button>{' '}
           <button className="ghost small me-logout" onClick={signOut}>
             <LogOut size={14} /> 登出
           </button>
