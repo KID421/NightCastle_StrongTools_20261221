@@ -722,20 +722,6 @@ table.members { table-layout: fixed; }
 .public-submit { width: 100%; padding: 0.85rem; font-size: 1.05rem; background: var(--pc, var(--accent)); }
 .public-submit:hover { filter: brightness(1.08); background: var(--pc, var(--accent)); }
 .as-button { display: block; text-align: center; color: #fff; border-radius: 10px; font-weight: 600; }
-.ticket-card { max-width: 420px; margin: 1.5rem auto 0; background: var(--panel); border: 1px solid var(--line-2); border-radius: 20px; box-shadow: var(--shadow-pop); overflow: hidden; }
-.ticket-head { padding: 1.4rem 1.5rem 1.2rem; display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start; background: linear-gradient(135deg, color-mix(in srgb, var(--pc, #8b7bff) 22%, transparent), transparent 75%); }
-.ticket-head h1 { margin: 0; font-size: 1.45rem; }
-.ticket-head .project-meta { color: var(--muted); }
-.ticket-cut { height: 0; border-top: 2px dashed var(--line-2); margin: 0 1rem; position: relative; }
-.ticket-cut::before, .ticket-cut::after { content: ''; position: absolute; top: -12px; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); }
-.ticket-cut::before { left: -28px; }
-.ticket-cut::after { right: -28px; }
-.ticket-body { padding: 1.2rem 1.5rem 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
-.ticket-body dl { display: grid; grid-template-columns: auto 1fr; gap: 0.4rem 1rem; margin: 0; }
-.ticket-body dt { color: var(--muted); font-size: 0.85rem; }
-.ticket-body dd { margin: 0; font-weight: 500; }
-.ticket-qr { width: 100%; max-width: 260px; align-self: center; border-radius: 12px; background: #fff; padding: 10px; }
-.ticket-done { display: flex; align-items: center; justify-content: center; gap: 0.4rem; color: var(--pos); font-weight: 600; margin: 0.5rem 0; }
 .ticket-pending { display: flex; flex-direction: column; gap: 0.75rem; }
 .ticket-pending p { margin: 0; display: flex; gap: 0.4rem; color: var(--warn); font-size: 0.9rem; }
 .ticket-staff { border-top: 1px solid var(--line); padding-top: 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
@@ -1340,7 +1326,11 @@ a.site-card:hover { transform: translateY(-3px); border-color: var(--line-2); }
 .my-reg-top { display: flex; gap: 0.4rem; }
 .my-reg h2 { margin: 0; font-size: 1.25rem; }
 .my-reg .project-meta { color: var(--muted); }
-.my-reg-line { margin: 0; overflow-wrap: anywhere; }
+.my-reg-facts { display: grid; grid-template-columns: auto 1fr; gap: 0.4rem 1rem; margin: 0.2rem 0; }
+.my-reg-facts dt { color: var(--muted); font-size: 0.85rem; }
+.my-reg-facts dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.my-reg-qr, .my-reg-qr:hover { align-self: center; width: 100%; max-width: 260px; padding: 10px; border: 0; border-radius: 12px; background: #fff; }
+.my-reg-qr img { display: block; width: 100%; }
 .my-reg-note { margin: 0; font-size: 0.92rem; color: var(--muted); }
 .reg-groups { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; margin-bottom: 0.75rem; }
 .reg-answers { color: var(--text); }
@@ -1360,8 +1350,10 @@ a.site-card:hover { transform: translateY(-3px); border-color: var(--line-2); }
 .my-reg-device { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; border-top: 1px solid var(--line); padding-top: 0.6rem; }
 .my-regs-past summary, .my-regs-help summary { cursor: pointer; color: var(--muted); }
 .my-regs-past ul { list-style: none; margin: 0.6rem 0 0; padding: 0; }
-.my-regs-past li { display: flex; align-items: center; gap: 0.75rem; padding: 0.7rem 0; border-bottom: 1px solid var(--line); }
-.my-regs-past li a { flex: 1; min-width: 0; display: flex; flex-direction: column; color: var(--text); }
+.my-regs-past li { padding: 0.7rem 0; border-bottom: 1px solid var(--line); }
+.my-regs-past li summary { display: flex; align-items: center; gap: 0.75rem; }
+.my-regs-past li .my-reg { margin-top: 0.7rem; }
+.my-regs-past-name { flex: 1; min-width: 0; display: flex; flex-direction: column; color: var(--text); }
 .my-qr-backdrop { align-items: center; padding: 1rem; }
 .my-qr { text-align: center; align-items: stretch; }
 .my-qr img { width: 100%; max-width: 340px; align-self: center; background: #fff; border-radius: 12px; padding: 10px; }

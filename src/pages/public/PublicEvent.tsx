@@ -196,17 +196,17 @@ export default function PublicEvent() {
       })
       if (invError) {
         setBusy(false)
-        setError(`${invError.message}（報名已保留，可在票券頁修改發票資訊）`)
-        return navigate(`/r/${r.token}`)
+        setError(`${invError.message}（報名已保留，可在「我的報名」修改發票資訊）`)
+        return navigate('/my')
       }
     }
-    if (r.status === 'free' || r.status === 'waitlist' || ev.pay_method === 'transfer') return navigate(`/r/${r.token}`)
+    if (r.status === 'free' || r.status === 'waitlist' || ev.pay_method === 'transfer') return navigate('/my')
     try {
       await goToPayment(r.token)
     } catch (err) {
       setBusy(false)
       setError((err as Error).message)
-      navigate(`/r/${r.token}`)
+      navigate('/my')
     }
   }
 

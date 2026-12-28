@@ -1,19 +1,17 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import { Link, useNavigationType } from 'react-router-dom'
-import QRCode from 'qrcode'
-import { CalendarDays, CheckCircle2, Clock, LogOut, QrCode, RefreshCw, Ticket } from 'lucide-react'
+import { CalendarDays, LogOut, RefreshCw, Ticket } from 'lucide-react'
 import { isStaff, supabase } from '../../lib/supabase'
 import { useAuth } from '../../auth/AuthProvider'
 import { colorHex } from '../../lib/colors'
-import { twd, ymd } from '../../lib/date'
+import { ymd } from '../../lib/date'
 import { projectDates } from '../../lib/projects'
-import { goToPayment, ticketBadge, ticketUrl, type TicketData } from '../../lib/registration'
+import { ticketBadge, type TicketData } from '../../lib/registration'
 import { deviceTickets, removeDeviceTicket } from '../../lib/myRegs'
 import { useUI } from '../../lib/ui'
-import PayInfoList from '../../components/PayInfoList'
 import type { SiteData, SiteEvent } from './SiteCards'
 import EventPlace from '../../components/EventPlace'
-import RegInfo from '../../components/RegInfo'
+import RegCard from '../../components/RegCard'
 
 interface MyReg extends TicketData {
   token: string
@@ -23,30 +21,19 @@ interface MyReg extends TicketData {
   mine: boolean
 }
 
-const fmt = (iso: string) =>
-  new Date(iso).toLocaleString('zh-TW', {
-    month: 'numeric',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  })
-
 const live = (r: MyReg) => ['paid', 'free', 'pending', 'waitlist'].includes(r.status)
-const valid = (r: MyReg) => r.status === 'paid' || r.status === 'free'
 
 /** 要付款的排最前面，其餘照活動日期，未定日期的放最後 */
 const byUrgency = (a: MyReg, b: MyReg) =>
   Number(b.status === 'pending') - Number(a.status === 'pending') ||
   (a.starts_on ?? '9999').localeCompare(b.starts_on ?? '9999')
 
-/** 報名者專區：自己所有報名的狀態、付款與入場 QR Code */
+/** 報名者專區：自己所有報名的狀態、付款、入場 QR Code、發票都在這一頁 */
 export default function MyRegistrations() {
   const { session, profile, guestLimited, loading, signIn, signOut } = useAuth()
   const [regs, setRegs] = useState<MyReg[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
-  const [qrFor, setQrFor] = useState<MyReg | null>(null)
   const userId = session?.user.id
 
   useEffect(() => {
@@ -78,6 +65,18 @@ export default function MyRegistrations() {
     document.addEventListener('visibilitychange', onShow)
     return () => document.removeEventListener('visibilitychange', onShow)
   }, [load])
+
+  // 剛從綠界回來時，付款通知可能晚幾秒到：有待付款的報名就每 3 秒更新一次，最多 1 分鐘
+  const awaitingPay = Boolean(regs?.some((r) => r.status === 'pending' && !r.transfer))
+  useEffect(() => {
+    if (!awaitingPay) return
+    let n = 0
+    const id = setInterval(() => {
+      if (++n > 20) return clearInterval(id)
+      void load()
+    }, 3000)
+    return () => clearInterval(id)
+  }, [awaitingPay, load])
 
   // 一般成員登入後停在這一頁，所以把能報名的活動也列出來
   const [events, setEvents] = useState<SiteEvent[]>([])
@@ -161,7 +160,9 @@ export default function MyRegistrations() {
         )}
 
         {current.map((r) => (
-          <RegCard key={r.token} r={r} signedIn={Boolean(session)} today={today} onQr={() => setQrFor(r)} onChange={load} />
+          <RegCard key={r.token} token={r.token} t={r} onChange={load}>
+            <DeviceRow r={r} signedIn={Boolean(session)} onChange={load} />
+          </RegCard>
         ))}
 
         {canRegister.length > 0 && (
@@ -199,15 +200,22 @@ export default function MyRegistrations() {
                 const st = ticketBadge(r)
                 return (
                   <li key={r.token}>
-                    <Link to={`/r/${r.token}`}>
-                      <strong>{r.event}</strong>
-                      <small className="muted">
-                        {projectDates(r)} · {r.ticket} · {r.name}
-                      </small>
-                    </Link>
-                    <span className={`tag ${r.checked_in_at ? 'pos' : st.tone}`}>
-                      {r.checked_in_at ? '已參加' : st.label}
-                    </span>
+                    <details>
+                      <summary>
+                        <span className="my-regs-past-name">
+                          <strong>{r.event}</strong>
+                          <small className="muted">
+                            {projectDates(r)} · {r.ticket} · {r.name}
+                          </small>
+                        </span>
+                        <span className={`tag ${r.checked_in_at ? 'pos' : st.tone}`}>
+                          {r.checked_in_at ? '已參加' : st.label}
+                        </span>
+                      </summary>
+                      <RegCard token={r.token} t={r} onChange={load}>
+                        <DeviceRow r={r} signedIn={Boolean(session)} onChange={load} />
+                      </RegCard>
+                    </details>
                   </li>
                 )
               })}
@@ -223,46 +231,24 @@ export default function MyRegistrations() {
           </p>
         </details>
       </div>
-      {qrFor && <QrDialog r={qrFor} onClose={() => setQrFor(null)} />}
     </main>
   )
 }
 
-function RegCard({
-  r,
-  signedIn,
-  today,
-  onQr,
-  onChange,
-}: {
-  r: MyReg
-  signedIn: boolean
-  today: string
-  onQr: () => void
-  onChange: () => Promise<void>
-}) {
+/** 只存在這台裝置的票：加到帳號，或從這台裝置移除 */
+function DeviceRow({ r, signedIn, onChange }: { r: MyReg; signedIn: boolean; onChange: () => Promise<void> }) {
   const { confirm } = useUI()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const st = ticketBadge(r)
-  const isToday = Boolean(r.starts_on && r.starts_on <= today && today <= (r.ends_on ?? r.starts_on))
+  if (r.mine) return null
 
-  const run = async (fn: () => Promise<void>) => {
+  const claim = async () => {
     setBusy(true)
-    setError(null)
-    try {
-      await fn()
-    } catch (e) {
-      setError((e as Error).message)
-    }
+    const { error } = await supabase.rpc('claim_registration', { p_token: r.token })
+    setError(error?.message ?? null)
+    if (!error) await onChange()
     setBusy(false)
   }
-  const claim = () =>
-    run(async () => {
-      const { error } = await supabase.rpc('claim_registration', { p_token: r.token })
-      if (error) throw new Error(error.message)
-      await onChange()
-    })
   const forget = async () => {
     const ok = await confirm({
       title: '從這台裝置移除這張票？',
@@ -273,126 +259,20 @@ function RegCard({
     removeDeviceTicket(r.token)
     void onChange()
   }
-
   return (
-    <article className="panel my-reg" style={{ '--pc': colorHex(r.color) } as CSSProperties}>
-      <div className="my-reg-top">
-        <span className={`tag ${st.tone}`}>{st.label}</span>
-        {isToday && <span className="tag accent">今天</span>}
-      </div>
-      <h2>
-        {r.event_page && r.slug ? (
-          <Link to={`/e/${r.slug}`} className="place-link">
-            {r.event}
-          </Link>
-        ) : (
-          r.event
-        )}
-      </h2>
-      <div className="project-meta">
-        <span>
-          <CalendarDays size={14} /> {projectDates(r)}
-        </span>
-        <EventPlace location={r.location} url={r.location_url} size={14} />
-      </div>
-      <p className="my-reg-line">
-        {r.name} · {r.ticket} · {r.amount ? twd(r.amount) : '免費'}
-      </p>
-
-      {r.status === 'waitlist' && (
-        <p className="my-reg-note">
-          <Clock size={15} /> 候補第 {r.waitlist_position ?? '?'} 位。有名額時主辦會聯絡你，這裡也會出現付款按鈕。
-        </p>
-      )}
-      {r.status === 'pending' && r.pay_info && (
-        <div className="ticket-pending pay-info">
-          <PayInfoList info={r.pay_info} />
-          <p className="muted small-text">入帳後可能要等幾分鐘才會更新。</p>
-        </div>
-      )}
-      {r.status === 'pending' && r.transfer?.reported_at && (
-        <p className="my-reg-note">
-          <Clock size={15} /> 已回報匯款（末 5 碼 {r.transfer.last5}），主辦確認收到後就報名成功。
-        </p>
-      )}
-      {r.status === 'pending' && !r.pay_info && !r.transfer?.reported_at && r.pay_before && (
-        <p className="my-reg-note warn">
-          <Clock size={15} /> {r.promoted && '你已從候補遞補成功！'}請在 {fmt(r.pay_before)} 前完成付款，逾時名額會釋出。
-        </p>
-      )}
-      {r.checked_in_at && (
-        <p className="my-reg-note pos">
-          <CheckCircle2 size={15} /> 已於 {fmt(r.checked_in_at)} 完成報到
-        </p>
-      )}
-
-      {live(r) && <RegInfo notice={r.notice} answers={r.answers} />}
-
-      <div className="my-reg-actions">
-        {r.status === 'pending' && r.transfer && !r.transfer.reported_at && (
-          <Link to={`/r/${r.token}`} className="button-like my-reg-main">
-            查看匯款帳戶並回報
-          </Link>
-        )}
-        {r.status === 'pending' && !r.pay_info && !r.transfer && (
-          <button className="my-reg-main" disabled={busy} onClick={() => run(() => goToPayment(r.token))}>
-            {busy ? '請稍候…' : `前往付款 ${twd(r.amount)}`}
+    <>
+      <div className="my-reg-device small-text">
+        <span className="muted">這張票只存在這台裝置</span>
+        {signedIn && (
+          <button className="link-button small-text" disabled={busy} onClick={claim}>
+            加到我的帳號
           </button>
         )}
-        {valid(r) && !r.checked_in_at && (
-          <button className="my-reg-main" onClick={onQr}>
-            <QrCode size={17} /> 出示入場 QR Code
-          </button>
-        )}
-        <Link to={`/r/${r.token}`} className="link">
-          票券與發票明細
-        </Link>
-        {r.event_page && r.slug && (
-          <Link to={`/e/${r.slug}`} className="link">
-            活動報名頁
-          </Link>
-        )}
-      </div>
-      {!r.mine && (
-        <div className="my-reg-device small-text">
-          <span className="muted">這張票只存在這台裝置</span>
-          {signedIn && (
-            <button className="link-button small-text" disabled={busy} onClick={claim}>
-              加到我的帳號
-            </button>
-          )}
-          <button className="link-button small-text" onClick={forget}>
-            從這台裝置移除
-          </button>
-        </div>
-      )}
-      {error && <p className="error">{error}</p>}
-    </article>
-  )
-}
-
-function QrDialog({ r, onClose }: { r: MyReg; onClose: () => void }) {
-  const [qr, setQr] = useState('')
-  useEffect(() => {
-    QRCode.toDataURL(ticketUrl(r.token), { margin: 1, width: 640, errorCorrectionLevel: 'M' }).then(setQr)
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [r.token, onClose])
-  return (
-    <div className="modal-backdrop my-qr-backdrop" onClick={onClose}>
-      <div className="modal my-qr" role="dialog" aria-modal="true" aria-label="入場 QR Code" onClick={(e) => e.stopPropagation()}>
-        <strong>{r.event}</strong>
-        {qr && <img src={qr} alt="報到用 QR Code" />}
-        <div>
-          <strong className="my-qr-name">{r.name}</strong>
-          <span className="muted">{r.ticket}</span>
-        </div>
-        <p className="muted small-text">報到時請把螢幕調亮。會場收訊可能不好，建議先截圖。</p>
-        <button autoFocus onClick={onClose}>
-          關閉
+        <button className="link-button small-text" onClick={forget}>
+          從這台裝置移除
         </button>
       </div>
-    </div>
+      {error && <p className="error">{error}</p>}
+    </>
   )
 }
