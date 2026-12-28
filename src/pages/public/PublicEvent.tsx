@@ -119,7 +119,8 @@ export default function PublicEvent() {
       const first = open.find((t) => t.id === draft?.ticket) ?? open[0]
       if (first) setTicket(first.id)
     })
-  }, [slug, draft])
+    // 匯款帳戶登入後才讀得到（0074），所以登入狀態改變時要重讀
+  }, [slug, draft, userId])
 
   if (missing) {
     return (
