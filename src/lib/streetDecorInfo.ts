@@ -44,6 +44,13 @@ export const decorInfo: Record<string, DecorInfo> = {
     size: [52, 48, 112],
     say: (r) => (r >= 9500 ? `${(r * 10).toLocaleString('zh-TW')} 分！破紀錄！` : r < 800 ? '第一關就輸了……再來一次！' : `GAME OVER　${(r * 10).toLocaleString('zh-TW')} 分`),
   },
+  helper: {
+    verb: '💬 跟小腸腸聊天',
+    sound: 'open',
+    bits: ['❤️', '✨', '🎵'],
+    size: [34, 30, 92],
+    say: pick(['嘿嘿，好舒服', '看我的！左三圈，右三圈', '烤架上學來的舞步', '最喜歡你了！', '夜城的事都可以問我']),
+  },
   penguin: {
     verb: '🐧 跟企鵝打招呼',
     sound: 'penguin',

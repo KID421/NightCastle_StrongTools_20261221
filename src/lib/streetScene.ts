@@ -189,9 +189,10 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
   }
 
   const at = new THREE.Vector3(400, 0, 0)
+  let zoom = 1 // 鏡頭拉遠幾倍；走到高塔前面才看得到塔頂
   const v = new THREE.Vector3()
   const place = () => {
-    camera.position.set(at.x, at.y + 34 + Math.sin(PITCH) * DIST, at.z + Math.cos(PITCH) * DIST)
+    camera.position.set(at.x, at.y + 34 + Math.sin(PITCH) * DIST * zoom, at.z + Math.cos(PITCH) * DIST * zoom)
     camera.updateMatrixWorld()
     // 影子的範圍跟著走，對齊格子才不會閃
     const snap = 8
@@ -204,12 +205,19 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
       const half = 330
       // 走到大樓前面時鏡頭往上抬，看得到屋頂
       let lift = 0
+      let far = 1
       for (const k of HOME_KEYS) {
         const h = homes[k]
-        if (z > h.z) lift = Math.max(lift, 74 * Math.min(1, Math.max(0, (h.w / 2 + 190 - Math.abs(x - h.x)) / 150)) * Math.min(1, Math.max(0, (h.z + 330 - z) / 130)))
+        if (z <= h.z) continue
+        const near = Math.min(1, Math.max(0, (h.w / 2 + 190 - Math.abs(x - h.x)) / 150)) * Math.min(1, Math.max(0, (h.z + 330 - z) / 130))
+        lift = Math.max(lift, h.view.lift * near)
+        far = Math.max(far, 1 + (h.view.zoom - 1) * near)
       }
       v.set(Math.min(WORLD_W - half, Math.max(half, x)), y + lift, Math.min(EDGE.z1 - 105, Math.max(-520, z)) - 85)
       at.lerp(v, ease)
+      zoom += (far - zoom) * ease
+      fog.near = DIST * zoom * 0.95
+      fog.far = DIST * zoom * 1.85
       place()
     },
     project(x, y, z) {
@@ -219,7 +227,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
       return { x: (v.x + 1) / 2, y: (1 - v.y) / 2, unit: 1 / (2 * depth * Math.tan((FOV / 2) * (Math.PI / 180))), front: depth > 60 }
     },
     eye: () => camera.position,
-    center: () => ({ x: at.x, z: at.z, w: SEEN * camera.aspect }),
+    center: () => ({ x: at.x, z: at.z, w: SEEN * zoom * camera.aspect }),
     card(w, h, foot, density, { ghost = false, shadow = true } = {}) {
       const c = document.createElement('canvas')
       c.width = w * density
@@ -346,7 +354,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
       watch(dt)
       town.moveHomes(calm ? 0 : now, calm ? 0 : Math.min(dt, 0.1), me)
       // 透視會讓畫面兩側的立牌往外倒，轉回來站直
-      for (const m of cards) m.rotation.z = Math.max(-0.5, Math.min(0.5, ((m.position.x - at.x) / DIST) * Math.sin(PITCH)))
+      for (const m of cards) m.rotation.z = Math.max(-0.5, Math.min(0.5, ((m.position.x - at.x) / (DIST * zoom)) * Math.sin(PITCH)))
       time.value = calm ? 0 : now / 1000
       if (!calm) {
         town.blades.rotation.z = -now / 2600

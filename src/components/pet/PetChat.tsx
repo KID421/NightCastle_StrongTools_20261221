@@ -25,6 +25,7 @@ export default function PetChat({
   onClose,
   onThinking,
   onAnswer,
+  as,
 }: {
   open: boolean
   /** 寵物中央的 x，視窗會對齊牠 */
@@ -33,8 +34,11 @@ export default function PetChat({
   onClose: () => void
   onThinking: (thinking: boolean) => void
   onAnswer: (text: string) => void
+  /** 固定的名字，不能改；街道上的小腸腸用 */
+  as?: string
 }) {
-  const { name } = usePetPrefs()
+  const own = usePetPrefs().name
+  const name = as ?? own
   const [conversation] = useState(currentConversation)
   const [list, setList] = useState<Turn[]>([])
   const { usage, error: usageError, reload } = useAiUsage(open)
@@ -142,9 +146,11 @@ export default function PetChat({
         ) : (
           <>
             <strong>{name}</strong>
-            <button className="icon-btn" title="改名字" aria-label="改名字" onClick={() => setRenaming(true)}>
-              <Pencil size={14} />
-            </button>
+            {!as && (
+              <button className="icon-btn" title="改名字" aria-label="改名字" onClick={() => setRenaming(true)}>
+                <Pencil size={14} />
+              </button>
+            )}
           </>
         )}
         <span style={{ flex: 1 }} />

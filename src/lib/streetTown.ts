@@ -180,7 +180,7 @@ function mosaic() {
 /** 河面：兩層流動的波紋、反光與岸邊的白沫 */
 function waterMaterial(time: { value: number }, fog: THREE.Fog) {
   return new THREE.ShaderMaterial({
-    uniforms: { uTime: time, uFog: { value: fog.color }, uNear: { value: fog.near }, uFar: { value: fog.far } },
+    uniforms: { uTime: time, uFog: { value: fog.color }, uNear: { get value() { return fog.near } }, uFar: { get value() { return fog.far } } },
     vertexShader: `varying vec2 vAt; varying float vDepth;
       void main() {
         vec4 w = modelMatrix * vec4(position, 1.0);
@@ -408,7 +408,7 @@ function house(k: Kit, scene: THREE.Scene, h: House, r: () => number, smoke: Chi
         windowAt(k, r, s * w * 0.37, 34, 2, 26, 28)
       }
     } else {
-      doorAt(k, 0, 2, 34, 56, h.kind === 'workshop' ? '#2f7a72' : '#94503a')
+      doorAt(k, 0, 2, 34, 56, '#94503a')
       for (const s of [-1, 1]) windowAt(k, r, s * w * 0.31, 34, 2, 38, 34, shutter, true)
     }
 

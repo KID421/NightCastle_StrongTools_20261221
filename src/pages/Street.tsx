@@ -17,6 +17,8 @@ import { playSound, useAudioUnlock, useStreetSounds, type StreetSound } from '..
 import { createStreetAudio, type StreetAudio } from '../lib/streetAudio'
 import { useStreetChat, type ChatLine } from '../lib/streetChat'
 import { useStreetSpots, type StreetSpot } from '../lib/streetSpots'
+import { HELPER } from '../lib/streetZones'
+import '../components/pet/pet.css'
 import { freeKeys } from '../lib/streetKeys'
 import SoundBoard from '../components/SoundBoard'
 import StreetChat from '../components/StreetChat'
@@ -27,6 +29,7 @@ import UpdateBanner from '../components/UpdateBanner'
 import { HudTop, StreetHud, useMedia } from '../components/StreetTouch'
 import { createStreet, parseMove, COMBO_MS, EMOTES, FEAST_COMBO, STAR_TOTAL, type Decor, type Dir, type Person, type Street as Game } from '../lib/street'
 
+const PetChat = lazy(() => import('../components/pet/PetChat'))
 const StreetSpotPanel = lazy(() => import('../components/StreetSpotPanel'))
 
 type Way = 'left' | 'right' | 'up' | 'down'
@@ -44,6 +47,9 @@ const keyMap: Record<string, Way | 'jump'> = {
 
 const POKE_GAP = 900 // 和裝飾互動，最多多久一次
 const SOUND_GAP = 250 // 連打時最多每 0.25 秒送一次，合併期間按的次數
+
+/** AI 的回答帶有 Markdown 符號，放進頭上的泡泡前先拿掉 */
+const plain = (text: string) => text.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*#`>_]/g, '').replace(/\s+/g, ' ').trim()
 
 /** 夜城街道：2.5D 小鎮，看得到其他在線成員走動。整頁都是遊戲，不放在 Layout 裡 */
 export default function Street() {
@@ -83,6 +89,7 @@ export default function Street() {
   const [atDecor, setAtDecor] = useState<Decor | null>(null) // 站在誰的裝飾旁邊
   const [reading, setReading] = useState<string | null>(null) // 打開哪個佈告欄
   const [editing, setEditing] = useState<StreetSpot | 'new' | null>(null)
+  const [helping, setHelping] = useState(false) // 正在和小腸腸聊天
   const [menu, setMenu] = useState(false)
   const [chatting, setChatting] = useState(false)
   const [unread, setUnread] = useState(0)
@@ -374,12 +381,20 @@ export default function Street() {
   }
   // 和裝飾互動：街上的人看到同一個結果。被禁聲的人自己玩得到，但不會打擾別人
   const pokedAt = useRef(-Infinity)
-  const poke = () => {
-    if (!atDecor || performance.now() - pokedAt.current < POKE_GAP) return
+  const pokeAt = (id: string) => {
+    if (performance.now() - pokedAt.current < POKE_GAP) return
     pokedAt.current = performance.now()
     const r = Math.floor(Math.random() * 10000)
-    game.current?.poke(atDecor.id, r)
-    if (!muted.current.has(me)) void channel.current?.send({ type: 'broadcast', event: 'poke', payload: { id: me, d: atDecor.id, r } })
+    game.current?.poke(id, r)
+    if (!muted.current.has(me)) void channel.current?.send({ type: 'broadcast', event: 'poke', payload: { id: me, d: id, r } })
+  }
+  const poke = () => {
+    if (!atDecor) return
+    if (atDecor.id !== HELPER.id) return pokeAt(atDecor.id)
+    stop.current()
+    audio.current?.play('open')
+    setChatting(false)
+    setHelping(true)
   }
   const use = () => (near ? game.current?.roast() : spot ? look() : poke())
   const openChat = (open: boolean) => {
@@ -618,6 +633,20 @@ export default function Street() {
 
       {/* 要打字的視窗放在外面：手機直拿時畫面是轉過的，鍵盤不會跟著轉 */}
       {touch && talk}
+      {helping && (
+        <Suspense fallback={null}>
+          <PetChat
+            open
+            as={HELPER.label}
+            // 電腦上靠右邊，才不會蓋住自己和小腸腸
+            anchor={window.innerWidth * (touch ? 0.5 : 0.75)}
+            onAct={() => pokeAt(HELPER.id)}
+            onClose={() => setHelping(false)}
+            onThinking={(on) => on && game.current?.tell('讓我想想……')}
+            onAnswer={(text) => game.current?.tell(plain(text))}
+          />
+        </Suspense>
+      )}
       {editing && (
         <StreetSpotForm
           spot={editing === 'new' ? null : editing}

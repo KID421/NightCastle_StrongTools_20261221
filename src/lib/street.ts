@@ -5,7 +5,7 @@ import { decorInfo, hasDecorModel } from './streetDecorInfo'
 import { drawSausage, SAUSAGE_FACE } from './streetLooks'
 import { drawBanner, drawGiantLabel, drawHat, drawMood, TURN_GAP, type LiveEvent } from './streetEvent'
 import { allSolids, EDGE, GIANT, grills, ground, placeDecors, RIVER, setBoards, setDecorSolids, snacks, standing, stars, surface, walk, WORLD_W } from './streetWorld'
-import { BOARD, HOME_KEYS, homes, placeSpots, zones, ZONE_KEYS, type Placed, type ZoneSpot } from './streetZones'
+import { BOARD, HELPER, HOME_KEYS, homes, placeSpots, zones, ZONE_KEYS, type Placed, type ZoneSpot } from './streetZones'
 import type { Sfx } from './streetAudio'
 
 const VIEW_H = 420 // 疊在畫面上的文字用這個高度計算
@@ -222,6 +222,8 @@ export interface Street {
   setDecors: (decors: Decor[]) => void
   /** 和某個人的裝飾互動；r 是 0–9999 的隨機數，決定結果 */
   poke: (owner: string, r: number) => void
+  /** 讓小腸腸說話；只有自己看得到 */
+  tell: (text: string) => void
   /** 自己現在站在哪裡 */
   position: () => number
   resetStars: () => void
@@ -1012,7 +1014,7 @@ export function createStreet(
       const old = new Map(decors.map((d) => [d.decor.id, d]))
       for (const d of decors) d.model.remove()
       // 大樓門口的動物位置固定
-      const pets = HOME_KEYS.flatMap((k) => homes[k].pets.map((p) => ({ decor: p, x: p.x, y: ground(p.x, p.z), z: p.z })))
+      const pets = [HELPER, ...HOME_KEYS.flatMap((k) => homes[k].pets)].map((p) => ({ decor: p, x: p.x, y: ground(p.x, p.z), z: p.z }))
       decors = [...placeDecors(known), ...pets].flatMap((p) => {
         const model = scene.decor(p.decor.code, p.x, p.y, p.z)
         const was = old.get(p.decor.id)
@@ -1028,6 +1030,12 @@ export function createStreet(
       d.words = wrap(say(r))
       // 太遠的聽不到
       if (Math.hypot(d.x - mine.x, d.z - mine.z) < 700) on.sound(sound)
+    },
+    tell(text) {
+      const d = decors.find((x) => x.decor.id === HELPER.id)
+      if (!d) return
+      d.pokedAt = performance.now()
+      d.words = wrap(text)
     },
     position: () => Math.round(mine.x),
     resetStars() {

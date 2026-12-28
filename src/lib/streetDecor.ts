@@ -263,6 +263,46 @@ export function createDecors(mats: Materials) {
       },
     },
 
+    helper: {
+      build(g) {
+        const [meat, dark, ink, white, blush, gold] = ['#e8714f', '#b5452c', '#33181a', '#ffffff', '#ff9d8a', '#ffd24a']
+        const body = part(g, 'body', 0, 0, 0)
+        lump(body, [
+          [meat, new THREE.CapsuleGeometry(18, 40, 8, 22), 0, 46, 0],
+          // 兩端的結
+          [dark, new THREE.ConeGeometry(6, 10, 8), 0, 87, 0, [Math.PI, 0, 0]],
+          [dark, ball(4, 1, 0.8, 1), 0, 83, 0],
+          // 炭烤的痕跡
+          ...[26, 36].map((y): Parameters<typeof lump>[1][number] => [dark, new THREE.TorusGeometry(18, 1.6, 6, 18, 1.7), 0, y, 0, [Math.PI / 2, 0.75, 0.2]]),
+          ...[-1, 1].flatMap((s): Parameters<typeof lump>[1] => [
+            [ink, ball(3.4, 0.9, 1.35, 0.6), s * 7, 62, 16.6],
+            [white, ball(1.2), s * 7 + 1, 64, 18.3],
+            [blush, ball(3.2, 1.3, 0.7, 0.4), s * 12, 55, 13.6],
+            [meat, new THREE.CapsuleGeometry(4.6, 9, 4, 10), s * 7.5, 9, 1],
+            [dark, ball(6, 1, 0.55, 1.4), s * 7.5, 3.4, 4],
+          ]),
+          [ink, new THREE.TorusGeometry(4.4, 1.1, 6, 14, Math.PI), 0, 56, 17.6, [0, 0, Math.PI]],
+          // 領巾，別著金色的扣子
+          ['#6a5ae0', new THREE.TorusGeometry(18.4, 2.8, 8, 26), 0, 45, 0, [Math.PI / 2, 0, 0]],
+          ['#6a5ae0', new THREE.ConeGeometry(8, 15, 4), 0, 37, 18.6, [Math.PI, Math.PI / 4, 0]],
+          [gold, ball(3.6), 0, 40, 23],
+        ])
+        for (const [name, s] of [['left', -1], ['right', 1]] as const)
+          lump(part(body, name, s * 17, 48, 2), [
+            [meat, new THREE.CapsuleGeometry(4, 13, 4, 10), s * 7, 5, 0, [0, 0, -s * 0.95]],
+            [meat, ball(5.4), s * 14, 10, 0],
+          ])
+      },
+      move(_, p, now, age) {
+        const e = energy(age, 2600)
+        // 平常揮手，互動時跳舞
+        p('left').rotation.z = Math.sin(now / 600) * 0.12 - Math.sin(age / 120) * 0.8 * e
+        p('right').rotation.z = 0.35 + Math.sin(now / 210) * 0.38 + Math.sin(age / 120) * 0.6 * e
+        p('body').rotation.set(0, Math.sin(age / 210) * 0.7 * e, Math.sin(now / 820) * 0.05 + Math.sin(age / 150) * 0.16 * e)
+        p('body').position.y = Math.abs(Math.sin(now / 640)) * 2.5 + Math.abs(Math.sin(age / 150)) * 13 * e
+      },
+    },
+
     penguin: {
       build(g) {
         const [navy, white, beak, ink, red] = ['#33476b', '#fffaf0', '#ffa62e', '#1c2233', '#e2475a']
