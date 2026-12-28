@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { buildRoom, type RoomView } from './streetRoom'
 import { Kit, createMaterials, paint, rng, type P, type Textures } from './streetKit'
 import {
   benches, BOAT, bridges, CRATE, crates, dock, EDGE, inYard, grills, ground, HILL, houses, lamps, PLAZA, RIVER, stairs, TERRACE, trees, WINDMILL, WORLD_W, YARD,
@@ -676,6 +677,8 @@ function pier(k: Kit) {
 }
 
 export interface Town {
+  /** 蓋一間大樓裡的房間，回傳收掉它的方法 */
+  room: (view: RoomView) => () => void
   makeDecor: (code: string) => DecorModel | null
   /** 個人大樓的動物與飄雪；at 是自己站的位置 */
   moveHomes: (now: number, dt: number, at: { x: number; z: number }) => void
@@ -854,6 +857,7 @@ export function buildTown(scene: THREE.Scene, time: { value: number }, fog: THRE
 
   return {
     makeDecor,
+    room: (view) => buildRoom(scene, list, view),
     moveHomes,
     smoke,
     blades,

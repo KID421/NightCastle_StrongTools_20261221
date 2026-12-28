@@ -1,10 +1,13 @@
 import * as THREE from 'three'
 import { PITCH, paint } from './streetKit'
 import type { DecorModel } from './streetDecor'
+import type { createFigure, Template } from './avatarModel'
+import type { AvatarSpec } from './streetAvatars'
 import { buildTown } from './streetTown'
 import type { Board } from './streetYards'
 import { HOME_KEYS, homes } from './streetZones'
-import { EDGE, GIANT, GIANT_BAR, snacks, stars, WORLD_W } from './streetWorld'
+import type { RoomView } from './streetRoom'
+import { EDGE, floorAt, GIANT, GIANT_BAR, roomX, snacks, stars, WORLD_W } from './streetWorld'
 
 /** 夜城街道的 3D 畫面：鏡頭、光線、霧，以及立在街上的紙片人。不知道連線與遊戲規則 */
 
@@ -30,7 +33,17 @@ export interface Card {
   remove: () => void
 }
 
+/** 成員上傳的 3D 角色；還在下載或讀不到時 ready 是 false */
+export interface Figure {
+  ready: () => boolean
+  place: (x: number, y: number, z: number) => void
+  show: (visible: boolean) => void
+  update: (dt: number, busy: boolean, heading: number, oni: boolean) => void
+  remove: () => void
+}
+
 export interface Scene3D {
+  figure: (spec: AvatarSpec) => Figure
   /** 鏡頭看向哪裡；ease＝這一格靠近多少，1 是直接到 */
   look: (x: number, y: number, z: number, ease: number) => void
   /** 世界座標換成畫面比例（0–1），以及那個距離每單位佔畫面高度的比例 */
@@ -44,6 +57,8 @@ export interface Scene3D {
   /** 巨大香腸：progress 0–1，spin 1→0 是剛翻面；null＝沒有活動 */
   giant: (g: { progress: number; spin: number } | null) => void
   setBoards: (list: Board[]) => void
+  /** 蓋出目前所在的房間；null＝在街上 */
+  setRoom: (view: RoomView | null) => void
   /** 成員的裝飾；不認得的種類回傳 null */
   decor: (code: string, x: number, y: number, z: number) => DecorModel | null
   resize: (w: number, h: number) => void
@@ -200,8 +215,15 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
     sun.position.copy(sun.target.position).addScaledVector(SUN, 1.5)
   }
 
+  /** 下載過的角色模型；同一個人換房間不用重抓 */
+  const templates = new Map<string, Promise<{ make: typeof import('./avatarModel'); t: Template }>>()
+  let clearRoom = () => {}
+
   return {
     look(x, y, z, ease) {
+      const floor = floorAt(x)
+      // 搭電梯換地方時直接跳過去
+      if (Math.abs(x - at.x) > 900) ease = 1
       const half = 330
       // 走到大樓前面時鏡頭往上抬，看得到屋頂
       let lift = 0
@@ -213,7 +235,8 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
         lift = Math.max(lift, h.view.lift * near)
         far = Math.max(far, 1 + (h.view.zoom - 1) * near)
       }
-      v.set(Math.min(WORLD_W - half, Math.max(half, x)), y + lift, Math.min(EDGE.z1 - 105, Math.max(-520, z)) - 85)
+      if (floor !== null) v.set(roomX(floor) + Math.min(80, Math.max(-80, x - roomX(floor))), y * 0.4 + 26, Math.min(50, Math.max(-60, z)) - 66)
+      else v.set(Math.min(WORLD_W - half, Math.max(half, x)), y + lift, Math.min(EDGE.z1 - 105, Math.max(-520, z)) - 85)
       at.lerp(v, ease)
       zoom += (far - zoom) * ease
       fog.near = DIST * zoom * 0.95
@@ -319,6 +342,39 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
         },
       }
     },
+    figure({ path, url, size, turn }) {
+      let it: ReturnType<typeof createFigure> | null = null
+      let gone = false
+      let load = templates.get(path)
+      if (!load) {
+        load = Promise.all([import('./avatarModel'), fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))]).then(async ([make, data]) => ({ make, t: await make.loadModel(data) }))
+        templates.set(path, load)
+      }
+      load.then(
+        ({ make, t }) => {
+          if (gone) return
+          it = make.createFigure(t, size, turn)
+          it.group.visible = false
+          scene.add(it.group)
+        },
+        (e) => console.warn('角色模型讀不到', e),
+      )
+      return {
+        ready: () => !!it,
+        place: (x, y, z) => void it?.group.position.set(x, y, z),
+        show: (visible) => {
+          if (it) it.group.visible = visible
+        },
+        update(dt, busy, heading, oni) {
+          it?.update(dt, busy, heading)
+          it?.oni(oni)
+        },
+        remove() {
+          gone = true
+          it?.remove()
+        },
+      }
+    },
     star: (i, visible) => (starMeshes[i].visible = visible),
     snack: (i, visible) => (snackMeshes[i].visible = visible),
     giant(g) {
@@ -335,6 +391,10 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
       })
     },
     setBoards: town.setBoards,
+    setRoom(view) {
+      clearRoom()
+      clearRoom = view ? town.room(view) : () => {}
+    },
     decor(code, x, y, z) {
       const d = town.makeDecor(code)
       if (!d) return null
@@ -374,6 +434,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
       renderer.render(scene, camera)
     },
     destroy() {
+      for (const p of templates.values()) p.then(({ t }) => t.dispose(), () => {})
       scene.traverse((o) => {
         if (!(o instanceof THREE.Mesh || o instanceof THREE.Sprite || o instanceof THREE.Points)) return
         o.geometry.dispose()

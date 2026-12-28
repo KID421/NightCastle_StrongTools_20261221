@@ -2084,6 +2084,34 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 .desk-bar .hud-btn { min-height: 36px; user-select: none; -webkit-user-select: none; }
 .desk-bar .hud-btn:hover { background: rgba(11, 12, 19, 0.65); }
 .street-page kbd { background: rgba(0, 0, 0, 0.35); color: rgba(255, 255, 255, 0.85); border-color: rgba(255, 255, 255, 0.25); }
+/* 開發大樓 */
+.lift-item { width: 100%; text-align: left; font: inherit; cursor: pointer; }
+.lift-item:disabled { opacity: 0.55; cursor: default; }
+.lift-item > .lift-no { flex: 0 0 3rem; font-weight: 800; font-size: 1.05rem; color: var(--accent); font-variant-numeric: tabular-nums; }
+.lift-item > .lift-crowd { flex: none; font-size: 0.8rem; color: var(--muted); }
+.floor-game { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; padding-bottom: 0.4rem; }
+.floor-game img, .floor-game .skeleton { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 11px; }
+.floor-game h3, .floor-game p { margin: 0; overflow-wrap: anywhere; }
+.floor-game p { line-height: 1.65; white-space: pre-line; }
+.floor-game-form { width: 100%; display: grid; grid-template-columns: 10rem 1fr; gap: 0.7rem; padding-bottom: 0.7rem; border-bottom: 1px solid var(--line); }
+.floor-game-form > div { display: flex; flex-direction: column; gap: 0.45rem; min-width: 0; }
+@media (max-width: 520px) { .floor-game-form { grid-template-columns: 1fr; } }
+
+.avatar-preview { height: 230px; display: flex; align-items: flex-end; justify-content: center; padding: 0.6rem; border-radius: 12px; background: linear-gradient(#d9b978, #b99a5e 62%, #8f7d4f 62%); overflow: hidden; }
+.avatar-preview canvas { width: 100%; height: 100%; }
+.avatar-preview img { max-width: 90%; object-fit: contain; object-position: bottom; }
+.avatar-preview p { align-self: center; color: #2c1c33; }
+
+/* 鬼抓人 */
+.tag-bar { position: absolute; left: 50%; top: calc(11.5% + 0.6rem + var(--pad-t)); transform: translateX(-50%); z-index: 2; width: max-content; max-width: min(34rem, 92%); display: flex; flex-direction: column; align-items: center; gap: 0.45rem; padding: 0.7rem 1rem; border-radius: 16px; background: rgba(24, 18, 32, 0.88); border: 1px solid rgba(255, 255, 255, 0.18); color: #fff; font-size: 0.88rem; text-align: center; }
+.tag-bar > span { overflow-wrap: anywhere; max-height: 4.5em; overflow-y: auto; }
+.tag-bar.small { flex-direction: row; padding: 0.4rem 0.5rem 0.4rem 0.9rem; border-radius: 14px; text-align: left; }
+.tag-bar.oni { background: rgba(110, 16, 28, 0.9); border-color: rgba(255, 110, 100, 0.5); }
+.tag-clock { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.tag-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; }
+.tag-acts select { width: auto; padding: 0.25rem 0.5rem; font-size: 0.85rem; }
+.tag-bar .ghost { color: #fff; border-color: rgba(255, 255, 255, 0.35); }
+.tag-close { position: absolute; top: 0.3rem; right: 0.3rem; color: #fff; }
 .street-notes { position: absolute; top: calc(4rem + var(--pad-t)); left: calc(1rem + var(--pad-l)); max-width: min(26rem, 45%); display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; }
 .street-notes .street-note { margin: 0; background: rgba(24, 18, 32, 0.82); }
 .street-notes .street-note svg { flex: none; }

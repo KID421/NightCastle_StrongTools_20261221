@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Clock, Flame, MapPin, Plus, RotateCcw, Settings2, Star, VolumeX } from 'lucide-react'
+import { Clock, Flame, MapPin, Plus, RotateCcw, Settings2, Shirt, Star, VolumeX } from 'lucide-react'
+import type { StreetAvatar } from '../lib/streetAvatars'
 import Drawer from './Drawer'
 import SausageBoard from './SausageBoard'
 import { duration } from '../lib/date'
@@ -50,6 +51,12 @@ export default function StreetMenu({
   spotNote,
   onMute,
   onAddSpot,
+  onTag,
+  onAvatar,
+  avatars,
+  showAvatars,
+  onShowAvatars,
+  onBlockAvatar,
   onPlaceDecor,
   onResetStars,
   onClose,
@@ -68,11 +75,21 @@ export default function StreetMenu({
   /** 空字串＝還沒選人 */
   onMute: (id: string) => void
   onAddSpot: () => void
+  /** 開一局鬼抓人；不能開的時候不給 */
+  onTag?: (minutes: number) => void
+  /** 打開自訂角色；還不能用時不給 */
+  onAvatar?: () => void
+  /** 其他人的自訂角色，管理員可以停用 */
+  avatars: StreetAvatar[]
+  showAvatars: boolean
+  onShowAvatars: (on: boolean) => void
+  onBlockAvatar: (id: string, blocked: boolean) => void
   /** 沒有裝飾時不給 */
   onPlaceDecor?: () => void
   onResetStars: () => void
   onClose: () => void
 }) {
+  const [minutes, setMinutes] = useState(5)
   const section = (title: string, body: ReactNode) => (
     <section className="street-menu">
       <h3>{title}</h3>
@@ -110,6 +127,19 @@ export default function StreetMenu({
         </div>,
       )}
       {section(
+        '角色',
+        <div className="street-people">
+          {onAvatar && (
+            <button className="ghost small" onClick={onAvatar}>
+              <Shirt size={13} /> 我的街道角色
+            </button>
+          )}
+          <label className="chip">
+            <input type="checkbox" checked={showAvatars} onChange={(e) => onShowAvatars(e.target.checked)} /> 顯示其他人的自訂角色
+          </label>
+        </div>,
+      )}
+      {section(
         '我的紀錄',
         <div className="street-people">
           {total && (
@@ -144,8 +174,8 @@ export default function StreetMenu({
         '怎麼玩',
         <p className="muted small-text">
           {touch
-            ? '左邊搖桿走路，右邊按鈕跳躍；下面可以切換表情和語音，左右滑動看更多。走近小腸腸、佈告欄、大樓門口、路邊的裝飾或巨大香腸，會出現可以按的按鈕。'
-            : '方向鍵或 W A S D 走路，空白鍵跳躍，E 和小腸腸聊天、查看佈告欄與大樓、翻香腸或和動物、裝飾互動，Enter 聊天，1–5 做表情，Z X C… 播語音。連續按語音會累積連擊。'}
+            ? '左邊搖桿走路，右邊按鈕跳躍；下面可以切換表情和語音，左右滑動看更多。走近小腸腸、佈告欄、大樓門口（開發大樓可以搭電梯）、路邊的裝飾或巨大香腸，會出現可以按的按鈕。'
+            : '方向鍵或 W A S D 走路，空白鍵跳躍，E 和小腸腸聊天、查看佈告欄與大樓、在開發大樓搭電梯、翻香腸或和動物、裝飾互動，Enter 聊天，1–5 做表情，Z X C… 播語音。連續按語音會累積連擊。'}
         </p>,
       )}
       {admin &&
@@ -158,9 +188,28 @@ export default function StreetMenu({
             <button className="ghost small" disabled={!!spotNote} onClick={onAddSpot}>
               <Plus size={14} /> 新增佈告欄
             </button>
+            {onTag && (
+              <>
+                <button className="ghost small" onClick={() => onTag(minutes)}>
+                  👹 開一局鬼抓人
+                </button>
+                <select value={minutes} aria-label="鬼抓人一局多久" onChange={(e) => setMinutes(Number(e.target.value))}>
+                  {[3, 5, 8, 10, 15].map((m) => (
+                    <option key={m} value={m}>
+                      {m} 分鐘
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
             <Link to="/settings?section=sounds" className="btn ghost small">
               <Settings2 size={14} /> 管理語音
             </Link>
+            {avatars.map((a) => (
+              <button key={a.user_id} className={`chip ${a.blocked ? '' : 'on'}`} title={a.blocked ? '恢復這個人的自訂角色' : '停用這個人的自訂角色'} onClick={() => onBlockAvatar(a.user_id, !a.blocked)}>
+                {a.blocked ? '恢復' : '停用'}角色：{a.name ?? '未命名'}
+              </button>
+            ))}
             {spotNote && <small className="muted">佈告欄：{spotNote}</small>}
           </div>,
         )}
