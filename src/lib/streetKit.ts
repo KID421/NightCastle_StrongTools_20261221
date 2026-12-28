@@ -216,8 +216,8 @@ export function createMaterials(time: { value: number }) {
   sway(list.leaf, time)
   return { list, map }
 }
-type Mats = ReturnType<typeof createMaterials>['list']
-export type Mat = keyof Mats
+export type Materials = ReturnType<typeof createMaterials>['list']
+export type Mat = keyof Materials
 
 /** 每 128 單位重複一次貼圖 */
 const TILE = 128
@@ -360,7 +360,7 @@ export class Kit {
     }
   }
 
-  build(mats: Mats, scene: THREE.Object3D) {
+  build(mats: Materials, scene: THREE.Object3D) {
     for (const [key, k] of this.buckets) {
       const mat = key.split('|')[0] as Mat
       const g = new THREE.BufferGeometry()
