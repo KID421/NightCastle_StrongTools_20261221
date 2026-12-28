@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import type { TicketData } from '../lib/registration'
 import { twd } from '../lib/date'
 
-/** 票券頁的銀行轉帳區塊：顯示匯款帳戶，讓報名者回報帳號末 5 碼 */
+/** 報名卡片裡的銀行轉帳區塊：顯示匯款帳戶，讓報名者回報帳號末 5 碼 */
 export default function TransferPay({
   token,
   amount,
@@ -40,7 +40,7 @@ export default function TransferPay({
       <p>
         <Clock size={16} />{' '}
         {transfer.reported_at
-          ? '已收到你的匯款回報，主辦確認款項入帳後，這頁會變成票券。確認前還不算報名成功。'
+          ? '已收到你的匯款回報，主辦確認款項入帳後，這裡會出現入場 QR Code。確認前還不算報名成功。'
           : `請匯款 ${twd(amount)}，再填寫你的帳號末 5 碼。主辦確認收到款項後，才算報名成功。`}
       </p>
       {!transfer.reported_at && payBefore && (
