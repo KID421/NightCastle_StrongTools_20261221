@@ -4,7 +4,25 @@ import { BOARD, GATE, HOME_KEYS, homes, TENT, zones, ZONE_KEYS } from './streetZ
 
 /** x 往東、z 往鏡頭方向（南）、y 往上，單位大約是角色身高的 1/62 */
 export const WORLD_W = 4800
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
 export const EDGE = { x0: 20, x1: WORLD_W - 20, z0: -625, z1: 530 }
+
+/**
+ * 開發大樓裡的房間：和街道在同一個世界，一層一間，排在很遠的東邊，所以不同樓層的人自然看不到彼此。
+ * 除了 x0、gap，其他都是和房間中心的相對位置
+ */
+export const ROOM = { x0: 12000, gap: 2000, w: 640, back: -170, front: 140, h: 200, lift: -245, posters: [30, -110, 170], kiosk: { x: 268, z: -96 }, npc: { x: -160, z: -40 }, props: [{ x: -272, z: 66 }, { x: 272, z: 60 }] }
+const TOP_FLOOR = 101
+export const roomX = (floor: number) => ROOM.x0 + floor * ROOM.gap
+/** 這個位置是開發大樓的幾樓；null＝在街上 */
+export const floorAt = (x: number) => (x < ROOM.x0 - ROOM.gap / 2 ? null : clamp(Math.round((x - ROOM.x0) / ROOM.gap), 2, TOP_FLOOR))
+/** 把位置限制在街上或房間裡 */
+export function inside(x: number, z: number) {
+  const floor = floorAt(x)
+  if (floor === null) return { x: clamp(x, EDGE.x0, EDGE.x1), z: clamp(z, EDGE.z0, EDGE.z1) }
+  const half = ROOM.w / 2 - 14
+  return { x: clamp(x, roomX(floor) - half, roomX(floor) + half), z: clamp(z, ROOM.back + 18, ROOM.front - 8) }
+}
 
 export interface Box {
   x0: number
@@ -183,13 +201,20 @@ export const solids: Box[] = [
 const boards: Box[] = []
 /** 成員擺的裝飾 */
 const things: Box[] = []
+/** 目前這一層的家具 */
+const furniture: Box[] = []
+export function setFurniture(list: { x: number; z: number; w: number; d: number; h: number }[]) {
+  furniture.splice(0, furniture.length, ...list.map((f) => box(f.x, f.z, f.w, f.d, f.h)))
+}
 export function setBoards(list: { x: number; z: number }[]) {
   boards.splice(0, boards.length, ...list.map((b) => box(b.x, b.z, BOARD.w, 14, BOARD.y + BOARD.h + 20)))
 }
-export const allSolids = () => [solids, boards, things]
+const everything = [solids, boards, things, furniture]
+export const allSolids = () => everything
 
 /** 地形高度，不含房子與箱子。水面不能走，回傳無限高 */
 export function ground(x: number, z: number): number {
+  if (floorAt(x) !== null) return 0
   if (x > RIVER.x0 && x < RIVER.x1) {
     if (x < dock.x1 && z >= dock.z0 && z <= dock.z1) return 0
     if (!bridges.some((b) => z >= b.z0 && z <= b.z1)) return Infinity
@@ -216,7 +241,7 @@ const feet = [
 
 function height(x: number, z: number): number {
   let top = ground(x, z)
-  for (const list of [solids, boards, things])
+  for (const list of everything)
     for (const s of list) if (x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && s.top > top) top = s.top
   return top
 }
@@ -236,6 +261,7 @@ export function standing(x: number, y: number, z: number): number {
 /** 踩到什麼：決定腳步聲 */
 export type Surface = 'stone' | 'wood' | 'grass'
 export function surface(x: number, z: number): Surface {
+  if (floorAt(x) !== null) return 'wood'
   if (x > RIVER.x0 && x < RIVER.x1) return 'wood'
   if (Math.abs(z - 8) < 104 || Math.abs(z + 425) < 42) return 'stone'
   if (stairs.some((s) => (s.axis === 'x' ? x : z) > Math.min(s.from, s.to) && (s.axis === 'x' ? x : z) < Math.max(s.from, s.to) && (s.axis === 'x' ? z : x) > s.lo && (s.axis === 'x' ? z : x) < s.hi)) return 'stone'
@@ -247,12 +273,9 @@ export const YARD = { rx: 235, rz: 122 }
 export const inYard = (k: (typeof ZONE_KEYS)[number], x: number, z: number, more = 0) =>
   ((x - zones[k].x) / (YARD.rx + more)) ** 2 + ((z - zones[k].z) / (YARD.rz + more)) ** 2 < 1
 
-const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
-
 /** 走一步；撞到牆時沿著牆滑 */
 export function walk(p: { x: number; y: number; z: number }, dx: number, dz: number) {
-  const nx = clamp(p.x + dx, EDGE.x0, EDGE.x1)
-  const nz = clamp(p.z + dz, EDGE.z0, EDGE.z1)
+  const { x: nx, z: nz } = inside(p.x + dx, p.z + dz)
   // 萬一卡在牆裡，讓他走得出來
   const stuck = blocked(p.x, p.y, p.z)
   if (stuck || !blocked(nx, p.y, p.z)) p.x = nx

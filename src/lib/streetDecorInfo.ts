@@ -51,6 +51,14 @@ export const decorInfo: Record<string, DecorInfo> = {
     size: [34, 30, 92],
     say: pick(['嘿嘿，好舒服', '看我的！左三圈，右三圈', '烤架上學來的舞步', '最喜歡你了！', '夜城的事都可以問我']),
   },
+  // 樓層主人的分身：畫成紙片人，沒有 3D 模型
+  host: {
+    verb: '💬 聊聊',
+    sound: 'open',
+    bits: ['💬', '✨', '🎵'],
+    size: [30, 24, 78],
+    say: pick(['歡迎光臨！']),
+  },
   penguin: {
     verb: '🐧 跟企鵝打招呼',
     sound: 'penguin',

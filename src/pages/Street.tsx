@@ -18,6 +18,7 @@ import { createStreetAudio, type StreetAudio } from '../lib/streetAudio'
 import { useStreetChat, type ChatLine } from '../lib/streetChat'
 import { isPlaying, useStreetTag } from '../lib/streetTag'
 import { useStreetSpots, type StreetSpot } from '../lib/streetSpots'
+import { useRoomView, useStreetFloors, type Floor } from '../lib/streetFloors'
 import { HELPER } from '../lib/streetZones'
 import '../components/pet/pet.css'
 import { freeKeys } from '../lib/streetKeys'
@@ -29,9 +30,12 @@ import StreetTagBar from '../components/StreetTagBar'
 import StreetSpotForm from '../components/StreetSpotForm'
 import UpdateBanner from '../components/UpdateBanner'
 import { HudTop, StreetHud, useMedia } from '../components/StreetTouch'
-import { createStreet, parseMove, COMBO_MS, EMOTES, FEAST_COMBO, STAR_TOTAL, type Decor, type Dir, type Person, type Street as Game } from '../lib/street'
+import { createStreet, parseMove, COMBO_MS, EMOTES, FEAST_COMBO, STAR_TOTAL, type Decor, type Dir, type Person, type Place, type Street as Game } from '../lib/street'
 
 const PetChat = lazy(() => import('../components/pet/PetChat'))
+const StreetLift = lazy(() => import('../components/StreetLift'))
+const StreetFloorPanel = lazy(() => import('../components/StreetFloorPanel'))
+const StreetFloorForm = lazy(() => import('../components/StreetFloorForm'))
 const StreetSpotPanel = lazy(() => import('../components/StreetSpotPanel'))
 
 type Way = 'left' | 'right' | 'up' | 'down'
@@ -77,6 +81,7 @@ export default function Street() {
   const [near, setNear] = useState(false)
   const { game: tag, missing: noTag, take: takeTag, call: callTag, close: closeTag } = useStreetTag(me)
   const admin = profile!.role === 'admin'
+  const staff = admin || profile!.role === 'member'
   const { mutes, muted, error: muteError, reload: reloadMutes } = useStreetMutes()
   const myMute = mutes.find((m) => m.user_id === me)
   const [muting, setMuting] = useState<string | null>(null) // 開著禁聲視窗；內容是先選好的人，空字串＝還沒選
@@ -94,6 +99,14 @@ export default function Street() {
   const [reading, setReading] = useState<string | null>(null) // 打開哪個佈告欄
   const [editing, setEditing] = useState<StreetSpot | 'new' | null>(null)
   const [helping, setHelping] = useState(false) // 正在和小腸腸聊天
+  const { floors, missing: noFloors, changed: floorsChanged, call: callFloor } = useStreetFloors()
+  const [atPlace, setAtPlace] = useState<Place | null>(null) // 站在電梯、海報或連結架前面
+  const [level, setLevel] = useState<number | null>(null) // 在開發大樓幾樓；null＝在街上
+  const [lift, setLift] = useState<Map<number, number> | null>(null) // 開著電梯；內容是每層有幾個人
+  const [touring, setTouring] = useState<{ game: number | null } | null>(null) // 打開這一層的介紹
+  const [decorating, setDecorating] = useState<{ floor: Floor | null; owner: string } | null>(null)
+  const floor = floors.find((f) => f.floor === level)
+  const room = useRoomView(floor)
   const [menu, setMenu] = useState(false)
   const [chatting, setChatting] = useState(false)
   const [unread, setUnread] = useState(0)
@@ -116,6 +129,7 @@ export default function Street() {
         near: setNear,
         roast,
         spot: setAtSpot,
+        place: setAtPlace,
         decor: setAtDecor,
         caught: (id) => void callTag('catch', { p_target: id }).catch(() => {}),
         sound: (kind) => audio.current?.play(kind),
@@ -230,7 +244,10 @@ export default function Street() {
     const fresh = tag.players.filter((p) => p.oni && was.get(p.id) === false)
     if (tag.phase !== old.phase || fresh.length) audio.current?.play('gong')
     if (old.phase === 'lobby') {
-      if (tag.phase === 'hide') stop.current()
+      if (tag.phase !== 'hide') return
+      stop.current()
+      // 只在街上躲，不能躲進大樓
+      if (isPlaying(tag) && tag.players.some((p) => p.id === me)) setLevel(null)
     } else if (fresh.some((p) => p.id === me)) toast('👹 你被抓到了，現在你也是鬼！', 'error')
     else if (fresh.length) toast(`👹 ${fresh.map((p) => p.name).join('、')} 被抓到了`, 'info')
   }, [tag, me, toast])
@@ -274,7 +291,7 @@ export default function Street() {
     [me, muted],
   )
   const unheard = useCallback((l: ChatLine) => game.current?.say(l.user_id, ''), [])
-  const chat = useStreetChat(me, heard, unheard, takeTag)
+  const chat = useStreetChat(me, heard, unheard, takeTag, floorsChanged)
   const lines = useMemo(() => {
     const hide = new Set(mutes.map((m) => m.user_id))
     return chat.lines.filter((l) => l.user_id === me || !hide.has(l.user_id))
@@ -301,6 +318,18 @@ export default function Street() {
     void reloadLooks()
     void channel.current?.send({ type: 'broadcast', event: 'look', payload: {} })
   }
+  // 搭電梯換樓層、這一層的內容更新、或主人退租時回到街上
+  const inRoom = useRef<number | null>(null)
+  useEffect(() => {
+    const g = game.current
+    if (!g) return
+    if (room && inRoom.current === room.floor) return g.setRoom(room)
+    const to = room?.floor ?? null
+    if (to === inRoom.current) return
+    inRoom.current = to
+    g.enter(room)
+    if (level !== null && !room) setLevel(null)
+  }, [room, level])
   const hasDecor = looks.some((l) => l.user_id === me && l.decor)
 
   // 進街道後才查到新的伺服器暱稱時，自己頭上的名字也要跟著換
@@ -311,7 +340,7 @@ export default function Street() {
   // 還沒看過的人才去查名字與頭像
   const asked = useRef(new Set([me]))
   useEffect(() => {
-    const missing = [...others, ...idle].filter((id) => !asked.current.has(id))
+    const missing = [...others, ...idle, ...(floor ? [floor.owner] : [])].filter((id) => !asked.current.has(id))
     if (!missing.length) return
     missing.forEach((id) => asked.current.add(id))
     void supabase
@@ -322,7 +351,7 @@ export default function Street() {
         if (error) missing.forEach((id) => asked.current.delete(id))
         else setPeople((p) => ({ ...p, ...Object.fromEntries((data as Person[]).map((x) => [x.id, x])) }))
       })
-  }, [others, idle])
+  }, [others, idle, floor])
 
   const press = (key: Way, on: boolean) => {
     held.current[key] = on
@@ -417,7 +446,16 @@ export default function Street() {
     setChatting(false)
     setHelping(true)
   }
-  const use = () => (near ? game.current?.roast() : spot ? look() : poke())
+  const visit = () => {
+    if (!atPlace) return
+    stop.current()
+    audio.current?.play('open')
+    if (atPlace.kind !== 'lift') setTouring({ game: atPlace.kind === 'game' ? atPlace.index : null })
+    else if (tag && isPlaying(tag) && tag.players.some((p) => p.id === me)) toast('鬼抓人進行中，不能躲進大樓', 'info')
+    else if (noFloors) toast('大樓還沒開放，請管理員先執行 0069 的 SQL', 'info')
+    else setLift(game.current?.crowdByFloor() ?? new Map())
+  }
+  const use = () => (near ? game.current?.roast() : atPlace ? visit() : spot ? look() : poke())
   const openChat = (open: boolean) => {
     if (open && silenced()) return
     if (open) stop.current()
@@ -494,6 +532,7 @@ export default function Street() {
     stop.current()
     setMenu(true)
   }
+  const placeVerb = atPlace?.kind === 'lift' ? '🛗 搭電梯' : atPlace?.kind === 'links' ? '🔗 看連結' : `🎮 看${(atPlace && floor?.games[atPlace.index]?.title) || '海報'}`
   const open = spots.find((s) => s.id === reading)
   const [noteClosed, setNoteClosed] = useState(false)
 
@@ -578,10 +617,10 @@ export default function Street() {
               <TriangleAlert size={15} /> 這個瀏覽器沒辦法顯示 3D 畫面。請更新瀏覽器，或在瀏覽器設定裡開啟「硬體加速」後重新整理。
             </p>
           )}
-          {admin && (soundError || chat.ready === false || spotError || noTag) && (
+          {admin && (soundError || chat.ready === false || spotError || noTag || noFloors) && (
             <p className="street-note">
               <TriangleAlert size={15} />
-              {[soundError && '語音（0031）', chat.ready === false && '聊天（0060）', spotError && '佈告欄（0061）', noTag && '鬼抓人（0068）'].filter(Boolean).join('、')}
+              {[soundError && '語音（0031）', chat.ready === false && '聊天（0060）', spotError && '佈告欄（0061）', noTag && '鬼抓人（0068）', noFloors && '大樓樓層（0069）'].filter(Boolean).join('、')}
               還沒開啟，請先執行括號裡的 SQL。
             </p>
           )}
@@ -603,7 +642,7 @@ export default function Street() {
           {!canHear && <p className="street-note next">🔈 {touch ? '點一下畫面' : '點一下或按任意鍵'}，開啟音樂和音效</p>}
         </div>
 
-        {(near || spot || atDecor) && (
+        {(near || atPlace || spot || atDecor) && (
           <button
             className={`roast-btn ${near ? '' : 'look'}`}
             // 翻面要能連打，按下就算；查看會打開面板，等放開才算，不然同一下會按到面板外面把它關掉
@@ -611,7 +650,7 @@ export default function Street() {
             onMouseDown={(e) => e.preventDefault()}
             onClick={(e) => (!near || e.detail === 0) && use()}
           >
-            {near ? '🔥 翻面' : spot ? `${spot.emoji} 查看${spot.name}` : decorInfo[atDecor!.code].verb}
+            {near ? '🔥 翻面' : atPlace ? placeVerb : spot ? `${spot.emoji} 查看${spot.name}` : atDecor!.id.startsWith('npc:') ? `💬 跟${atDecor!.label}說話` : decorInfo[atDecor!.code].verb}
             {!touch && <kbd>E</kbd>}
           </button>
         )}
@@ -653,6 +692,57 @@ export default function Street() {
             onClose={() => setMenu(false)}
           />
         )}
+        {lift && (
+          <Suspense fallback={null}>
+            <StreetLift
+              floors={floors}
+              me={me}
+              here={level}
+              crowd={lift}
+              onGo={(f) => {
+                setLift(null)
+                audio.current?.play('bell')
+                setLevel(f?.floor ?? null)
+              }}
+              onEdit={
+                staff
+                  ? () => {
+                      setLift(null)
+                      setDecorating({ floor: floors.find((f) => f.owner === me) ?? null, owner: me })
+                    }
+                  : undefined
+              }
+              onClose={() => setLift(null)}
+            />
+          </Suspense>
+        )}
+        {touring && floor && (
+          <Suspense fallback={null}>
+            <StreetFloorPanel
+              floor={floor}
+              game={touring.game}
+              onEdit={
+                admin || floor.owner === me
+                  ? () => {
+                      setTouring(null)
+                      setDecorating({ floor, owner: floor.owner })
+                    }
+                  : undefined
+              }
+              onHide={
+                admin
+                  ? async (hidden) => {
+                      await callFloor('hide', { p_owner: floor.owner, p_hidden: hidden }).then(
+                        () => toast(hidden ? '這一層收起來了' : '這一層重新開放了'),
+                        (e: Error) => toast(e.message, 'error'),
+                      )
+                    }
+                  : undefined
+              }
+              onClose={() => setTouring(null)}
+            />
+          </Suspense>
+        )}
         {open && (
           <Suspense fallback={null}>
             <StreetSpotPanel
@@ -685,6 +775,26 @@ export default function Street() {
             onClose={() => setHelping(false)}
             onThinking={(on) => on && game.current?.tell('讓我想想……')}
             onAnswer={(text) => game.current?.tell(plain(text))}
+          />
+        </Suspense>
+      )}
+      {decorating && (
+        <Suspense fallback={null}>
+          <StreetFloorForm
+            {...decorating}
+            onSave={async (draft) => {
+              const n = await callFloor('save', { p: draft, p_owner: decorating.owner })
+              setDecorating(null)
+              if (decorating.floor) return void toast('樓層布置好了')
+              toast(`🎉 你住進 ${n} 樓了`)
+              setLevel(n)
+            }}
+            onLeave={async () => {
+              await callFloor('leave', { p_owner: decorating.owner })
+              setDecorating(null)
+              toast('已經退租了')
+            }}
+            onClose={() => setDecorating(null)}
           />
         </Suspense>
       )}

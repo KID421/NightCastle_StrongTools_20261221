@@ -4,7 +4,8 @@ import type { DecorModel } from './streetDecor'
 import { decorInfo, hasDecorModel } from './streetDecorInfo'
 import { drawSausage, SAUSAGE_FACE } from './streetLooks'
 import { drawBanner, drawGiantLabel, drawHat, drawMood, TURN_GAP, type LiveEvent } from './streetEvent'
-import { allSolids, EDGE, GIANT, grills, ground, placeDecors, RIVER, setBoards, setDecorSolids, snacks, standing, stars, surface, walk, WORLD_W } from './streetWorld'
+import type { RoomView } from './streetRoom'
+import { allSolids, EDGE, floorAt, GIANT, grills, ground, inside, placeDecors, RIVER, setBoards, ROOM, roomX, setDecorSolids, setFurniture, snacks, standing, stars, surface, walk, WORLD_W } from './streetWorld'
 import { BOARD, HELPER, HOME_KEYS, homes, placeSpots, zones, ZONE_KEYS, type Placed, type ZoneSpot } from './streetZones'
 import type { Sfx } from './streetAudio'
 
@@ -95,6 +96,12 @@ export interface Decor {
   label: string
 }
 
+/** 大樓的電梯，或房間裡的海報與連結架 */
+export type Place = { kind: 'lift' } | { kind: 'game'; index: number } | { kind: 'links' }
+/** 房間裡 NPC 的編號 */
+export const npcId = (floor: number) => `npc:${floor}`
+const HOST = 'npc-host'
+
 export const STAR_TOTAL = stars.length
 
 const coats = ['#8b7bff', '#5fb8ff', '#3ec47e', '#f2a93b', '#f0746b', '#e879c7', '#4dd0c4']
@@ -162,10 +169,11 @@ export function parseMove(raw: unknown): MoveState | null {
   if (!m || ![m.x, m.y, m.vy, m.dir].every((n) => Number.isFinite(n))) return null
   // 還開著舊版（橫向卷軸）的人沒有 z，讓他走在主街上
   const old = !Number.isFinite(m.z)
+  const at = inside(m.x!, old ? 0 : m.z!)
   return {
-    x: clamp(m.x!, EDGE.x0, EDGE.x1),
+    x: at.x,
     y: old ? 0 : clamp(m.y!, 0, 400),
-    z: old ? 0 : clamp(m.z!, EDGE.z0, EDGE.z1),
+    z: at.z,
     vy: old ? 0 : clamp(m.vy!, -2000, JUMP),
     dir: Math.sign(m.dir!) as Dir,
     dz: Number.isFinite(m.dz) ? (Math.sign(m.dz!) as Dir) : 0,
@@ -199,6 +207,10 @@ function loadFace(name: string, url: string | null, look: Person['look']): Face 
   return face
 }
 
+/** 街上的大樓電梯：就是大門 */
+const LIFT: { place: Place; x: number; z: number; y: number } = { place: { kind: 'lift' }, x: homes.tower.x, z: homes.tower.z + 26, y: 128 }
+const NO_MODEL: DecorModel = { group: null!, update: () => {}, remove: () => {} }
+
 /** 立牌的大小與腳底位置 */
 const CARD = { w: 96, h: 104, foot: 94 }
 
@@ -224,11 +236,17 @@ export interface Street {
   /** 站在巨大香腸旁邊時翻一下 */
   roast: () => void
   /** 街上的人、在線但沒在街上的人（都不含自己） */
+  /** 目前每一層各有幾個人（不含自己） */
+  crowdByFloor: () => Map<number, number>
   setCrowd: (walking: string[], idle: string[]) => void
   setPeople: (people: Person[]) => void
   setDecors: (decors: Decor[]) => void
   /** 和某個人的裝飾互動；r 是 0–9999 的隨機數，決定結果 */
   poke: (owner: string, r: number) => void
+  /** 搭電梯：去哪一間房間，null＝回到街上的大樓門口 */
+  enter: (view: RoomView | null) => void
+  /** 目前這一層的內容更新了 */
+  setRoom: (view: RoomView) => void
   /** 讓小腸腸說話；只有自己看得到 */
   tell: (text: string) => void
   /** 自己現在站在哪裡 */
@@ -253,6 +271,8 @@ export function createStreet(
     roast: () => void
     /** 走到哪個佈告欄旁邊；離開時是 null */
     spot: (id: string | null) => void
+    /** 走到電梯、海報或連結架前面；離開時是 null */
+    place: (p: Place | null) => void
     /** 走到哪個裝飾旁邊；離開時是 null */
     decor: (d: Decor | null) => void
     /** 自己是鬼，碰到了誰 */
@@ -281,9 +301,15 @@ export function createStreet(
     model: DecorModel
     pokedAt: number
     words: string[]
+    /** NPC 會說的話 */
+    lines?: string[]
   }
   let decors: Thing[] = []
   let atDecor: Thing | null = null
+  let yours: Decor[] = [] // 成員的裝飾
+  let room: RoomView | null = null
+  let places: { place: Place; x: number; z: number; y: number }[] = [LIFT]
+  let atPlace: (typeof places)[number] | null = null
   const got = new Set<number>()
   let walking: string[] = []
   let idle: string[] = []
@@ -407,9 +433,12 @@ export function createStreet(
   const faceAt = (b: Body, sausage: boolean) =>
     sausage ? { x: b.face, y: SAUSAGE_FACE.y - 11, r: SAUSAGE_FACE.r } : { x: 0, y: -45, r: 16 }
 
+  /** 主人的分身用主人的頭像與造型 */
+  const infoOf = (id: string) => people.get(id === HOST && room ? room.owner : id)
+
   const drawPerson = (c: CanvasRenderingContext2D, id: string, b: Body, now: number, asleep: boolean) => {
     const sausage = asSausage(b, now, asleep)
-    const info = people.get(id)
+    const info = infoOf(id)
     // 腳：依照走過的距離擺動
     const swing = b.grounded ? (moving(b) ? Math.sin(b.step / 9) * 6 : 0) : 5
     c.strokeStyle = '#d9d6ee'
@@ -508,7 +537,7 @@ export function createStreet(
 
   // 不能貼進 3D 的頭像，直接畫在上層
   const drawFaceOver = (id: string, b: Body, now: number, asleep: boolean) => {
-    const img = people.get(id)?.over
+    const img = infoOf(id)?.over
     if (!img) return
     const f = faceAt(b, asSausage(b, now, asleep))
     const [x, y, z] = [b.x + b.ox + f.x, b.y + b.oy - f.y * STRETCH, b.z + b.oz]
@@ -734,6 +763,18 @@ export function createStreet(
 
   // 上方小地圖：看得出大家在鎮上哪裡
   const drawMap = (now: number) => {
+    if (room) {
+      const here = walking.filter((id) => floorAt(other(id).x) === room!.floor).length + 1
+      const text = `🗼 ${room.floor} 樓　${room.name}　👥 ${here}`
+      ctx.font = '700 13px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
+      const w = Math.min(viewW * 0.4, ctx.measureText(text).width + 28)
+      ctx.fillStyle = 'rgba(30, 22, 48, 0.7)'
+      box((viewW - w) / 2, 10, w, 28, 8)
+      ctx.fill()
+      ctx.fillStyle = '#fff'
+      ctx.fillText(text, viewW / 2, 24.5, w - 16)
+      return
+    }
     const w = Math.min(viewW * 0.4, 340)
     const h = 32
     const x0 = (viewW - w) / 2
@@ -765,6 +806,7 @@ export function createStreet(
     ctx.fillStyle = 'rgba(110, 190, 220, 0.6)'
     ctx.fillRect(at(RIVER.x0, 0).x, y0, ((RIVER.x1 - RIVER.x0) / WORLD_W) * w, h)
     const dot = (b: Body, color: string, r: number) => {
+      if (floorAt(b.x) !== null) return
       const p = at(b.x + b.ox, b.z + b.oz)
       ctx.fillStyle = color
       ctx.beginPath()
@@ -910,6 +952,15 @@ export function createStreet(
     }
     // 兩種都搆得到時選比較近的
     if (thing && best && close2 < reach) best = null
+    let spotHere: typeof atPlace = null
+    let close3 = 70
+    for (const p of places) {
+      const d = Math.hypot(p.x - mine.x, p.z + 26 - mine.z)
+      if (d < close3) [spotHere, close3] = [p, d]
+    }
+    if (spotHere && thing && close2 < close3) spotHere = null
+    if (spotHere) thing = best = null
+    if (spotHere !== atPlace) on.place((atPlace = spotHere)?.place ?? null)
     const id = best?.spot.id ?? null
     if (id !== atSpot) on.spot((atSpot = id))
     if (thing !== atDecor) {
@@ -925,6 +976,7 @@ export function createStreet(
     showPerson(me, mine, now, false)
     for (const id of walking) showPerson(id, other(id), now, false)
     sleepers.forEach((b, id) => showPerson(id, b, now, true))
+    if (host) showPerson(HOST, host, now, false)
     const v = scene.center()
     for (const d of decors) if (Math.abs(d.x - v.x) < v.w * 0.75 + 150) d.model.update(calm ? 0 : now, calm ? 1e6 : Math.min(now - d.pokedAt, 1e6))
     const giant = live && live.goal > 0 ? live : null
@@ -954,9 +1006,10 @@ export function createStreet(
       if (p.seen) drawGiantLabel(ctx, giant, p.x, p.y - 34)
     }
     // 走近的佈告欄上方有一個跳動的箭頭
-    const target = spots.find((p) => p.spot.id === atSpot)
+    const spot = spots.find((p) => p.spot.id === atSpot)
+    const target = atPlace ?? (spot && { x: spot.x, z: spot.z, y: BOARD.y + BOARD.h + 30 })
     if (target) {
-      const p = onScreen(target.x, BOARD.y + BOARD.h + 30, target.z)
+      const p = onScreen(target.x, target.y, target.z)
       const y = p.y - 8 + (calm ? 0 : Math.sin(now / 180) * 3)
       ctx.fillStyle = '#ffd84d'
       ctx.strokeStyle = 'rgba(11, 12, 19, 0.85)'
@@ -974,6 +1027,7 @@ export function createStreet(
       ...[...sleepers].map(([id, b]) => ({ id, b, asleep: true })),
       ...walking.map((id) => ({ id, b: other(id), asleep: false })),
     ].sort((a, b) => a.b.z - b.b.z)
+    if (host) drawFaceOver(HOST, host, now, false)
     for (const { id, b, asleep } of [...crowd, { id: me, b: mine, asleep: false }]) {
       drawFaceOver(id, b, now, asleep)
       drawTag(id, b, now, asleep)
@@ -992,6 +1046,50 @@ export function createStreet(
     drawFeastTitle(now)
   }
   raf = requestAnimationFrame(frame)
+
+  /** 房間裡主人的分身 */
+  let host: Body | null = null
+  const putDecors = () => {
+    const known = yours.filter((d) => hasDecorModel(d.code))
+    const old = new Map(decors.map((d) => [d.decor.id, d]))
+    for (const d of decors) d.model.remove()
+    // 大樓門口的動物位置固定
+    const pets = [HELPER, ...HOME_KEYS.flatMap((k) => homes[k].pets)].map((p) => ({ decor: p, x: p.x, y: ground(p.x, p.z), z: p.z }))
+    // 目前這一層的擺設與 NPC
+    const x0 = room ? roomX(room.floor) : 0
+    const indoor = room
+      ? [
+          ...room.props.flatMap((code, i) => (code && ROOM.props[i] ? [{ decor: { id: `prop:${room!.floor}:${i}`, code, x: 0, label: '' }, x: x0 + ROOM.props[i].x, y: 0, z: ROOM.props[i].z }] : [])),
+          ...(room.npc ? [{ decor: { id: npcId(room.floor), code: room.npc.look, x: 0, label: room.npc.name }, x: x0 + ROOM.npc.x, y: 0, z: ROOM.npc.z, lines: room.npc.lines }] : []),
+        ]
+      : []
+    decors = [...placeDecors(known), ...pets, ...indoor].flatMap((p) => {
+      const model = p.decor.code === 'host' ? NO_MODEL : scene.decor(p.decor.code, p.x, p.y, p.z)
+      const was = old.get(p.decor.id)
+      return model ? [{ ...p, model, pokedAt: was?.pokedAt ?? -Infinity, words: was?.words ?? [] }] : []
+    })
+    setDecorSolids(decors.map((d) => ({ ...d, size: decorInfo[d.decor.code].size })))
+  }
+  /** 換房間，或同一間的內容更新 */
+  const putRoom = (view: RoomView | null) => {
+    room = view
+    scene.setRoom(view)
+    const x0 = view ? roomX(view.floor) : 0
+    places = view
+      ? [
+          { place: { kind: 'lift' }, x: x0 + ROOM.lift, z: ROOM.back + 8, y: 130 },
+          ...view.games.map((_, index) => ({ place: { kind: 'game' as const, index }, x: x0 + ROOM.posters[index], z: ROOM.back + 8, y: 142 })),
+          ...(view.links ? [{ place: { kind: 'links' as const }, x: x0 + ROOM.kiosk.x, z: ROOM.kiosk.z, y: 98 }] : []),
+        ]
+      : [LIFT]
+    setFurniture(view?.links ? [{ x: x0 + ROOM.kiosk.x, z: ROOM.kiosk.z, w: 58, d: 20, h: 85 }] : [])
+    host = view?.npc?.look === 'host' ? spawn(x0 + ROOM.npc.x, ROOM.npc.z) : null
+    if (!host && cards.has(HOST)) {
+      cards.get(HOST)!.card.remove()
+      cards.delete(HOST)
+    }
+    putDecors()
+  }
 
   const showEmote = (b: Body, i: number) => {
     if (!EMOTES[i]) return
@@ -1077,10 +1175,18 @@ export function createStreet(
         sleepers.set(id, spawn(x, 188))
       })
       for (const [id, c] of cards)
-        if (id !== me && !w.includes(id) && !sleepers.has(id)) {
+        if (id !== me && id !== HOST && !w.includes(id) && !sleepers.has(id)) {
           c.card.remove()
           cards.delete(id)
         }
+    },
+    crowdByFloor() {
+      const count = new Map<number, number>()
+      for (const id of walking) {
+        const floor = floorAt(other(id).x)
+        if (floor !== null) count.set(floor, (count.get(floor) ?? 0) + 1)
+      }
+      return count
     },
     setPeople(list) {
       for (const p of list) {
@@ -1093,24 +1199,15 @@ export function createStreet(
       }
     },
     setDecors(list) {
-      const known = list.filter((d) => hasDecorModel(d.code))
-      const old = new Map(decors.map((d) => [d.decor.id, d]))
-      for (const d of decors) d.model.remove()
-      // 大樓門口的動物位置固定
-      const pets = [HELPER, ...HOME_KEYS.flatMap((k) => homes[k].pets)].map((p) => ({ decor: p, x: p.x, y: ground(p.x, p.z), z: p.z }))
-      decors = [...placeDecors(known), ...pets].flatMap((p) => {
-        const model = scene.decor(p.decor.code, p.x, p.y, p.z)
-        const was = old.get(p.decor.id)
-        return model ? [{ ...p, model, pokedAt: was?.pokedAt ?? -Infinity, words: was?.words ?? [] }] : []
-      })
-      setDecorSolids(decors.map((d) => ({ ...d, size: decorInfo[d.decor.code].size })))
+      yours = list
+      putDecors()
     },
     poke(owner, r) {
       const d = decors.find((x) => x.decor.id === owner)
       if (!d) return
       const { say, sound } = decorInfo[d.decor.code]
       d.pokedAt = performance.now()
-      d.words = wrap(say(r))
+      d.words = wrap(d.lines ? d.lines[r % d.lines.length] : say(r))
       // 太遠的聽不到
       if (Math.hypot(d.x - mine.x, d.z - mine.z) < 700) on.sound(sound)
     },
@@ -1120,7 +1217,18 @@ export function createStreet(
       d.pokedAt = performance.now()
       d.words = wrap(text)
     },
-    position: () => Math.round(mine.x),
+    enter(view) {
+      putRoom(view)
+      Object.assign(mine, view ? { x: roomX(view.floor) + ROOM.lift, z: ROOM.back + 46 } : { x: homes.tower.x, z: homes.tower.z + 60 }, { y: 0, vy: 0, dir: 0, dz: 0, grounded: true })
+      scene.look(mine.x, mine.y, mine.z, 1)
+      send(performance.now())
+    },
+    setRoom(view) {
+      // 別的樓層更新時，這一層不用重蓋
+      if (room?.floor === view.floor && JSON.stringify(room) !== JSON.stringify(view)) putRoom(view)
+    },
+    // 在大樓裡時算大樓門口
+    position: () => Math.round(room ? homes.tower.x : mine.x),
     resetStars() {
       got.clear()
       stars.forEach((_, i) => scene.star(i, true))
@@ -1132,6 +1240,7 @@ export function createStreet(
       observer.disconnect()
       setBoards([])
       setDecorSolids([])
+      setFurniture([])
       scene.destroy()
     },
   }
