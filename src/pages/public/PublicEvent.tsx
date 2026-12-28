@@ -37,7 +37,8 @@ interface PublicEventData {
   has_codes?: boolean
   offline_pay?: boolean
   pay_method?: 'ecpay' | 'transfer'
-  pay_days?: number
+  /** 銀行轉帳的匯款帳戶（0062） */
+  transfer_info?: string | null
   invoice?: boolean
 }
 
@@ -66,6 +67,7 @@ export default function PublicEvent() {
     null,
   )
   const [codeError, setCodeError] = useState<string | null>(null)
+  const [last5, setLast5] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -98,6 +100,8 @@ export default function PublicEvent() {
   const discount =
     codeInfo && codeInfo.ticket === ticket && codeInfo.code === code.trim().toUpperCase() ? codeInfo : null
   const price = chosen ? chosen.price - (discount?.discount ?? 0) : 0
+  // 銀行轉帳：先匯款、填末 5 碼才能送出；候補不用先匯款
+  const transferNow = ev.pay_method === 'transfer' && price > 0 && !joiningWaitlist
 
   const applyCode = async () => {
     setCodeError(null)
@@ -124,6 +128,7 @@ export default function PublicEvent() {
       const invErr = invoiceError(invoice)
       if (invErr) return setError(invErr)
     }
+    if (transferNow && !/^\d{5}$/.test(last5)) return setError('請先匯款，再填寫你的帳號末 5 碼')
     if (ev.refund_policy && !agreeRefund) return setError('請勾選同意退費規定')
     if (!agree) return setError('請勾選同意個人資料使用說明')
     setBusy(true)
@@ -138,6 +143,7 @@ export default function PublicEvent() {
       p_code: discount ? discount.code : null,
       p_answers: answers,
       p_waitlist: joiningWaitlist,
+      ...(transferNow ? { p_last5: last5 } : {}),
     })
     if (error) {
       setBusy(false)
@@ -377,6 +383,37 @@ export default function PublicEvent() {
               </>
             )}
 
+            {transferNow && (
+              <>
+                <h3>匯款</h3>
+                <div className="pay-info transfer-now">
+                  <p className="muted">
+                    請先匯款 {twd(price)} 到下面的帳戶，再填寫你的帳號末 5 碼送出報名。
+                  </p>
+                  <dl>
+                    <dt>匯款金額</dt>
+                    <dd>
+                      <strong>{twd(price)}</strong>
+                    </dd>
+                    <dt>匯款帳戶</dt>
+                    <dd className="pre">{ev.transfer_info ?? '請聯絡主辦單位'}</dd>
+                  </dl>
+                </div>
+                <div className="public-fields">
+                  <label>
+                    <span>你的帳號末 5 碼 *</span>
+                    <input
+                      inputMode="numeric"
+                      maxLength={5}
+                      placeholder="匯款完成後填寫"
+                      value={last5}
+                      onChange={(e) => setLast5(e.target.value.replace(/\D/g, ''))}
+                    />
+                  </label>
+                </div>
+              </>
+            )}
+
             {ev.refund_policy && (
               <div className="refund-policy">
                 <strong>退費規定</strong>
@@ -411,7 +448,7 @@ export default function PublicEvent() {
                 : joiningWaitlist
                   ? '登記候補'
                   : price > 0
-                    ? `${ev.pay_method === 'transfer' ? '送出報名，查看匯款帳戶' : '前往付款'} ${twd(price)}${discount ? `（原價 ${twd(chosen!.price)}）` : ''}`
+                    ? `${transferNow ? '我已匯款，送出報名' : '前往付款'} ${twd(price)}${discount ? `（原價 ${twd(chosen!.price)}）` : ''}`
                     : '送出報名'}
             </button>
             {joiningWaitlist && (
@@ -422,7 +459,7 @@ export default function PublicEvent() {
             {chosen && price > 0 && !joiningWaitlist && (
               <p className="muted small-text center">
                 {ev.pay_method === 'transfer'
-                  ? `送出後會顯示匯款帳戶，請在 ${ev.pay_days ?? 2} 天內匯款並回報末 5 碼。主辦確認收到款項後，才算報名成功。`
+                  ? '送出後由主辦核對匯款，確認收到款項後才算報名成功。'
                   : ev.offline_pay
                   ? '付款由綠界科技處理，可用信用卡、ATM 轉帳、超商代碼、行動支付等方式。選 ATM 或超商的話，名額會保留到繳費期限。'
                   : '付款由綠界科技處理，可用信用卡、網路 ATM、行動支付等方式。名額保留 30 分鐘。'}
