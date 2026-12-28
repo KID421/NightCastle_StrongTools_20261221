@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   CalendarDays,
@@ -40,6 +40,10 @@ export function SiteShell({
   color?: string
 }) {
   const pet = usePetPrefs()
+  const { profile } = useAuth()
+  const { pathname } = useLocation()
+  // 管理員在官網每一頁都看得到；「我的報名」不放
+  const canEdit = !isSitePreview && profile?.role === 'admin' && /^\/site(\/|$)/.test(pathname)
   return (
     <div className="site" style={color ? { ['--pc' as string]: colorHex(color) } : undefined}>
       <SiteNav title={title} discord={links?.discord} />
@@ -66,6 +70,11 @@ export function SiteShell({
           </button>
         </small>
       </footer>
+      {canEdit && (
+        <Link to="/site-editor" className="site-btn site-edit-btn">
+          <Pencil size={16} /> 編輯官網
+        </Link>
+      )}
     </div>
   )
 }
@@ -115,7 +124,7 @@ function useSiteLayout(preview: boolean) {
 }
 
 export default function SiteHome() {
-  const { session, profile, loading } = useAuth()
+  const { session, loading } = useAuth()
   const { data, error } = useSiteData()
   const layout = useSiteLayout(isSitePreview && !loading && Boolean(session))
   const discord = useSiteDiscord()
@@ -146,11 +155,6 @@ export default function SiteHome() {
       {blocks.map((b, i) => (
         <BlockView key={b.id} block={b} afterHero={blocks[i - 1]?.type === 'hero'} data={data} discord={discord} urls={urls} />
       ))}
-      {!isSitePreview && profile?.role === 'admin' && (
-        <Link to="/site-editor" className="site-btn site-edit-btn">
-          <Pencil size={16} /> 編輯官網
-        </Link>
-      )}
     </SiteShell>
   )
 }
