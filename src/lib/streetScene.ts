@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { PITCH, paint } from './streetKit'
 import { buildTown } from './streetTown'
-import { GIANT, GIANT_BAR, snacks, stars, WORLD_W } from './streetWorld'
+import type { Board } from './streetYards'
+import { EDGE, GIANT, GIANT_BAR, snacks, stars, WORLD_W } from './streetWorld'
 
 /** 夜城街道的 3D 畫面：鏡頭、光線、霧，以及立在街上的紙片人。不知道連線與遊戲規則 */
 
@@ -12,6 +13,8 @@ const DIST = SEEN / 2 / Math.tan((FOV / 2) * (Math.PI / 180))
 export const STRETCH = 1 / Math.cos(PITCH)
 const HAZE = '#f0d592'
 const SUN = new THREE.Vector3(-650, 600, 215)
+/** 立牌很薄，照太陽算出來的影子只剩一條線，所以自己把剪影斜鋪在地上：每高 1 單位往東、往北多少 */
+const CAST = { x: 0.62, z: -0.5 }
 
 /** 立牌：內容用 2D 畫布畫，像素感放大 */
 export interface Card {
@@ -19,7 +22,9 @@ export interface Card {
   mesh: THREE.Mesh
   /** 重畫內容；原點在腳底中央 */
   paint: (draw: (ctx: CanvasRenderingContext2D) => void, outline?: boolean) => void
-  place: (x: number, y: number, z: number) => void
+  /** floor＝腳下地面的高度；跳起來時影子留在地上 */
+  place: (x: number, y: number, z: number, floor?: number) => void
+  show: (visible: boolean) => void
   remove: () => void
 }
 
@@ -31,11 +36,12 @@ export interface Scene3D {
   eye: () => THREE.Vector3
   /** 鏡頭橫向看得到的範圍（畫面中央） */
   center: () => { x: number; z: number; w: number }
-  card: (w: number, h: number, foot: number, density: number, ghost?: boolean) => Card
+  card: (w: number, h: number, foot: number, density: number, kind?: { ghost?: boolean; shadow?: boolean }) => Card
   star: (i: number, visible: boolean) => void
   snack: (i: number, visible: boolean) => void
   /** 巨大香腸：progress 0–1，spin 1→0 是剛翻面；null＝沒有活動 */
   giant: (g: { progress: number; spin: number } | null) => void
+  setBoards: (list: Board[]) => void
   resize: (w: number, h: number) => void
   render: (now: number, dt: number) => void
   destroy: () => void
@@ -63,6 +69,14 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
   scene.add(sun, sun.target)
 
   const cards = new Set<THREE.Mesh>()
+  const blob = paint(64, 64, (c) => {
+    const g = c.createRadialGradient(32, 32, 4, 32, 32, 31)
+    g.addColorStop(0, 'rgba(0, 0, 0, 0.85)')
+    g.addColorStop(0.55, 'rgba(0, 0, 0, 0.5)')
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)')
+    c.fillStyle = g
+    c.fillRect(0, 0, 64, 64)
+  })
   const time = { value: 0 }
   const town = buildTown(scene, time, fog)
 
@@ -154,7 +168,9 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
   let slow = 0
   let size = { w: 1, h: 1 }
   const apply = () => {
-    renderer.setPixelRatio(Math.min(ratios[0], ratios[level]))
+    // 整頁大小時像素很多，總量也要有上限
+    const most = Math.sqrt((phone ? 1.6e6 : 3.2e6) / (size.w * size.h))
+    renderer.setPixelRatio(Math.min(ratios[0], ratios[level], Math.max(0.75, most)))
     renderer.setSize(size.w, size.h, false)
   }
   const watch = (dt: number) => {
@@ -181,7 +197,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
   return {
     look(x, y, z, ease) {
       const half = 330
-      v.set(Math.min(WORLD_W - half, Math.max(half, x)), y, Math.min(110, Math.max(-520, z)) - 85)
+      v.set(Math.min(WORLD_W - half, Math.max(half, x)), y, Math.min(EDGE.z1 - 105, Math.max(-520, z)) - 85)
       at.lerp(v, ease)
       place()
     },
@@ -193,7 +209,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
     },
     eye: () => camera.position,
     center: () => ({ x: at.x, z: at.z, w: SEEN * camera.aspect }),
-    card(w, h, foot, density, ghost = false) {
+    card(w, h, foot, density, { ghost = false, shadow = true } = {}) {
       const c = document.createElement('canvas')
       c.width = w * density
       c.height = h * density
@@ -208,9 +224,23 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
       const geo = new THREE.PlaneGeometry(w, h).translate(0, foot - h / 2, 0).scale(1, STRETCH, 1)
       const mat = new THREE.MeshBasicMaterial({ map, alphaTest: 0.4, color: '#fff4e2' })
       const mesh = new THREE.Mesh(geo, mat)
-      mesh.castShadow = true
       scene.add(mesh)
       cards.add(mesh)
+      // 影子：腳邊一圈深色，加上往光的反方向拉長的剪影
+      const flat = geo.clone()
+      const pos = flat.getAttribute('position')
+      for (let i = 0; i < pos.count; i++) {
+        const up = pos.getY(i) / STRETCH
+        pos.setXYZ(i, pos.getX(i) + up * CAST.x, 0, up * CAST.z)
+      }
+      const dark = { transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }
+      const cast = new THREE.Mesh(flat, new THREE.MeshBasicMaterial({ map, color: '#1d1030', opacity: 0.52, ...dark }))
+      const spot = new THREE.Mesh(
+        new THREE.PlaneGeometry(w * 0.52, w * 0.27).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ map: blob, color: '#1d1030', opacity: 0.75, ...dark }),
+      )
+      cast.renderOrder = spot.renderOrder = 2
+      if (shadow) scene.add(cast, spot)
       // 走到房子或樹後面時，留一個淡淡的影子，看得到自己在哪
       let behind: THREE.Mesh | null = null
       if (ghost) {
@@ -246,9 +276,22 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
           for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) ctx.drawImage(line, dx * density, dy * density)
           ctx.globalCompositeOperation = 'source-over'
         },
-        place: (x, y, z) => mesh.position.set(x, y, z),
+        place(x, y, z, floor = y) {
+          mesh.position.set(x, y, z)
+          const air = Math.max(0, y - floor)
+          cast.position.set(x + air * CAST.x, floor + 1.2, z + air * CAST.z)
+          spot.position.set(x, floor + 1.5, z + 1)
+          spot.scale.setScalar(1 / (1 + air / 90))
+        },
+        show(visible) {
+          mesh.visible = cast.visible = spot.visible = visible
+        },
         remove() {
-          scene.remove(mesh)
+          scene.remove(mesh, cast, spot)
+          for (const m of [cast, spot]) {
+            m.geometry.dispose()
+            m.material.dispose()
+          }
           cards.delete(mesh)
           geo.dispose()
           map.dispose()
@@ -272,6 +315,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
         f.scale.y = 0.8 + 0.4 * Math.sin(now * 9 + i * 1.7)
       })
     },
+    setBoards: town.setBoards,
     resize(w, h) {
       size = { w, h }
       camera.aspect = w / h
@@ -283,7 +327,10 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
       // 透視會讓畫面兩側的立牌往外倒，轉回來站直
       for (const m of cards) m.rotation.z = Math.max(-0.5, Math.min(0.5, ((m.position.x - at.x) / DIST) * Math.sin(PITCH)))
       time.value = calm ? 0 : now / 1000
-      if (!calm) town.blades.rotation.z = -now / 2600
+      if (!calm) {
+        town.blades.rotation.z = -now / 2600
+        town.carousel.rotation.y = now / 3400
+      }
       for (const { sprite, s, phase } of smoke) {
         const t = (now / 5200 + phase) % 1
         sprite.visible = Math.abs(s.x - at.x) < 1100

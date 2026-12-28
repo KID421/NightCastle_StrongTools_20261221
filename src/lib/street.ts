@@ -2,7 +2,9 @@
 import { createScene, STRETCH, type Card } from './streetScene'
 import { drawDecor, drawSausage, SAUSAGE_FACE } from './streetLooks'
 import { drawBanner, drawGiantLabel, drawHat, drawMood, TURN_GAP, type LiveEvent } from './streetEvent'
-import { decorSpot, EDGE, GIANT, grills, ground, RIVER, snacks, solids, standing, stars, walk, WORLD_W } from './streetWorld'
+import { allSolids, decorSpot, EDGE, GIANT, grills, ground, RIVER, setBoards, snacks, standing, stars, surface, walk, WORLD_W } from './streetWorld'
+import { BOARD, placeSpots, zones, ZONE_KEYS, type Placed, type ZoneSpot } from './streetZones'
+import type { Sfx } from './streetAudio'
 
 const VIEW_H = 420 // 疊在畫面上的文字用這個高度計算
 const SPEED = 200
@@ -11,6 +13,7 @@ const JUMP = 500
 const STEP = 1 / 60
 const SEND_GAP = 200 // 連續變換方向時，最多每 0.2 秒送一次
 const RESYNC = 3000 // 一直走的時候，每 3 秒校正一次
+const STRIDE = 30 // 每走這麼遠踏一步
 const REDRAW = 85 // 紙片人每秒重畫約 12 次，動作有像素遊戲的感覺
 
 /** 多久沒再按語音，連擊就中斷 */
@@ -22,6 +25,10 @@ const FEAST_MS = 30000
 const BITE_MS = 10000 // 吃一根香腸變身多久，時間會累加
 const SAUSAGE_MAX = 10 * 60000
 const REGRILL_MS = 30000 // 吃掉的香腸多久後烤好下一根
+
+/** 聊天泡泡停留多久 */
+const SAY_MS = 7000
+const SAY_FONT = '600 13px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
 
 export const EMOTES = ['👋', '😂', '❤️', '🔥', '🎉']
 
@@ -54,6 +61,9 @@ interface Body extends Omit<MoveState, 'sausage'> {
   emoteUntil: number
   /** 語音連擊：最後按的語音、累積次數、什麼時候按的 */
   shout: string
+  /** 聊天泡泡：已經斷行的內容、什麼時候說的 */
+  words: string[]
+  saidAt: number
   combo: number
   comboAt: number
   /** 香腸人：變到什麼時候、什麼時候開始變的 */
@@ -98,6 +108,8 @@ const spawn = (x: number, z: number): Body => ({
   emote: -1,
   emoteUntil: 0,
   shout: '',
+  words: [],
+  saidAt: -Infinity,
   combo: 0,
   comboAt: -COMBO_MS,
   sausageUntil: 0,
@@ -189,10 +201,14 @@ export interface Street {
   receiveEmote: (id: string, i: number) => void
   /** 有人（含自己）按了語音，combo＝第幾連擊 */
   shout: (id: string, name: string, combo: number) => void
+  /** 有人（含自己）說話，頭上冒出泡泡；空字串＝收回 */
+  say: (id: string, text: string) => void
   /** 香腸時刻：街上所有人一起變成香腸人 */
   feast: () => void
   /** 進行中的限時活動，沒有就給 null */
   setEvent: (e: LiveEvent | null) => void
+  /** Discord 頻道的佈告欄 */
+  setSpots: (list: ZoneSpot[]) => void
   /** 站在巨大香腸旁邊時翻一下 */
   roast: () => void
   /** 街上的人、在線但沒在街上的人（都不含自己） */
@@ -213,7 +229,19 @@ export function createStreet(
   /** 下層：3D 小鎮 */
   stage: HTMLCanvasElement,
   me: string,
-  on: { move: (m: MoveState) => void; stars: (count: number) => void; eat: () => void; near: (near: boolean) => void; roast: () => void },
+  on: {
+    move: (m: MoveState) => void
+    stars: (count: number) => void
+    eat: () => void
+    near: (near: boolean) => void
+    roast: () => void
+    /** 走到哪個佈告欄旁邊；離開時是 null */
+    spot: (id: string | null) => void
+    /** 自己的動作發出的聲音 */
+    sound: (kind: Sfx) => void
+    /** 每一格都告訴音效自己在哪裡，河邊聽得到水聲 */
+    at: (x: number, z: number) => void
+  },
 ): Street {
   const ctx = canvas.getContext('2d')!
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -223,6 +251,8 @@ export function createStreet(
   const sleepers = new Map<string, Body>()
   const people = new Map<string, Face>()
   const cards = new Map<string, { card: Card; paintedAt: number }>()
+  let spots: Placed[] = []
+  let atSpot: string | null = null
   let decors: { decor: Decor; spot: { x: number; y: number; z: number }; card: Card; paintedAt: number }[] = []
   const got = new Set<number>()
   let walking: string[] = []
@@ -391,7 +421,7 @@ export function createStreet(
   /** 從鏡頭看過去，這一點有沒有被房子擋住 */
   const hidden = (x: number, y: number, z: number) => {
     const e = scene.eye()
-    return solids.some((s) => {
+    return allSolids().some((list) => list.some((s) => {
       let [from, to] = [0, 1]
       for (const [o, d, lo, hi] of [
         [e.x, x - e.x, s.x0, s.x1],
@@ -403,7 +433,7 @@ export function createStreet(
         to = Math.min(to, Math.max(a, b))
       }
       return from < to
-    })
+    }))
   }
 
   // 不能貼進 3D 的頭像，直接畫在上層
@@ -483,6 +513,55 @@ export function createStreet(
     ctx.restore()
   }
 
+  // 聊天泡泡：最後畫，才不會被其他人的名字蓋住
+  const drawBubble = (id: string, b: Body, now: number) => {
+    const age = now - b.saidAt
+    if (!b.words.length || age > SAY_MS) return
+    const tall = asSausage(b, now, false) || ['party', 'santa'].includes(costumeOf(now)) ? 84 : 66
+    const p = onScreen(b.x + b.ox, b.y + b.oy + tall * STRETCH, b.z + b.oz)
+    if (!p.seen) return
+    ctx.save()
+    ctx.globalAlpha = Math.min(1, age / 120, (SAY_MS - age) / 500)
+    ctx.font = SAY_FONT
+    const line = 17
+    const w = Math.max(...b.words.map((t) => ctx.measureText(t).width)) + 20
+    const h = b.words.length * line + 12
+    const x = clamp(p.x, w / 2 + 6, viewW - w / 2 - 6)
+    const y = Math.max(40, p.y - (people.get(id)?.look?.title ? 42 : 27) - h)
+    ctx.fillStyle = id === me ? '#efeaff' : '#fffaf0'
+    ctx.strokeStyle = 'rgba(44, 28, 51, 0.8)'
+    ctx.lineWidth = 2
+    box(x - w / 2, y, w, h, 10)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(p.x - 6, y + h - 1)
+    ctx.lineTo(p.x, y + h + 7)
+    ctx.lineTo(p.x + 6, y + h - 1)
+    ctx.stroke()
+    ctx.fill()
+    box(x - w / 2, y, w, h, 10)
+    ctx.fill()
+    ctx.fillStyle = '#2c1c33'
+    b.words.forEach((t, i) => ctx.fillText(t, x, y + 6 + line * (i + 0.5)))
+    ctx.restore()
+  }
+  /** 太長的話分成最多四行 */
+  const wrap = (text: string) => {
+    ctx.save()
+    ctx.font = SAY_FONT
+    const lines: string[] = []
+    let now = ''
+    for (const c of text) {
+      if (now && ctx.measureText(now + c).width > 176) {
+        lines.push(now)
+        now = c.trimStart()
+      } else now += c
+    }
+    if (now) lines.push(now)
+    ctx.restore()
+    return lines.length > 4 ? [...lines.slice(0, 3), `${[...lines[3]].slice(0, -1).join('')}…`] : lines
+  }
+
   const drawCombo = (x: number, y: number, b: Body, now: number, own: boolean) => {
     const age = now - b.comboAt
     ctx.globalAlpha = Math.min(1, (COMBO_MS - age) / 400)
@@ -534,7 +613,7 @@ export function createStreet(
   const drawFeastTitle = (now: number) => {
     if (now >= feastUntil) return
     ctx.font = '900 24px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
-    outlined(`🌭 香腸時刻！ ${Math.ceil((feastUntil - now) / 1000)}`, viewW / 2, 74, '#ffd84d', 6)
+    outlined(`🌭 香腸時刻！ ${Math.ceil((feastUntil - now) / 1000)}`, viewW / 2, 84, '#ffd84d', 6)
   }
 
   // 光線、暗角，以及空氣中的光點
@@ -557,7 +636,7 @@ export function createStreet(
   // 上方小地圖：看得出大家在鎮上哪裡
   const drawMap = (now: number) => {
     const w = Math.min(viewW * 0.4, 340)
-    const h = 22
+    const h = 32
     const x0 = (viewW - w) / 2
     const y0 = 10
     const at = (x: number, z: number) => ({ x: x0 + (x / WORLD_W) * w, y: y0 + 3 + ((z - EDGE.z0) / (EDGE.z1 - EDGE.z0)) * (h - 6) })
@@ -568,6 +647,16 @@ export function createStreet(
     ctx.fillStyle = 'rgba(255, 232, 180, 0.35)'
     ctx.fillRect(x0, at(0, 0).y - 2, w, 4)
     ctx.fillRect(at(20, 0).x, at(0, -424).y - 1, (4060 / WORLD_W) * w, 2)
+    // 南邊有佈告欄的區
+    for (const k of ZONE_KEYS) {
+      if (!spots.some((s) => s.spot.zone === k)) continue
+      const p = at(zones[k].x, zones[k].z)
+      ctx.fillStyle = zones[k].color
+      ctx.globalAlpha = 0.55
+      box(p.x - 14, p.y - 3.5, 28, 7, 3)
+      ctx.fill()
+      ctx.globalAlpha = 1
+    }
     ctx.fillStyle = 'rgba(110, 190, 220, 0.6)'
     ctx.fillRect(at(RIVER.x0, 0).x, y0, ((RIVER.x1 - RIVER.x0) / WORLD_W) * w, h)
     const dot = (b: Body, color: string, r: number) => {
@@ -589,16 +678,17 @@ export function createStreet(
   // 每個人的立牌：沒有就做一個，離開的收掉
   const cardOf = (id: string) => {
     let c = cards.get(id)
-    if (!c) cards.set(id, (c = { card: scene.card(CARD.w, CARD.h, CARD.foot, 1, id === me), paintedAt: -9999 }))
+    if (!c) cards.set(id, (c = { card: scene.card(CARD.w, CARD.h, CARD.foot, 1, { ghost: id === me }), paintedAt: -9999 }))
     return c
   }
   const showPerson = (id: string, b: Body, now: number, asleep: boolean) => {
     const c = cardOf(id)
     const [x, y, z] = [b.x + b.ox, b.y + b.oy, b.z + b.oz]
-    c.card.place(x, y, z)
+    c.card.place(x, y, z, b.grounded ? y : Math.min(y, standing(x, y, z)))
     const v = scene.center()
-    c.card.mesh.visible = Math.abs(x - v.x) < v.w * 0.75 + 100
-    if (!c.card.mesh.visible || now - c.paintedAt < (asleep ? 1000 : REDRAW)) return
+    const visible = Math.abs(x - v.x) < v.w * 0.75 + 100
+    c.card.show(visible)
+    if (!visible || now - c.paintedAt < (asleep ? 1000 : REDRAW)) return
     c.paintedAt = now
     c.card.paint((g) => {
       if (asleep) g.filter = 'saturate(0.45) brightness(0.8)'
@@ -609,7 +699,7 @@ export function createStreet(
 
   // 攤位老闆：香腸本人
   grills.forEach((g, i) => {
-    const card = scene.card(64, 86, 78, 1)
+    const card = scene.card(64, 86, 78, 1, { shadow: false })
     card.paint((c) => {
       drawSausage(c, null, 0, i % 2 ? -12 : -4)
       c.fillStyle = '#3a1710'
@@ -637,8 +727,12 @@ export function createStreet(
         mine.grounded = false
         jumpUntil = 0
         dirty = true
+        on.sound('jump')
       }
+      const [air, foot] = [!mine.grounded, Math.floor(mine.step / STRIDE)]
       tick(mine)
+      if (air && mine.grounded) on.sound('land')
+      else if (mine.grounded && Math.floor(mine.step / STRIDE) !== foot) on.sound(surface(mine.x, mine.z))
       for (const id of walking) tick(other(id))
     }
     const ease = Math.exp(-dt * 10)
@@ -655,6 +749,7 @@ export function createStreet(
       got.add(i)
       scene.star(i, false)
       on.stars(got.size)
+      on.sound('star')
     })
 
     snacks.forEach((s, i) => {
@@ -665,11 +760,23 @@ export function createStreet(
       addSausage(mine, BITE_MS, now)
       dirty = true
       on.eat()
+      on.sound('eat')
     })
 
     const live = liveEvent(now)
     const close = !!live && live.total < live.goal && Math.abs(mine.x - GIANT.x) < 140 && Math.abs(mine.z - GIANT.z) < 110
     if (close !== atGiant) on.near((atGiant = close))
+
+    // 最近的佈告欄：站在正面才算
+    let best: Placed | null = null
+    let reach = 74
+    for (const p of spots) {
+      const d = Math.hypot(p.x - mine.x, (p.z + 30 - mine.z) * 1.15)
+      if (d < reach) [best, reach] = [p, d]
+    }
+    const id = best?.spot.id ?? null
+    if (id !== atSpot) on.spot((atSpot = id))
+    on.at(mine.x, mine.z)
 
     if (dirty ? now - lastSend > SEND_GAP : moving(mine) && now - lastSend > RESYNC) send(now)
 
@@ -710,6 +817,22 @@ export function createStreet(
       const p = onScreen(GIANT.x, 150, GIANT.z)
       if (p.seen) drawGiantLabel(ctx, giant, p.x, p.y - 34)
     }
+    // 走近的佈告欄上方有一個跳動的箭頭
+    const target = spots.find((p) => p.spot.id === atSpot)
+    if (target) {
+      const p = onScreen(target.x, BOARD.y + BOARD.h + 30, target.z)
+      const y = p.y - 8 + (calm ? 0 : Math.sin(now / 180) * 3)
+      ctx.fillStyle = '#ffd84d'
+      ctx.strokeStyle = 'rgba(11, 12, 19, 0.85)'
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.moveTo(p.x - 8, y - 7)
+      ctx.lineTo(p.x + 8, y - 7)
+      ctx.lineTo(p.x, y + 5)
+      ctx.closePath()
+      ctx.stroke()
+      ctx.fill()
+    }
     // 遠的先畫，近的名字蓋在上面
     const crowd = [
       ...[...sleepers].map(([id, b]) => ({ id, b, asleep: true })),
@@ -719,6 +842,8 @@ export function createStreet(
       drawFaceOver(id, b, now, asleep)
       drawTag(id, b, now, asleep)
     }
+    for (const { id, b } of crowd) drawBubble(id, b, now)
+    drawBubble(me, mine, now)
     drawMap(now)
     if (live) drawBanner(ctx, live, now, viewW / 2)
     drawFeastTitle(now)
@@ -767,6 +892,17 @@ export function createStreet(
       b.combo = combo
       b.comboAt = performance.now()
     },
+    say(id, text) {
+      const b = id === me ? mine : others.get(id)
+      if (!b) return
+      b.words = text ? wrap(text) : []
+      b.saidAt = performance.now()
+    },
+    setSpots(list) {
+      spots = placeSpots(list)
+      setBoards(spots)
+      scene.setBoards(spots.map(({ spot, x, z }) => ({ x, z, zone: spot.zone, zone_name: spot.zone_name, emoji: spot.emoji, name: spot.name })))
+    },
     feast() {
       const now = performance.now()
       feastUntil = Math.max(feastUntil, now) + FEAST_MS
@@ -790,6 +926,8 @@ export function createStreet(
       sleepers.clear()
       idle.forEach((id, n) => {
         let x = 600 + ((n * 74) % (WORLD_W - 700))
+        // 不要擋在南邊各區的入口
+        for (const k of ZONE_KEYS) if (Math.abs(x - zones[k].x) < 90) x += 180
         if (x > RIVER.x0 - 30 && x < RIVER.x1 + 30) x += RIVER.x1 - RIVER.x0 + 60
         sleepers.set(id, spawn(x, 188))
       })
@@ -828,6 +966,7 @@ export function createStreet(
     destroy() {
       cancelAnimationFrame(raf)
       observer.disconnect()
+      setBoards([])
       scene.destroy()
     },
   }

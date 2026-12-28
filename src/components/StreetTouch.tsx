@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { ArrowBigUp, AudioLines, Flame, Maximize, Minimize, Smile, Star, Users, Volume2, VolumeX, X } from 'lucide-react'
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { ArrowBigUp, AudioLines, LogOut, Maximize, Menu, MessageCircle, Minimize, Smile, Star, Users, Volume2, VolumeX } from 'lucide-react'
 import { EMOTES, STAR_TOTAL, type Dir } from '../lib/street'
-import { getVolume, setVolume, type StreetSound } from '../lib/sounds'
+import type { StreetSound } from '../lib/sounds'
+import { isQuiet, setQuiet } from '../lib/streetAudio'
 
 const REACH = 38 // 搖桿最多可以推多遠
 const DEAD = 10 // 推超過這個距離才開始走
@@ -76,38 +77,10 @@ export function JumpButton({ onJump }: { onJump: () => void }) {
   )
 }
 
-/** 手機橫向遊玩時，疊在畫面上的操作 */
-export function StreetHud({
-  rotated,
-  stars,
-  sausages,
-  best,
-  walking,
-  sounds,
-  onDir,
-  onJump,
-  onEmote,
-  onPlay,
-  onExit,
-}: {
-  rotated: boolean
-  stars: number
-  /** 累計吃過幾根；沒有紀錄時不顯示 */
-  sausages: number | undefined
-  best: number
-  walking: number
-  sounds: StreetSound[]
-  onDir: (dir: Dir, dz: Dir) => void
-  onJump: () => void
-  onEmote: (i: number) => void
-  onPlay: (s: StreetSound) => void
-  onExit: () => void
-}) {
-  const [tab, setTab] = useState<'sound' | 'emote'>('sound')
-  const [volume, setVol] = useState(getVolume)
-  const [before, setBefore] = useState(volume || 0.8)
+/** 靜音與全螢幕，電腦和手機共用 */
+export function ScreenButtons({ lock = false }: { lock?: boolean }) {
+  const [quiet, setQ] = useState(isQuiet)
   const [full, setFull] = useState(() => !!document.fullscreenElement)
-
   useEffect(() => {
     const update = () => setFull(!!document.fullscreenElement)
     document.addEventListener('fullscreenchange', update)
@@ -116,23 +89,94 @@ export function StreetHud({
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
     }
   }, [])
-
-  const mute = () => {
-    const next = volume > 0 ? 0 : before
-    if (volume > 0) setBefore(volume)
-    setVol(next)
-    setVolume(next)
-  }
   // Android 可以真的全螢幕並鎖定橫向；iPhone 不支援，按鈕不會出現
   const toggleFull = async () => {
     try {
       if (document.fullscreenElement) return await document.exitFullscreen()
       await document.documentElement.requestFullscreen({ navigationUI: 'hide' })
-      await (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape')
+      if (lock) await (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape')
     } catch {
       // 不支援鎖定方向時，維持用畫面旋轉的方式橫向顯示
     }
   }
+  return (
+    <>
+      <button
+        className="hud-btn"
+        aria-label={quiet ? '取消靜音' : '靜音'}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => {
+          setQuiet(!quiet)
+          setQ(!quiet)
+        }}
+      >
+        {quiet ? <VolumeX size={17} /> : <Volume2 size={17} />}
+      </button>
+      {document.fullscreenEnabled && (
+        <button className="hud-btn" aria-label={full ? '離開全螢幕' : '全螢幕'} onMouseDown={(e) => e.preventDefault()} onClick={() => void toggleFull()}>
+          {full ? <Minimize size={17} /> : <Maximize size={17} />}
+        </button>
+      )}
+    </>
+  )
+}
+
+/** 上方一排：離開、人數、星星、聊天、選單 */
+export function HudTop({ stars, walking, unread, touch, onExit, onChat, onMenu }: {
+  stars: number
+  walking: number
+  /** 沒打開聊天時收到幾則新訊息 */
+  unread: number
+  touch: boolean
+  onExit: () => void
+  onChat: () => void
+  onMenu: () => void
+}) {
+  return (
+    <div className="hud-top">
+      <button className="hud-btn" onClick={onExit}>
+        <LogOut size={16} /> 離開
+      </button>
+      <span className="hud-chip" title="街上的人數">
+        <Users size={13} /> {walking}
+      </span>
+      <span className="hud-chip" title="收集到的星星">
+        <Star size={13} /> {stars}/{STAR_TOTAL}
+      </span>
+      <span style={{ flex: 1 }} />
+      {touch && (
+        <button className="hud-btn" aria-label={unread ? `聊天，${unread} 則新訊息` : '聊天'} onClick={onChat}>
+          <MessageCircle size={17} />
+          {unread > 0 && <i className="hud-badge">{Math.min(unread, 99)}</i>}
+        </button>
+      )}
+      <ScreenButtons lock={touch} />
+      <button className="hud-btn" onMouseDown={(e) => e.preventDefault()} onClick={onMenu} aria-label="選單">
+        <Menu size={17} /> <span className="fine-only">選單</span>
+      </button>
+    </div>
+  )
+}
+
+/** 觸控操作，疊在畫面上的操作 */
+export function StreetHud({
+  rotated,
+  top,
+  sounds,
+  onDir,
+  onJump,
+  onEmote,
+  onPlay,
+}: {
+  rotated: boolean
+  top: ReactNode
+  sounds: StreetSound[]
+  onDir: (dir: Dir, dz: Dir) => void
+  onJump: () => void
+  onEmote: (i: number) => void
+  onPlay: (s: StreetSound) => void
+}) {
+  const [tab, setTab] = useState<'sound' | 'emote'>('sound')
 
   // 左右滑動清單時不要誤觸：手指放開、而且沒有滑走才算按
   const start = useRef({ x: 0, y: 0 })
@@ -148,32 +192,7 @@ export function StreetHud({
 
   return (
     <div className="hud" onContextMenu={(e) => e.preventDefault()}>
-      <div className="hud-top">
-        <button className="hud-btn" onClick={onExit}>
-          <X size={16} /> 離開
-        </button>
-        <span className="hud-chip">
-          <Users size={13} /> {walking}
-        </span>
-        <span className="hud-chip">
-          <Star size={13} /> {stars}/{STAR_TOTAL}
-        </span>
-        <span style={{ flex: 1 }} />
-        {sausages !== undefined && <span className="hud-chip">🌭 {sausages.toLocaleString('zh-TW')}</span>}
-        {best > 1 && (
-          <span className="hud-chip">
-            <Flame size={13} /> {best}
-          </span>
-        )}
-        <button className="hud-btn" aria-label={volume ? '靜音' : '取消靜音'} onClick={mute}>
-          {volume ? <Volume2 size={17} /> : <VolumeX size={17} />}
-        </button>
-        {document.fullscreenEnabled && (
-          <button className="hud-btn" aria-label={full ? '離開全螢幕' : '全螢幕'} onClick={() => void toggleFull()}>
-            {full ? <Minimize size={17} /> : <Maximize size={17} />}
-          </button>
-        )}
-      </div>
+      {top}
       <div className="hud-bottom">
         <Joystick rotated={rotated} onDir={onDir} />
         <div className="hud-strip">

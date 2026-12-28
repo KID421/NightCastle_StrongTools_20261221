@@ -1,4 +1,4 @@
-// 夜城工具人：從 Discord 同步活動與人數（資料表見 0035、0036）
+// 夜城工具人：從 Discord 同步活動與人數（資料表見 0035、0036、0061）
 //
 // 誰會呼叫：
 //   - 資料庫排程每天一次，帶 x-sync-key
@@ -11,6 +11,7 @@
 // 設定（Edge Function Secrets）：DISCORD_BOT_TOKEN＝機器人的 Token
 //
 // 只讀活動、頻道權限、人數，以及開啟網站的人自己的暱稱與頭像；不讀任何訊息，也不讀成員名單。
+// 夜城街道上有佈告欄的頻道會更新連結、是否上鎖與年齡限制（0061）；其他頻道不會存下來。
 
 // deno-lint-ignore no-explicit-any
 type Any = any
@@ -237,6 +238,12 @@ async function sync() {
     const list: Any[] = await discord(`/guilds/${guildId}/scheduled-events?with_user_count=true`)
     events = list.length
     await rpc('discord_apply_events', { p: list.map((e) => mapEvent(e, guildId, channels, everyone)) })
+    // 分類（type 4）不是頻道。還沒執行 0061 時只提醒，不影響活動與人數
+    const spots = all.filter((c) => c.type !== 4).map((c) => ({ id: c.id, name: c.name, private: isPrivate(c, everyone), nsfw: Boolean(c.nsfw) }))
+    await rpc('discord_apply_spots', { p: spots }).catch((e) => {
+      console.error(e)
+      warnings.push('夜城街道的佈告欄沒有更新連結，請確認已執行 0061_street_spots')
+    })
   }
   await saveState({ last_ok_at: new Date().toISOString(), error: null, warnings })
   return { ok: true, enabled: Boolean(settings?.enabled), events, warnings }

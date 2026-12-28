@@ -38,6 +38,8 @@ export function useStreetSounds() {
 // ---------- 播放 ----------
 let ctx: AudioContext | undefined
 let master: GainNode | undefined
+let limiter: DynamicsCompressorNode | undefined
+let speaker: GainNode | undefined
 const buffers = new Map<string, Promise<AudioBuffer>>()
 const voices = new Map<string, { source: AudioBufferSourceNode; gain: GainNode }[]>()
 
@@ -50,14 +52,27 @@ export function setVolume(v: number) {
   if (master) master.gain.value = v
 }
 
+/** 全部靜音：語音、音樂、音效一起 */
+export function silence(on: boolean) {
+  audio()
+  speaker!.gain.value = on ? 0 : 1
+}
+
+/** 共用的音訊環境；out 是所有聲音最後經過的限幅器 */
+export function mixer() {
+  const c = audio()
+  return { ctx: c, out: limiter! }
+}
+
 function audio() {
   if (!ctx) {
     ctx = new AudioContext()
     master = ctx.createGain()
     master.gain.value = getVolume()
     // 很多人同時播放時壓住音量，避免破音
-    const limiter = ctx.createDynamicsCompressor()
-    master.connect(limiter).connect(ctx.destination)
+    limiter = ctx.createDynamicsCompressor()
+    speaker = ctx.createGain()
+    master.connect(limiter).connect(speaker).connect(ctx.destination)
   }
   return ctx
 }

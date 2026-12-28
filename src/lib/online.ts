@@ -14,6 +14,8 @@ export function joinPrivate(
   userId: string,
   setup: (channel: RealtimeChannel) => void,
   onState: (state: ChannelState, channel: RealtimeChannel) => void,
+  /** false＝只收不送，也不出現在在線名單 */
+  presence = true,
 ) {
   let left = false
   let channel: RealtimeChannel | undefined
@@ -23,13 +25,13 @@ export function joinPrivate(
     await closing.get(topic)
     await supabase.realtime.setAuth()
     if (left) return
-    const c = supabase.channel(topic, { config: { private: true, presence: { key: userId } } })
+    const c = supabase.channel(topic, { config: presence ? { private: true, presence: { key: userId } } : { private: true } })
     channel = c
     setup(c)
     c.subscribe((status, err) => {
       if (left) return
       if (status === 'SUBSCRIBED') {
-        void c.track({ at: Date.now() })
+        if (presence) void c.track({ at: Date.now() })
         onState('joined', c)
       } else if (status === 'CHANNEL_ERROR' && /unauthorized|permission/i.test(err?.message ?? '')) {
         // 沒有權限時不要一直重試；斷線則交給 supabase-js 自動重連

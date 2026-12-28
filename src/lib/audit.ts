@@ -41,6 +41,7 @@ export const auditTables: Record<string, string> = {
   quest_settings: '夜幣任務設定',
   street_events: '街道活動',
   street_mutes: '街道禁聲',
+  street_spots: '街道佈告欄',
   ...financeTables,
   profiles: '成員',
   app_settings: '平台設定',
@@ -220,6 +221,10 @@ const fieldLabels: Record<string, string> = {
   until: '禁聲到',
   content: '內容',
   instructions: '回答方式',
+  zone_name: '招牌',
+  emoji: '表情',
+  intro: '介紹',
+  feed: '顯示的資訊',
   user_daily: '每人每天題數',
   total_daily: '全站每天題數',
 }
@@ -432,6 +437,7 @@ export function auditPath(e: AuditEntry): string | null {
     case 'street_sounds':
     case 'street_events':
     case 'street_mutes':
+    case 'street_spots':
       return '/street'
     case 'site_layouts':
       return '/site'

@@ -1,23 +1,32 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useOutletContext } from 'react-router-dom'
-import { CalendarClock, Clock, Flame, MapPin, RotateCcw, Smartphone, Star, TriangleAlert, Users, VolumeX, WifiOff } from 'lucide-react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { CalendarClock, TriangleAlert, VolumeX, WifiOff, X } from 'lucide-react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { useUI } from '../lib/ui'
-import { joinPrivate, type ChannelState } from '../lib/online'
-import { duration, formatDateTime } from '../lib/date'
+import { joinPrivate, useOnline, type ChannelState } from '../lib/online'
+import { formatDateTime } from '../lib/date'
 import { useStreetRecorder } from '../lib/streetStats'
 import { useStreetLooks } from '../lib/streetLooks'
 import { useStreetEvent } from '../lib/streetEvent'
 import { useStreetMutes } from '../lib/streetMutes'
 import { freshText, syncBadges } from '../lib/badges'
-import { playSound, useStreetSounds, type StreetSound } from '../lib/sounds'
-import SausageBoard from '../components/SausageBoard'
+import { playSound, useAudioUnlock, useStreetSounds, type StreetSound } from '../lib/sounds'
+import { createStreetAudio, type StreetAudio } from '../lib/streetAudio'
+import { useStreetChat, type ChatLine } from '../lib/streetChat'
+import { useStreetSpots, type StreetSpot } from '../lib/streetSpots'
+import { freeKeys } from '../lib/streetKeys'
 import SoundBoard from '../components/SoundBoard'
+import StreetChat from '../components/StreetChat'
+import StreetMenu from '../components/StreetMenu'
 import StreetMuteDialog from '../components/StreetMuteDialog'
-import { JumpButton, Joystick, StreetHud, useMedia } from '../components/StreetTouch'
+import StreetSpotForm from '../components/StreetSpotForm'
+import UpdateBanner from '../components/UpdateBanner'
+import { HudTop, StreetHud, useMedia } from '../components/StreetTouch'
 import { createStreet, parseMove, COMBO_MS, EMOTES, FEAST_COMBO, STAR_TOTAL, type Dir, type Person, type Street as Game } from '../lib/street'
+
+const StreetSpotPanel = lazy(() => import('../components/StreetSpotPanel'))
 
 type Way = 'left' | 'right' | 'up' | 'down'
 const keyMap: Record<string, Way | 'jump'> = {
@@ -34,11 +43,12 @@ const keyMap: Record<string, Way | 'jump'> = {
 
 const SOUND_GAP = 250 // 連打時最多每 0.25 秒送一次，合併期間按的次數
 
-/** 夜城街道：2.5D 小鎮，看得到其他在線成員走動 */
+/** 夜城街道：2.5D 小鎮，看得到其他在線成員走動。整頁都是遊戲，不放在 Layout 裡 */
 export default function Street() {
   const { profile, session } = useAuth()
   const me = profile!.id
-  const online = useOutletContext<string[]>()
+  const online = useOnline(me)
+  const navigate = useNavigate()
   const { toast } = useUI()
   const canvas = useRef<HTMLCanvasElement>(null)
   const stage = useRef<HTMLCanvasElement>(null)
@@ -64,6 +74,20 @@ export default function Street() {
   useEffect(() => {
     activeRef.current = active ?? []
   }, [active])
+  const audio = useRef<StreetAudio | null>(null)
+  const canHear = useAudioUnlock()
+  const { spots, error: spotError, reload: reloadSpots } = useStreetSpots()
+  const [atSpot, setAtSpot] = useState<string | null>(null) // 站在哪個佈告欄前面
+  const [reading, setReading] = useState<string | null>(null) // 打開哪個佈告欄
+  const [editing, setEditing] = useState<StreetSpot | 'new' | null>(null)
+  const [menu, setMenu] = useState(false)
+  const [chatting, setChatting] = useState(false)
+  const [unread, setUnread] = useState(0)
+  const chatOpen = useRef(false)
+  useEffect(() => {
+    chatOpen.current = chatting
+    if (chatting) setUnread(0)
+  }, [chatting])
   const combo = useRef({ n: 0, at: 0, queue: [] as string[], timer: undefined as ReturnType<typeof setTimeout> | undefined, sentAt: 0 })
   const [best, setBest] = useState(0)
 
@@ -77,6 +101,9 @@ export default function Street() {
         eat,
         near: setNear,
         roast,
+        spot: setAtSpot,
+        sound: (kind) => audio.current?.play(kind),
+        at: (x, z) => audio.current?.at(x, z),
       })
     } catch (e) {
       console.error(e)
@@ -84,6 +111,8 @@ export default function Street() {
       return
     }
     game.current = g
+    const sound = createStreetAudio()
+    audio.current = sound
     const feasts = new Map<string, number>()
     const timers = new Set<ReturnType<typeof setTimeout>>()
     // 有人進來或搬了裝飾：重讀一次外觀，合併連續的變動
@@ -158,6 +187,8 @@ export default function Street() {
       clearTimeout(muteTimer)
       channel.current = null
       leave()
+      sound.destroy()
+      audio.current = null
       g.destroy()
       game.current = null
     }
@@ -189,6 +220,25 @@ export default function Street() {
       clearInterval(timer)
     }
   }, [toast])
+
+  // 聊天：說話的人頭上冒出泡泡
+  const heard = useCallback(
+    (l: ChatLine) => {
+      if (l.user_id !== me && muted.current.has(l.user_id)) return
+      game.current?.say(l.user_id, l.body)
+      audio.current?.play('chat')
+      if (l.user_id !== me && !chatOpen.current) setUnread((n) => n + 1)
+    },
+    [me, muted],
+  )
+  const unheard = useCallback((l: ChatLine) => game.current?.say(l.user_id, ''), [])
+  const chat = useStreetChat(me, heard, unheard)
+  const lines = useMemo(() => {
+    const hide = new Set(mutes.map((m) => m.user_id))
+    return chat.lines.filter((l) => l.user_id === me || !hide.has(l.user_id))
+  }, [chat.lines, mutes, me])
+
+  useEffect(() => game.current?.setSpots(spots), [spots])
 
   const others = useMemo(() => walking.filter((id) => id !== me), [walking, me])
   const idle = useMemo(() => online.filter((id) => id !== me && !walking.includes(id)), [online, walking, me])
@@ -238,7 +288,7 @@ export default function Street() {
     if (!muted.current.has(me)) return false
     if (performance.now() - warnedAt.current > 4000) {
       warnedAt.current = performance.now()
-      toast('你目前被禁聲，不能播語音和發表情', 'error')
+      toast('你目前被禁聲，不能聊天、播語音和發表情', 'error')
     }
     return true
   }, [me, muted, toast])
@@ -258,6 +308,7 @@ export default function Street() {
   const emote = (i: number) => {
     if (silenced()) return
     game.current?.emote(i)
+    audio.current?.play('emote')
     void channel.current?.send({ type: 'broadcast', event: 'emote', payload: { id: me, i } })
   }
 
@@ -295,22 +346,38 @@ export default function Street() {
   }, [])
 
   // 鍵盤：打字或開著視窗時不搶按鍵
-  const act = useRef({ press, emote })
+  const stop = useRef(() => {}) // 放開所有方向鍵
+  const spot = spots.find((s) => s.id === atSpot)
+  const look = () => {
+    if (!spot) return
+    stop.current()
+    audio.current?.play('open')
+    setReading(spot.id)
+  }
+  const use = () => (near ? game.current?.roast() : look())
+  const openChat = (open: boolean) => {
+    if (open && silenced()) return
+    if (open) stop.current()
+    setChatting(open)
+  }
+  const act = useRef({ press, emote, use, openChat })
   useEffect(() => {
-    act.current = { press, emote }
+    act.current = { press, emote, use, openChat }
   })
   useEffect(() => {
     const onDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return
-      if ((e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable="true"]')) return
-      if (document.querySelector('.modal-backdrop')) return
+      if (!freeKeys(e)) return
       const key = keyMap[e.code]
       if (key) {
         e.preventDefault()
         if (key !== 'jump') act.current.press(key, true)
         else if (!e.repeat) game.current?.jump()
       } else if (e.code === 'KeyE') {
-        if (!e.repeat) game.current?.roast()
+        if (!e.repeat) act.current.use()
+      } else if (e.key === 'Enter' && !e.repeat && !(e.target as HTMLElement).closest?.('button, a')) {
+        e.preventDefault()
+        act.current.openChat(true)
       } else if (!e.repeat && /^[1-5]$/.test(e.key)) act.current.emote(Number(e.key) - 1)
     }
     const onUp = (e: KeyboardEvent) => {
@@ -318,20 +385,21 @@ export default function Street() {
       if (key && key !== 'jump') act.current.press(key, false)
     }
     // 切走視窗時停下來，不然角色會一直走
-    const stop = () => {
+    const halt = () => {
       if (!Object.values(held.current).some(Boolean)) return
       for (const key of ['left', 'right', 'up', 'down'] as const) act.current.press(key, false)
       game.current?.sync()
     }
-    const onHide = () => document.hidden && stop()
+    stop.current = halt
+    const onHide = () => document.hidden && halt()
     window.addEventListener('keydown', onDown)
     window.addEventListener('keyup', onUp)
-    window.addEventListener('blur', stop)
+    window.addEventListener('blur', halt)
     document.addEventListener('visibilitychange', onHide)
     return () => {
       window.removeEventListener('keydown', onDown)
       window.removeEventListener('keyup', onUp)
-      window.removeEventListener('blur', stop)
+      window.removeEventListener('blur', halt)
       document.removeEventListener('visibilitychange', onHide)
     }
   }, [])
@@ -345,176 +413,199 @@ export default function Street() {
     game.current?.setDir(dir, dz)
   }
   const jump = () => game.current?.jump()
-  const turn = () => game.current?.roast()
 
-  // 手機：橫向滿版。手機直拿時把畫面轉 90 度，所以鎖定直向也能玩
+  // 手機直拿時把畫面轉 90 度，所以鎖定直向也能玩；平板和筆電不轉
+  const touch = useMedia('(pointer: coarse)')
   const phone = useMedia('(pointer: coarse) and (max-width: 640px), (pointer: coarse) and (max-height: 500px)')
   const portrait = useMedia('(orientation: portrait)')
-  const [left, setLeft] = useState(false)
-  const immersive = phone && !left
+  const rotated = phone && portrait
   useEffect(() => {
-    if (!immersive) return
     document.documentElement.classList.add('street-lock')
     return () => document.documentElement.classList.remove('street-lock')
-  }, [immersive])
+  }, [])
 
   const nameOf = (id: string) => people[id]?.display_name ?? '…'
+  // 從別頁進來就回到那一頁，直接打開網址的回首頁
+  const exit = () => ((window.history.state as { idx?: number } | null)?.idx ? navigate(-1) : navigate('/'))
+  const openMenu = () => {
+    stop.current()
+    setMenu(true)
+  }
+  const open = spots.find((s) => s.id === reading)
+  const [noteClosed, setNoteClosed] = useState(false)
+
+  const top = (
+    <HudTop
+      stars={stars}
+      walking={others.length + 1}
+      unread={unread}
+      touch={touch}
+      onExit={exit}
+      onChat={() => openChat(!chatting)}
+      onMenu={openMenu}
+    />
+  )
+  const talk = chat.ready !== false && (
+    <StreetChat
+      lines={lines}
+      me={me}
+      admin={admin}
+      sheet={touch}
+      open={chatting}
+      muted={!!myMute}
+      onOpen={openChat}
+      onSay={chat.say}
+      onUnsay={chat.unsay}
+    />
+  )
 
   return (
-    <div className={`page street ${immersive ? 'immersive' : ''}`}>
-      <div className="page-head">
-        <div>
-          <h1>夜城街道</h1>
-          <p className="muted sub">
-            <span className="fine-only">方向鍵或 W A S D 走路，空白鍵跳躍，數字鍵 1–5 做表情，Z X C… 播語音</span>
-            <span className="coarse-only">推動搖桿走路，右邊按鈕跳躍</span>
-          </p>
-        </div>
-        <div className="row-left">
-          {phone && (
-            <button className="small" onClick={() => setLeft(false)}>
-              <Smartphone size={14} style={{ transform: 'rotate(90deg)' }} /> 橫向遊玩
-            </button>
-          )}
-          {total && (
-            <>
-              <span className="chip" title="你在夜城街道累計停留的時間">
-                <Clock size={13} /> 累計 {duration(total.seconds)}
-              </span>
-              <span className="chip" title="你在夜城街道吃過的香腸">
-                🌭 吃過 {total.sausages.toLocaleString('zh-TW')} 根
-              </span>
-            </>
-          )}
-          {best > 1 && (
-            <span className="chip" title="這次進來的最高連擊">
-              <Flame size={13} /> 最高 {best} 連擊
-            </span>
-          )}
-          <span className="chip">
-            <Star size={13} /> {stars} / {STAR_TOTAL}
-          </span>
-          {hasDecor && (
-            <button className="ghost small" title="把你的街道裝飾搬到這附近的路邊" onClick={() => void placeDecor()}>
-              <MapPin size={13} /> 裝飾搬到這裡
-            </button>
-          )}
-          {stars > 0 && (
-            <button className="ghost small" onClick={() => game.current?.resetStars()}>
-              <RotateCcw size={13} /> 重新收集
-            </button>
-          )}
-        </div>
-      </div>
-
-      {state === 'denied' && (
-        <p className="street-note">
-          <WifiOff size={15} /> 多人連線還沒開啟（請管理員先執行 0029 的 SQL），目前可以自己先逛逛。
-        </p>
-      )}
-      {broken && (
-        <p className="street-note">
-          <TriangleAlert size={15} /> 這個瀏覽器沒辦法顯示 3D 畫面。請更新瀏覽器，或在瀏覽器設定裡開啟「硬體加速」後重新整理。
-        </p>
-      )}
-      {myMute && (
-        <p className="street-note">
-          <VolumeX size={15} /> 你被管理員禁聲
-          {myMute.until ? `到 ${formatDateTime(myMute.until)}` : '，直到管理員解除'}，暫時不能播語音和發表情。
-          {myMute.reason && `原因：${myMute.reason}`}
-        </p>
-      )}
-      {!live && next && (
-        <p className="street-note next">
-          <CalendarClock size={15} /> 下一場活動：{next.name}，{formatDateTime(next.starts_at)} 開始
-        </p>
-      )}
-      <div className={`street-stage ${immersive && portrait ? 'rotated' : ''}`}>
+    <div className={`street-page ${touch ? 'touch' : ''}`}>
+      <div className={`street-stage ${rotated ? 'rotated' : ''}`}>
         <canvas ref={stage} className="street-canvas street-3d" aria-hidden="true" />
         <canvas ref={canvas} className="street-canvas" role="img" aria-label="夜城街道遊戲畫面" />
-        {immersive && (
-          <StreetHud
-            rotated={portrait}
-            stars={stars}
-            sausages={total?.sausages}
+        {touch ? (
+          <StreetHud rotated={rotated} top={top} sounds={active ?? []} onDir={steer} onJump={jump} onEmote={emote} onPlay={shout} />
+        ) : (
+          <div className="hud">
+            {top}
+            <div className="desk-bar">
+              <div className="desk-sounds">
+                {EMOTES.map((e, i) => (
+                  <button
+                    key={e}
+                    className="hud-btn emote"
+                    aria-label={`表情 ${e}`}
+                    onPointerDown={(ev) => ev.button === 0 && emote(i)}
+                    onMouseDown={(ev) => ev.preventDefault()}
+                    onClick={(ev) => ev.detail === 0 && emote(i)}
+                  >
+                    {e}
+                    <kbd>{i + 1}</kbd>
+                  </button>
+                ))}
+              </div>
+              <SoundBoard sounds={active} onPlay={shout} />
+            </div>
+          </div>
+        )}
+        {touch && <SoundBoard sounds={active} hidden onPlay={shout} />}
+        {!touch && talk}
+
+        <div className="street-notes">
+          {state === 'denied' && (
+            <p className="street-note">
+              <WifiOff size={15} /> 多人連線還沒開啟（請管理員先執行 0029 的 SQL），目前可以自己先逛逛。
+            </p>
+          )}
+          {broken && (
+            <p className="street-note">
+              <TriangleAlert size={15} /> 這個瀏覽器沒辦法顯示 3D 畫面。請更新瀏覽器，或在瀏覽器設定裡開啟「硬體加速」後重新整理。
+            </p>
+          )}
+          {admin && (soundError || chat.ready === false || spotError) && (
+            <p className="street-note">
+              <TriangleAlert size={15} />
+              {[soundError && '語音（0031）', chat.ready === false && '聊天（0060）', spotError && '佈告欄（0061）'].filter(Boolean).join('、')}
+              還沒開啟，請先執行括號裡的 SQL。
+            </p>
+          )}
+          {myMute && (
+            <p className="street-note">
+              <VolumeX size={15} /> 你被管理員禁聲
+              {myMute.until ? `到 ${formatDateTime(myMute.until)}` : '，直到管理員解除'}，暫時不能聊天、播語音和發表情。
+              {myMute.reason && `原因：${myMute.reason}`}
+            </p>
+          )}
+          {!live && next && !noteClosed && (
+            <p className="street-note next">
+              <CalendarClock size={15} /> 下一場活動：{next.name}，{formatDateTime(next.starts_at)} 開始
+              <button className="icon-btn" aria-label="關閉" onClick={() => setNoteClosed(true)}>
+                <X size={14} />
+              </button>
+            </p>
+          )}
+          {!canHear && <p className="street-note next">🔈 {touch ? '點一下畫面' : '點一下或按任意鍵'}，開啟音樂和音效</p>}
+        </div>
+
+        {(near || spot) && (
+          <button
+            className={`roast-btn ${near ? '' : 'look'}`}
+            // 翻面要能連打，按下就算；查看會打開面板，等放開才算，不然同一下會按到面板外面把它關掉
+            onPointerDown={() => near && use()}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => (!near || e.detail === 0) && use()}
+          >
+            {near ? '🔥 翻面' : `${spot!.emoji} 查看${spot!.name}`}
+            {!touch && <kbd>E</kbd>}
+          </button>
+        )}
+
+        {menu && (
+          <StreetMenu
+            admin={admin}
+            touch={touch}
+            people={[...others, ...idle].map((id) => ({
+              id,
+              name: nameOf(id),
+              here: others.includes(id),
+              muted: mutes.some((m) => m.user_id === id),
+            }))}
+            connecting={state === 'joining'}
+            mutes={mutes.length}
+            total={total}
             best={best}
-            walking={others.length + 1}
-            sounds={active ?? []}
-            onDir={steer}
-            onJump={jump}
-            onEmote={emote}
-            onPlay={shout}
-            onExit={() => setLeft(true)}
+            stars={stars}
+            spotNote={spotError}
+            onMute={(id) => {
+              setMenu(false)
+              setMuting(id)
+            }}
+            onAddSpot={() => {
+              setMenu(false)
+              setEditing('new')
+            }}
+            onPlaceDecor={hasDecor ? () => void placeDecor() : undefined}
+            onResetStars={() => game.current?.resetStars()}
+            onClose={() => setMenu(false)}
           />
         )}
-        {near && (
-          <button className="roast-btn" onPointerDown={turn} onClick={(e) => e.detail === 0 && turn()}>
-            🔥 翻面{!immersive && <kbd className="fine-only">E</kbd>}
-          </button>
+        {open && (
+          <Suspense fallback={null}>
+            <StreetSpotPanel
+              key={open.id}
+              spot={open}
+              onEdit={
+                admin
+                  ? () => {
+                      setReading(null)
+                      setEditing(open)
+                    }
+                  : undefined
+              }
+              onClose={() => setReading(null)}
+            />
+          </Suspense>
         )}
       </div>
 
-      <div className="street-controls" onContextMenu={(e) => e.preventDefault()}>
-        <div className="street-pad">{!immersive && <Joystick onDir={steer} />}</div>
-        <div className="street-emotes">
-          {EMOTES.map((e, i) => (
-            <button
-              key={e}
-              className="ghost"
-              aria-label={`表情 ${e}`}
-              onPointerDown={(ev) => ev.button === 0 && emote(i)}
-              onMouseDown={(ev) => ev.preventDefault()}
-              onClick={(ev) => ev.detail === 0 && emote(i)}
-            >
-              {e}
-            </button>
-          ))}
-        </div>
-        <div className="street-pad">
-          <JumpButton onJump={jump} />
-        </div>
-      </div>
-
-      <SoundBoard sounds={active} error={soundError} admin={admin} onPlay={shout} />
-
-      <div className="street-people">
-        <Users size={15} className="muted" />
-        {state === 'joining' && <span className="muted">連線中…</span>}
-        <span className="chip on">{nameOf(me)}（你）</span>
-        {[...others, ...idle].map((id) => {
-          const here = others.includes(id)
-          const cls = `chip ${here ? 'on' : ''}`
-          const text = `${here ? '' : '💤 '}${nameOf(id)}`
-          return admin ? (
-            <button key={id} className={cls} title="禁聲或解除" onClick={() => setMuting(id)}>
-              {mutes.some((m) => m.user_id === id) && '🔇 '}
-              {text}
-            </button>
-          ) : (
-            <span key={id} className={cls} title={here ? undefined : '在線，但沒有在街上'}>
-              {text}
-            </span>
-          )
-        })}
-        {state === 'joined' && !others.length && !idle.length && <span className="muted">目前只有你在線</span>}
-        {admin && (
-          <button className="ghost small mute-open" onClick={() => setMuting('')}>
-            <VolumeX size={14} /> 禁聲{mutes.length > 0 && `（${mutes.length}）`}
-          </button>
-        )}
-      </div>
-      {muting !== null && (
-        <StreetMuteDialog
-          target={muting}
-          online={online}
-          mutes={mutes}
-          loadError={muteError}
-          onChanged={mutesChanged}
-          onClose={closeMuting}
+      {/* 要打字的視窗放在外面：手機直拿時畫面是轉過的，鍵盤不會跟著轉 */}
+      {touch && talk}
+      {editing && (
+        <StreetSpotForm
+          spot={editing === 'new' ? null : editing}
+          spots={spots}
+          onSaved={() => {
+            setEditing(null)
+            void reloadSpots()
+          }}
+          onClose={() => setEditing(null)}
         />
       )}
-
-      <SausageBoard />
+      {muting !== null && (
+        <StreetMuteDialog target={muting} online={online} mutes={mutes} loadError={muteError} onChanged={mutesChanged} onClose={closeMuting} />
+      )}
+      <UpdateBanner />
     </div>
   )
 }

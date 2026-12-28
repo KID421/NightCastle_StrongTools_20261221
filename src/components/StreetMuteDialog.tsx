@@ -81,7 +81,7 @@ export default function StreetMuteDialog({
       <form className="modal" role="dialog" aria-label="街道禁聲" onMouseDown={(e) => e.stopPropagation()} onSubmit={mute}>
         <h3 style={{ margin: 0 }}>街道禁聲</h3>
         <p className="muted small-text" style={{ margin: 0 }}>
-          被禁聲的人不能播語音和發表情，還是可以走動。對方會看到到期時間與原因。
+          被禁聲的人不能聊天、播語音和發表情，還是可以走動。對方會看到到期時間與原因。
         </p>
         <select value={picked} required aria-label="要禁聲的人" onChange={(e) => setUser(e.target.value)}>
           <option value="">選擇要禁聲的人</option>

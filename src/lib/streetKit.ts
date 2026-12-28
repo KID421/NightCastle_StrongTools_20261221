@@ -360,7 +360,7 @@ export class Kit {
     }
   }
 
-  build(mats: Mats, scene: THREE.Scene) {
+  build(mats: Mats, scene: THREE.Object3D) {
     for (const [key, k] of this.buckets) {
       const mat = key.split('|')[0] as Mat
       const g = new THREE.BufferGeometry()
