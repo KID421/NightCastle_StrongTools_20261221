@@ -227,7 +227,7 @@ export default function Me() {
             <dd>{synced ? `${longDate(synced)}同步` : '尚未同步'}</dd>
           </dl>
           <p className="muted small-text">
-            名字和頭像來自 Discord，登出再登入就會更新成你在夜城伺服器的最新暱稱。Email 只有你自己在這裡看得到。
+            名字和頭像來自 Discord，每次開啟網站都會更新成你在夜城伺服器的最新暱稱。Email 只有你自己在這裡看得到。
           </p>
           <button className="ghost small me-logout" onClick={signOut}>
             <LogOut size={14} /> 登出

@@ -3,13 +3,14 @@
 // 誰會呼叫：
 //   - 資料庫排程每天一次，帶 x-sync-key
 //   - 管理員在網站「通知設定」按「檢查連線」或「立即同步」，帶登入憑證
-// 每次都會檢查機器人狀態；同步開關打開時才匯入資料。
+//   - 登入的人開啟網站時用 GET 呼叫，只回傳他自己在夜城伺服器的暱稱與頭像
+// POST 每次都會檢查機器人狀態；同步開關打開時才匯入資料。
 //
 // 部署：Supabase Dashboard → Edge Functions → 新增 discord-sync，貼上這個檔案 → Deploy，
 //       並關閉「Verify JWT」（排程不會帶登入憑證；身分由函式自己檢查）。
 // 設定（Edge Function Secrets）：DISCORD_BOT_TOKEN＝機器人的 Token
 //
-// 只讀活動、頻道權限與人數，不讀任何訊息，也不讀成員名單。
+// 只讀活動、頻道權限、人數，以及開啟網站的人自己的暱稱與頭像；不讀任何訊息，也不讀成員名單。
 
 // deno-lint-ignore no-explicit-any
 type Any = any
@@ -34,7 +35,7 @@ function config() {
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 const json = (body: unknown, status = 200) =>
@@ -147,13 +148,8 @@ async function removeImportedPosts() {
   for (const r of rows) await removeFiles(await rpc('discord_remove_post', { p_message: r.message_id }))
 }
 
-/** 確認呼叫的人：排程（通行碼）或管理員 */
-async function authorize(req: Request, syncKey: string): Promise<'cron' | 'admin'> {
-  const key = req.headers.get('x-sync-key')
-  if (key) {
-    if (key !== syncKey) throw new HttpError(401, '通行碼不正確')
-    return 'cron'
-  }
+/** 用登入憑證向 Supabase 確認是誰 */
+async function currentUser(req: Request): Promise<Any> {
   const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '')
   if (!token) throw new HttpError(401, '請先登入')
   const res = await fetch(`${config().supabaseUrl}/auth/v1/user`, {
@@ -161,6 +157,38 @@ async function authorize(req: Request, syncKey: string): Promise<'cron' | 'admin
   })
   const user = res.ok ? await res.json() : null
   if (!user?.id) throw new HttpError(401, '登入已過期，請重新登入')
+  return user
+}
+
+/**
+ * 呼叫的人自己在夜城伺服器的暱稱與頭像；不在伺服器裡或還沒設定時回傳 null。
+ * Discord ID 取自登入時的 Discord 身分（使用者改不了），不接受指定別人。
+ */
+async function ownMember(req: Request) {
+  const user = await currentUser(req)
+  const identity = (user.identities ?? []).find((i: Any) => i.provider === 'discord')
+  const discordId = String(identity?.identity_data?.provider_id ?? identity?.identity_data?.sub ?? '')
+  const [settings] = await db('app_settings?select=discord_guild_id')
+  const guildId = settings?.discord_guild_id
+  if (!config().token || !guildId || !/^\d+$/.test(discordId)) return { member: null }
+  try {
+    const m = await discord(`/guilds/${guildId}/members/${discordId}`)
+    const { id, username, global_name, avatar } = m.user
+    return { guild_id: guildId, member: { nick: m.nick ?? null, avatar: m.avatar ?? null, user: { id, username, global_name, avatar } } }
+  } catch (e) {
+    if (e instanceof DiscordError && e.status === 404) return { member: null }
+    throw e
+  }
+}
+
+/** 確認呼叫的人：排程（通行碼）或管理員 */
+async function authorize(req: Request, syncKey: string): Promise<'cron' | 'admin'> {
+  const key = req.headers.get('x-sync-key')
+  if (key) {
+    if (key !== syncKey) throw new HttpError(401, '通行碼不正確')
+    return 'cron'
+  }
+  const user = await currentUser(req)
   const rows = await db(`profiles?id=eq.${user.id}&select=role`)
   if (rows?.[0]?.role !== 'admin') throw new HttpError(403, '只有管理員可以操作')
   return 'admin'
@@ -216,6 +244,14 @@ async function sync() {
 
 export async function handler(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
+  if (req.method === 'GET') {
+    try {
+      return json(await ownMember(req))
+    } catch (e) {
+      console.error(e)
+      return json({ error: (e as Error).message }, e instanceof HttpError ? e.status : 502)
+    }
+  }
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
   let allowed = false
   try {

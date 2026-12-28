@@ -72,8 +72,8 @@ export default function GuildSettings() {
           <li>貼到上面按儲存。</li>
         </ol>
         <p className="muted small-text">
-          已經登入的夥伴需要「登出再登入一次」，Discord
-          會多問一次「讀取你在伺服器中的成員資訊」，同意後就會更新。之後每次重新登入都會自動同步最新暱稱。
+          夥伴每次開啟網站時，夜城機器人會查他在伺服器裡的暱稱與頭像並更新，不用重新登入。需要先完成下面的「Discord
+          同步」機器人設定；還沒設定時，只有登入那一刻會更新。
         </p>
       </details>
     </div>
