@@ -36,6 +36,7 @@ import { useUI } from '../../lib/ui'
 import Drawer from '../../components/Drawer'
 import CheckInScanner from '../../components/CheckInScanner'
 import MentionText from '../../components/MentionText'
+import RegEdit from './RegEdit'
 import RegNote from './RegNote'
 import RegPayment from './RegPayment'
 import TransferProofs from './TransferProofs'
@@ -249,17 +250,27 @@ export default function RegistrationTab({
     void load()
   }
 
+  // 面板開著時改了名稱或金額（自己或其他夥伴），面板上的按鈕與金額也要跟著更新
+  useEffect(() => {
+    setOpenReg((o) => {
+      const r = o && regs.find((x) => x.id === o.id)
+      return o && r
+        ? { ...o, name: r.name, amount: r.amount, status: r.status, paid_at: r.paid_at, txn_id: r.txn_id }
+        : o
+    })
+  }, [regs])
+
   const confirmTransfer = async (r: Registration) => {
     const ok = await confirm({
-      title: `已收到 ${r.name} 的匯款 ${twd(r.amount)}？`,
-      body: `${r.transfer_last5 ? `對方回報的帳號末 5 碼是 ${r.transfer_last5}。` : '對方還沒有回報末 5 碼。'}確認後報名成功，並在記帳記一筆報名費收入。`,
-      okLabel: '確認收款',
+      title: r.amount ? `已收到 ${r.name} 的匯款 ${twd(r.amount)}？` : `${r.name} 不收費，直接完成報名？`,
+      body: !r.amount ? '確認後報名成功，不會記帳。' : `${r.transfer_last5 ? `對方回報的帳號末 5 碼是 ${r.transfer_last5}。` : '對方還沒有回報末 5 碼。'}確認後報名成功，並在記帳記一筆報名費收入。`,
+      okLabel: r.amount ? '確認收款' : '確認報名',
     })
     if (!ok) return
     const { error } = await supabase.rpc('confirm_transfer', { p_id: r.id })
     if (error) return toast(error.message, 'error')
     setOpenReg(null)
-    toast(`${r.name} 報名成功，已記入收入`)
+    toast(`${r.name} 報名成功${r.amount ? '，已記入收入' : ''}`)
     void load()
   }
 
@@ -734,7 +745,7 @@ export default function RegistrationTab({
                     )}
                     {r.status === 'pending' && r.pay_via === 'transfer' && (
                       <button className="ghost small" onClick={() => confirmTransfer(r)}>
-                        確認收款
+                        {r.amount ? '確認收款' : '確認報名'}
                       </button>
                     )}
                     {ok &&
@@ -833,11 +844,11 @@ export default function RegistrationTab({
                 <>
                   <dt>付款時間</dt>
                   <dd>{new Date(openReg.paid_at).toLocaleString('zh-TW', { hour12: false })}</dd>
-                  {openReg.pay_via !== 'transfer' && (
+                  {openReg.payment && (
                     <>
                       <dt>綠界交易</dt>
                       <dd>
-                        {openReg.payment?.TradeNo ?? '—'} · {openReg.payment?.PaymentType ?? ''}
+                        {openReg.payment.TradeNo ?? '—'} · {openReg.payment.PaymentType ?? ''}
                       </dd>
                     </>
                   )}
@@ -850,6 +861,7 @@ export default function RegistrationTab({
                   : '尚未報到'}
               </dd>
             </dl>
+            <RegEdit key={`edit-${openReg.id}`} reg={openReg} onChanged={load} />
             {openReg.pay_via === 'transfer' && (
               <TransferProofs key={`proofs-${openReg.id}`} reg={openReg} isAdmin={isAdmin} onChanged={load} />
             )}
@@ -865,7 +877,7 @@ export default function RegistrationTab({
               )}
               {openReg.status === 'pending' && openReg.pay_via === 'transfer' && (
                 <button className="small" onClick={() => confirmTransfer(openReg)}>
-                  確認收款
+                  {openReg.amount ? '確認收款' : '確認報名'}
                 </button>
               )}
               {openReg.status === 'waitlist' && (
