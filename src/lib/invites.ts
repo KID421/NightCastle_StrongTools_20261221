@@ -91,5 +91,9 @@ export function inviteMessage(p: Project, name: string) {
     .join('\n')
 }
 
-/** 名字清單：一行一位，也接受逗號、頓號分隔 */
-export const splitNames = (text: string) => [...new Set(text.split(/[\n,，、]/).map((s) => s.trim().replace(/^@/, '')).filter(Boolean))]
+/** 名字清單：一行一位，也接受逗號、頓號分隔；只用空白隔開三個以上時，當成一串名字 */
+export function splitNames(text: string) {
+  const parts = text.trim().split(/\s*[\n,，、]\s*/)
+  const names = parts.length === 1 && parts[0].split(/\s+/).length > 2 ? parts[0].split(/\s+/) : parts
+  return [...new Set(names.map((s) => s.trim().replace(/^@/, '')).filter(Boolean))]
+}
