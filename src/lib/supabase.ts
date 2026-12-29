@@ -281,6 +281,8 @@ export interface Registration {
   transfer_reported_at?: string | null
   /** 夥伴核對時上傳的匯款紀錄，存在私人 bucket receipts（0078） */
   transfer_proofs?: string[]
+  /** 夥伴寫的內部備註（0079），格式見 lib/mentions.ts；報名者自己填的是 note */
+  staff_note?: string
 }
 
 export type RefundMethod = 'card' | 'transfer' | 'cash' | 'other'

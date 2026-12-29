@@ -20,6 +20,7 @@ import {
   supabase,
   type Account,
   type DiscountCode,
+  type Profile,
   type Project,
   type RegQuestion,
   type Registration,
@@ -30,9 +31,12 @@ import { eventUrl, isExpired, regBadge, ticketUrl, invoiceLabel, refundMethods }
 import { questionGroups } from '../../lib/regGroups'
 import { useRealtime } from '../../lib/realtime'
 import { twd } from '../../lib/date'
+import { plainText } from '../../lib/mentions'
 import { useUI } from '../../lib/ui'
 import Drawer from '../../components/Drawer'
 import CheckInScanner from '../../components/CheckInScanner'
+import MentionText from '../../components/MentionText'
+import RegNote from './RegNote'
 import RegPayment from './RegPayment'
 import TransferProofs from './TransferProofs'
 
@@ -66,11 +70,13 @@ function saleText(t: TicketType) {
 export default function RegistrationTab({
   project,
   accounts,
+  members,
   isAdmin,
   onProjectSaved,
 }: {
   project: Project
   accounts: Account[]
+  members: Profile[]
   isAdmin: boolean
   onProjectSaved: () => void
 }) {
@@ -172,7 +178,7 @@ export default function RegistrationTab({
       if (filter === 'waitlist' && r.status !== 'waitlist') return false
       if (filter === 'checked' && !r.checked_in_at) return false
       if (filter === 'refund' && r.status !== 'refunded') return false
-      if (q && !`${r.name} ${r.email} ${r.phone ?? ''} ${r.discord ?? ''}`.toLowerCase().includes(q)) return false
+      if (q && !`${r.name} ${r.email} ${r.phone ?? ''} ${r.discord ?? ''} ${plainText(r.staff_note)}`.toLowerCase().includes(q)) return false
       return true
     })
   }, [regs, query, filter])
@@ -310,6 +316,7 @@ export default function RegistrationTab({
         '付款時間',
         '報到時間',
         '備註',
+        '夥伴備註',
         '綠界交易編號',
         '匯款末五碼',
         '折扣碼',
@@ -333,6 +340,7 @@ export default function RegistrationTab({
           r.paid_at ? new Date(r.paid_at).toLocaleString('zh-TW', { hour12: false }) : '',
           r.checked_in_at ? new Date(r.checked_in_at).toLocaleString('zh-TW', { hour12: false }) : '',
           r.note ?? '',
+          plainText(r.staff_note),
           r.payment?.TradeNo ?? '',
           r.transfer_last5 ?? '',
           r.discount_code ?? '',
@@ -698,6 +706,11 @@ export default function RegistrationTab({
                           {categories.map((c) => r.answers?.[c.id]).filter(Boolean).join('・')}
                         </small>
                       )}
+                      {r.staff_note && (
+                        <small className="reg-note-line" title={plainText(r.staff_note)}>
+                          <MentionText inline text={r.staff_note.replace(/\n+/g, ' ')} members={members} onTagClick={null} />
+                        </small>
+                      )}
                     </div>
                   </td>
                   <td>{r.ticket_name}</td>
@@ -780,7 +793,7 @@ export default function RegistrationTab({
               <dd>{openReg.phone ? <a href={`tel:${openReg.phone}`}>{openReg.phone}</a> : '—'}</dd>
               <dt>Discord 名稱</dt>
               <dd>{openReg.discord ?? '—'}</dd>
-              <dt>備註</dt>
+              <dt>報名者備註</dt>
               <dd className="pre">{openReg.note ?? '—'}</dd>
               {(project.reg_questions ?? []).map((q) => (
                 <Fragment key={q.id}>
@@ -840,6 +853,7 @@ export default function RegistrationTab({
             {openReg.pay_via === 'transfer' && (
               <TransferProofs key={`proofs-${openReg.id}`} reg={openReg} isAdmin={isAdmin} onChanged={load} />
             )}
+            <RegNote key={`note-${openReg.id}`} reg={openReg} members={members} isAdmin={isAdmin} onChanged={load} />
             <div className="row-left wrap">
               <button className="ghost small" onClick={() => copy(ticketUrl(openReg.ticket_token))}>
                 <Copy size={14} /> 複製票券連結

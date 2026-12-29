@@ -336,7 +336,13 @@ export default function ProjectDetail() {
       )}
 
       {tab === 'reg' && (
-        <RegistrationTab project={project} accounts={fin.accounts} isAdmin={isAdmin} onProjectSaved={load} />
+        <RegistrationTab
+          project={project}
+          accounts={fin.accounts}
+          members={members}
+          isAdmin={isAdmin}
+          onProjectSaved={load}
+        />
       )}
 
       {tab === 'overview' && (
