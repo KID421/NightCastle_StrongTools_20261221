@@ -1,10 +1,13 @@
 import { Link } from 'react-router-dom'
+import { Ticket } from 'lucide-react'
 import { useAuth } from '../auth/AuthProvider'
+import { useOpenEvents } from '../lib/openEvents'
 import { useSiteAccess } from '../lib/siteAccess'
 
 export default function Login() {
   const { signIn } = useAuth()
   const siteOpen = useSiteAccess()
+  const events = useOpenEvents()
   return (
     <div className="center-card">
       <img className="login-logo" src="./icons/logo-224.webp" alt="" />
@@ -13,6 +16,11 @@ export default function Login() {
       <button className="discord" onClick={signIn}>
         使用 Discord 登入
       </button>
+      {events.map((e) => (
+        <Link key={e.slug} to={`/e/${e.slug}`} className="button-like login-event">
+          <Ticket size={15} /> {e.name} 報名頁
+        </Link>
+      ))}
       <p className="small-text" style={{ marginTop: '1rem' }}>
         {siteOpen && (
           <>

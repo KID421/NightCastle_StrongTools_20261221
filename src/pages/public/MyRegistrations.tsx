@@ -3,14 +3,14 @@ import { Link, useNavigationType } from 'react-router-dom'
 import { CalendarDays, LogOut, RefreshCw, Ticket } from 'lucide-react'
 import { isStaff, supabase } from '../../lib/supabase'
 import { useAuth } from '../../auth/AuthProvider'
-import { useSiteAccess } from '../../lib/siteAccess'
 import { colorHex } from '../../lib/colors'
 import { ymd } from '../../lib/date'
 import { projectDates } from '../../lib/projects'
 import { ticketBadge, type TicketData } from '../../lib/registration'
+import { useSiteAccess } from '../../lib/siteAccess'
 import { deviceTickets, removeDeviceTicket } from '../../lib/myRegs'
+import { useOpenEvents } from '../../lib/openEvents'
 import { useUI } from '../../lib/ui'
-import type { SiteData, SiteEvent } from './SiteCards'
 import EventPlace from '../../components/EventPlace'
 import RegCard from '../../components/RegCard'
 
@@ -79,13 +79,8 @@ export default function MyRegistrations() {
     return () => clearInterval(id)
   }, [awaitingPay, load])
 
-  // 一般成員登入後停在這一頁，所以把能報名的活動也列出來
-  const [events, setEvents] = useState<SiteEvent[]>([])
-  useEffect(() => {
-    if (!guestLimited) return setEvents([])
-    void supabase.rpc('public_site').then(({ data }) => setEvents((data as SiteData | null)?.upcoming ?? []))
-  }, [guestLimited])
-
+  // 沒登入的人和一般成員只看得到這一頁，所以把活動報名頁也列出來
+  const events = useOpenEvents(!loading && !isStaff(profile?.role))
   const siteOpen = useSiteAccess()
 
   const refresh = async () => {
@@ -107,7 +102,8 @@ export default function MyRegistrations() {
   // 同一場活動已經重新報名成功，就不用再列出逾時或取消的那幾筆
   const past = list.filter((r) => !current.includes(r) && (live(r) || r.status === 'refunded' || !liveProjects.has(r.project_id)))
 
-  const canRegister = events.filter((e) => e.reg_slug && !liveProjects.has(e.id))
+  // 已經報名的活動，連結在那筆報名的下方
+  const canRegister = (regs || error ? events : []).filter((e) => !current.some((r) => r.slug === e.slug))
 
   return (
     <main className="public-shell">
@@ -170,9 +166,9 @@ export default function MyRegistrations() {
 
         {canRegister.length > 0 && (
           <section className="my-regs-open">
-            <h2>可以報名的活動</h2>
+            <h2>活動報名</h2>
             {canRegister.map((e) => (
-              <article key={e.id} className="panel my-reg" style={{ '--pc': colorHex(e.color) } as CSSProperties}>
+              <article key={e.slug} className="panel my-reg" style={{ '--pc': colorHex(e.color) } as CSSProperties}>
                 <h2>{e.name}</h2>
                 <div className="project-meta">
                   <span>
@@ -181,10 +177,10 @@ export default function MyRegistrations() {
                   <EventPlace location={e.location} url={e.location_url} size={14} />
                 </div>
                 <div className="my-reg-actions">
-                  <Link to={`/e/${e.reg_slug}`} className="site-btn my-reg-main">
-                    前往報名
+                  <Link to={`/e/${e.slug}`} className="site-btn my-reg-main">
+                    前往活動報名頁
                   </Link>
-                  {siteOpen && (
+                  {siteOpen && e.id && (
                     <Link to={`/site/event/${e.id}`} className="link">
                       活動介紹
                     </Link>
