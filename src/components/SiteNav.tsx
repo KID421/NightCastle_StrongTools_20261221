@@ -23,6 +23,7 @@ import {
 import { useAuth } from '../auth/AuthProvider'
 import Avatar from './Avatar'
 import MemberLink from './MemberLink'
+import { useSiteAccess } from '../lib/siteAccess'
 
 interface NavItem {
   label: string
@@ -165,7 +166,9 @@ export default function SiteNav({ title, discord }: { title?: string; discord?: 
     }
   }, [open, close])
 
-  const visible = (i: NavItem) => !i.section || found.includes(i.section)
+  // 官網沒開放時（例如從登入頁來看隱私權政策），不列出通往官網的連結
+  const siteOpen = useSiteAccess()
+  const visible = (i: NavItem) => siteOpen === true && (!i.section || found.includes(i.section))
   const isActive = (i: NavItem) =>
     i.section ? current === i.section : !!i.to && (location.pathname === i.to || location.pathname.startsWith(`${i.to}/`))
 
@@ -213,7 +216,7 @@ export default function SiteNav({ title, discord }: { title?: string; discord?: 
         </Link>
         <nav className="site-nav-links" aria-label="主要導覽">
           {primary.filter(visible).map(item)}
-          <div className="site-nav-more">
+          <div className="site-nav-more" hidden={!siteOpen}>
             <button
               type="button"
               className={`site-nav-link ${moreItems.some(isActive) ? 'on' : ''}`}

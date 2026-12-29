@@ -180,7 +180,7 @@ function start() {
 }
 
 /** 網址對應到統計用的頁面名稱；代碼與編號一律去掉（票券代碼等同票券，不能記錄） */
-export function trafficPath(pathname: string, role: Role | null | undefined): string | null {
+export function trafficPath(pathname: string, role: Role | null | undefined, siteOpen: boolean): string | null {
   const p = pathname.replace(/\/+$/, '') || '/'
   if (/^\/e\/[^/]+$/.test(p)) return '/e/:slug'
   if (/^\/r\/[^/]+$/.test(p)) return '/r/:token'
@@ -189,7 +189,7 @@ export function trafficPath(pathname: string, role: Role | null | undefined): st
   const site = /^\/site(\/(event|post)\/[^/]+|\/updates|\/privacy|\/works)?$/.exec(p)
   if (/^\/site\/works\/[^/]+$/.test(p)) return '/site/works/:id'
   if (site) return site[2] ? `/site/${site[2]}/:id` : p
-  if (!role) return p === '/' ? '/site' : '/login'
+  if (!role) return p === '/' && siteOpen ? '/site' : '/login'
   if (role === 'pending') return '/pending'
   const t = p.replace(/^\/(projects|surveys|jam|draw|boards)\/[^/]+/, '/$1/:id')
   return t in trafficPages ? t : null

@@ -16,6 +16,7 @@ import CommandPalette from './CommandPalette'
 import InstallHelp from './InstallHelp'
 import UpdateBanner from './UpdateBanner'
 import { useAuth } from '../auth/AuthProvider'
+import { useSiteAccess } from '../lib/siteAccess'
 import Avatar from './Avatar'
 import { useInstall } from '../lib/pwa'
 import { useOnline } from '../lib/online'
@@ -31,6 +32,7 @@ const PET_AWAY = ['/ai']
 
 export default function Layout() {
   const { profile, signOut } = useAuth()
+  const siteOpen = useSiteAccess()
   const [open, setOpen] = useState(false)
   const [installHelp, setInstallHelp] = useState(false)
   const pwa = useInstall()
@@ -112,10 +114,12 @@ export default function Layout() {
             <Ticket size={17} />
             我的報名
           </Link>
-          <Link to="/site">
-            <Globe size={17} />
-            公開官網
-          </Link>
+          {siteOpen && (
+            <Link to="/site">
+              <Globe size={17} />
+              公開官網
+            </Link>
+          )}
           {profile?.role === 'admin' && (
             <Link to="/site-editor">
               <PanelsTopLeft size={17} />

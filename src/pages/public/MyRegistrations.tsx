@@ -3,6 +3,7 @@ import { Link, useNavigationType } from 'react-router-dom'
 import { CalendarDays, LogOut, RefreshCw, Ticket } from 'lucide-react'
 import { isStaff, supabase } from '../../lib/supabase'
 import { useAuth } from '../../auth/AuthProvider'
+import { useSiteAccess } from '../../lib/siteAccess'
 import { colorHex } from '../../lib/colors'
 import { ymd } from '../../lib/date'
 import { projectDates } from '../../lib/projects'
@@ -84,6 +85,8 @@ export default function MyRegistrations() {
     if (!guestLimited) return setEvents([])
     void supabase.rpc('public_site').then(({ data }) => setEvents((data as SiteData | null)?.upcoming ?? []))
   }, [guestLimited])
+
+  const siteOpen = useSiteAccess()
 
   const refresh = async () => {
     setRefreshing(true)
@@ -181,9 +184,11 @@ export default function MyRegistrations() {
                   <Link to={`/e/${e.reg_slug}`} className="site-btn my-reg-main">
                     前往報名
                   </Link>
-                  <Link to={`/site/event/${e.id}`} className="link">
-                    活動介紹
-                  </Link>
+                  {siteOpen && (
+                    <Link to={`/site/event/${e.id}`} className="link">
+                      活動介紹
+                    </Link>
+                  )}
                 </div>
               </article>
             ))}

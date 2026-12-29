@@ -223,7 +223,7 @@ export default function SiteEditor() {
       // 名稱清空時伺服器會保留原本的名稱
       setLive(list)
       setVersions(null)
-      toast('已發布，訪客現在就看得到', 'success', { label: '看官網', run: () => navigate('/site') })
+      toast('已發布到官網', 'success', { label: '看官網', run: () => navigate('/site') })
     }
     setPublishing(false)
   }

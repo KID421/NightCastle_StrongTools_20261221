@@ -14,6 +14,7 @@ import ProjectDetail from './pages/ProjectDetail'
 import Settings from './pages/Settings'
 import { lazy, Suspense, useEffect } from 'react'
 import { isSitePreview } from './lib/site'
+import { useSiteAccess } from './lib/siteAccess'
 import { trafficPath, useTraffic } from './lib/traffic'
 import { usePetPrefs } from './lib/pet'
 
@@ -85,6 +86,9 @@ export default function App() {
   const { session, profile, guestLimited, loading, profileError, refreshProfile, signOut } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
+  // 官網可能還沒對外開放（0076）；隱私權政策一定要看得到
+  const siteAccess = useSiteAccess()
+  const onSite = /^\/site(\/|$)/.test(location.pathname) && location.pathname !== '/site/privacy'
 
   // 從需要登入的頁面（例如問卷）去登入，回來後帶回原頁
   useEffect(() => {
@@ -98,10 +102,12 @@ export default function App() {
   }, [profile, navigate])
 
   // 流量統計：公開頁面不用等登入狀態，其他頁面等知道身份後才算
-  const known = /^\/(e|r|s|my|site)(\/|$)/.test(location.pathname) || (!loading && (!session || !!profile))
+  const known = onSite
+    ? siteAccess === true
+    : /^\/(e|r|s|my|site)(\/|$)/.test(location.pathname) || (!loading && (session ? !!profile : siteAccess !== null))
   useTraffic(
     // 官網編輯器裡的草稿預覽不算瀏覽
-    isConfigured && known && !isSitePreview ? trafficPath(location.pathname, session ? profile?.role : null) : null,
+    isConfigured && known && !isSitePreview ? trafficPath(location.pathname, session ? profile?.role : null, siteAccess === true) : null,
     session?.user.id ?? null,
     session?.access_token ?? null,
   )
@@ -114,6 +120,9 @@ export default function App() {
       </div>
     )
   }
+  // 官網沒開放時回到首頁：沒登入看到登入頁，一般成員再帶到「我的報名」
+  if (onSite && !siteAccess) return siteAccess === null ? <div className="site" /> : <Navigate to="/" replace />
+
   // 公開頁面：官網、活動報名與票券，不需要登入
   if (/^\/(e|r|s|my|site)(\/|$)/.test(location.pathname)) {
     return (
@@ -139,9 +148,10 @@ export default function App() {
     )
   }
   if (loading) return <div className="center-card">載入中…</div>
-  // 沒登入：首頁顯示官網，其他頁面（例如書籤）顯示登入
+  // 沒登入：官網有開放時首頁顯示官網，其他情況（例如書籤）顯示登入
   if (!session) {
-    if (location.pathname === '/' && !window.location.search.includes('code=')) {
+    if (location.pathname === '/' && !window.location.search.includes('code=') && siteAccess !== false) {
+      if (siteAccess === null) return <div className="site" />
       return (
         <>
           <Suspense fallback={<div className="site" />}>
