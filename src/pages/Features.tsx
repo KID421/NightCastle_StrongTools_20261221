@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BookOpen, ChartColumn, Gift, Presentation, Swords, Ticket, type LucideIcon } from 'lucide-react'
 import { useAuth } from '../auth/AuthProvider'
+import { useSiteAccess } from '../lib/siteAccess'
 import FeatureThumb from '../components/FeatureThumb'
 import { isStaff, type Project } from '../lib/supabase'
 import { featuresFor, FEATURES_PATH, type FeatureGroup } from '../lib/nav'
@@ -33,7 +34,8 @@ function Card({ to, thumb, label, about, icon: Icon }: { to: string; thumb: stri
 /** 所有功能：用縮圖列出這個身份能用的頁面 */
 export default function Features() {
   const { profile } = useAuth()
-  const list = featuresFor(profile?.role).filter((f) => f.to !== FEATURES_PATH)
+  const siteOpen = useSiteAccess()
+  const list = featuresFor(profile?.role).filter((f) => f.to !== FEATURES_PATH && (f.to !== '/site' || siteOpen))
 
   return (
     <section className="page">

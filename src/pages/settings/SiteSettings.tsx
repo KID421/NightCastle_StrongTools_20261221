@@ -12,6 +12,8 @@ export default function SiteSettings() {
   const [tagline, setTagline] = useState('')
   const [about, setAbout] = useState('')
   const [links, setLinks] = useState<Record<string, string>>({})
+  // 官網有沒有對外開放；null＝讀取中或還沒執行 0076
+  const [siteOpen, setSiteOpen] = useState<boolean | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [saving, setSaving] = useState(false)
 
@@ -35,6 +37,27 @@ export default function SiteSettings() {
         setLoaded(true)
       })
   }, [toast])
+
+  useEffect(() => {
+    void supabase
+      .from('app_settings')
+      .select('site_open')
+      .maybeSingle()
+      .then(({ data }) => setSiteOpen((data as { site_open: boolean } | null)?.site_open ?? null))
+  }, [])
+
+  const saveOpen = async (v: boolean) => {
+    setSiteOpen(v)
+    const { error } = await supabase
+      .from('app_settings')
+      .update({ site_open: v, updated_at: new Date().toISOString() })
+      .eq('id', true)
+    if (error) {
+      setSiteOpen(!v)
+      return toast(error.message, 'error')
+    }
+    toast(v ? '官網已對外開放' : '官網已關閉，只有夥伴和管理員看得到')
+  }
 
   const save = async () => {
     const clean: Record<string, string> = {}
@@ -70,7 +93,7 @@ export default function SiteSettings() {
         <div className="settings-text">
           <strong>公開官網</strong>
           <small className="muted">
-            沒登入的訪客打開網站會看到官網。活動要在「編輯活動專案」勾「公開到官網」，文章、問卷、投票也要在編輯時勾「公開到官網」才會出現。
+            活動要在「編輯活動專案」勾「公開到官網」，文章、問卷、投票也要在編輯時勾「公開到官網」才會出現。
           </small>
         </div>
         <Link to="/site-editor" className="small button-like primary">
@@ -79,6 +102,25 @@ export default function SiteSettings() {
         <Link to="/site" className="ghost small button-like">
           <ExternalLink size={14} /> 預覽
         </Link>
+      </div>
+      <div className="settings-row">
+        <div className="settings-text">
+          <strong>對外開放官網</strong>
+          <small className="muted">
+            關閉時，沒登入的人會看到登入頁，一般成員會到「我的報名」；報名頁、票券和隱私權政策照常。夥伴和管理員都看得到官網。
+            {siteOpen === null && '（這個開關要先執行 0076 的 SQL）'}
+          </small>
+        </div>
+        <label className="switch">
+          <input
+            type="checkbox"
+            aria-label="對外開放官網"
+            disabled={siteOpen === null}
+            checked={siteOpen === true}
+            onChange={(e) => saveOpen(e.target.checked)}
+          />
+          <span />
+        </label>
       </div>
       <div className="props">
         <span className="prop-label">名稱</span>
