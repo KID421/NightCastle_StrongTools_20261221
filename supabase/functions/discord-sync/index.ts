@@ -1,4 +1,4 @@
-// 夜城工具人：從 Discord 同步活動與人數（資料表見 0035、0036、0061）
+// 夜城工具人：從 Discord 同步活動與人數、統計發言次數（資料表見 0035、0036、0061、0081）
 //
 // 誰會呼叫：
 //   - 資料庫排程每天一次，帶 x-sync-key
@@ -10,7 +10,10 @@
 //       並關閉「Verify JWT」（排程不會帶登入憑證；身分由函式自己檢查）。
 // 設定（Edge Function Secrets）：DISCORD_BOT_TOKEN＝機器人的 Token
 //
-// 只讀活動、頻道權限、人數，以及開啟網站的人自己的暱稱與頭像；不讀任何訊息，也不讀成員名單。
+//   - 管理員在「活躍成員」按「更新排行」，POST 的內容是 {"task":"activity"}，只統計發言次數
+// 讀活動、頻道權限、人數，以及開啟網站的人自己的暱稱與頭像。
+// 發言統計（0081）只數公開頻道裡誰在哪一天發了幾則，不存內容也不存頻道；機器人沒有 Message Content Intent，
+// Discord 給的訊息內容本來就是空白，如果有人把它打開，統計會停止。名稱只查排行前面的人。
 // 夜城街道上有佈告欄的頻道會更新連結、是否上鎖與年齡限制（0061）；其他頻道不會存下來。
 
 // deno-lint-ignore no-explicit-any
@@ -82,6 +85,8 @@ async function removeFiles(paths: string[] | null) {
 
 /* ---------- Discord ---------- */
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
 class DiscordError extends Error {
   status: number
   code: number
@@ -92,17 +97,22 @@ class DiscordError extends Error {
   }
 }
 
-async function discord(path: string): Promise<Any> {
+/** patient：讀大量訊息時用，照 Discord 給的剩餘次數放慢，被限速就多等幾次 */
+async function discord(path: string, patient = false): Promise<Any> {
   const { token, siteUrl } = config()
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(`${API}${path}`, {
       headers: { Authorization: `Bot ${token}`, 'User-Agent': `DiscordBot (${siteUrl}, 1.0)` },
     })
     const body: Any = await res.json().catch(() => null)
-    if (res.ok) return body
+    if (res.ok) {
+      if (patient && res.headers.get('x-ratelimit-remaining') === '0')
+        await sleep(Math.min(Number(res.headers.get('x-ratelimit-reset-after') ?? 1), 5) * 1000)
+      return body
+    }
     const wait = Number(body?.retry_after ?? 1)
-    if (res.status === 429 && attempt < 2 && wait <= 5) {
-      await new Promise((r) => setTimeout(r, wait * 1000 + 100))
+    if (res.status === 429 && attempt < (patient ? 5 : 2) && wait <= 5) {
+      await sleep(wait * 1000 + 100)
       continue
     }
     throw new DiscordError(res.status, Number(body?.code ?? 0), `Discord 回應 ${res.status}${body?.message ? `：${body.message}` : ''}`)
@@ -249,6 +259,153 @@ async function sync() {
   return { ok: true, enabled: Boolean(settings?.enabled), events, warnings }
 }
 
+/* ---------- 發言次數（0081） ---------- */
+
+const DAY = 86400_000
+const DISCORD_EPOCH = 1420070400000n
+/** 可以發言的頻道：文字、語音、公告、舞台；討論串：公告討論串、公開討論串 */
+const TALK_TYPES = new Set([0, 2, 5, 13])
+const THREAD_TYPES = new Set([10, 11])
+const newer = (a: string, b: string) => BigInt(a) > BigInt(b)
+
+/** 哪些頻道要數：所有人都看得到、不是限制級的，以及它們底下還沒封存的討論串 */
+export function countable(channels: Any[], threads: Any[], everyone: Any) {
+  const open = new Map(channels.filter((c) => !c.nsfw && !isPrivate(c, everyone)).map((c) => [c.id, c]))
+  const talk = channels.filter((c) => TALK_TYPES.has(c.type))
+  const list = talk.filter((c) => open.has(c.id))
+  return {
+    list: [...list, ...threads.filter((t) => THREAD_TYPES.has(t.type) && open.has(t.parent_id))],
+    channels: list.length,
+    skipped: talk.length - list.length,
+  }
+}
+
+/** 一批訊息 → 每人每天幾則；機器人、Webhook、系統訊息不算 */
+export function tally(messages: Any[]) {
+  const n = new Map<string, number>()
+  for (const m of messages) {
+    if (m.author?.bot || m.author?.system || m.webhook_id || (m.type !== 0 && m.type !== 19)) continue
+    const day = new Date(Date.parse(m.timestamp) + 8 * 3600_000).toISOString().slice(0, 10)
+    const key = `${m.author.id} ${day}`
+    n.set(key, (n.get(key) ?? 0) + 1)
+  }
+  return [...n].map(([k, count]) => ({ id: k.split(' ')[0], day: k.split(' ')[1], n: count }))
+}
+
+/** 同時處理幾件事，時間到就不再開始新的 */
+async function pool<T>(items: T[], size: number, until: number, run: (x: T) => Promise<void>) {
+  const queue = [...items]
+  await Promise.all(
+    Array.from({ length: size }, async () => {
+      while (queue.length && Date.now() < until) await run(queue.shift()!)
+    }),
+  )
+}
+
+/** 從上次數到的地方接著數，時間到就停，下次再接。第一次從 30 天前開始 */
+async function activity(budgetMs: number) {
+  const until = Date.now() + budgetMs
+  const save = (patch: Record<string, unknown>) =>
+    db('discord_activity_state?id=eq.true', { method: 'PATCH', body: JSON.stringify({ run_at: new Date().toISOString(), ...patch }) })
+  let settings: Any
+  try {
+    ;[settings] = await db('discord_sync?select=activity_enabled')
+  } catch {
+    throw new HttpError(400, '請先在 Supabase 執行 0081_invites_engagement')
+  }
+  if (!settings?.activity_enabled) return { enabled: false, done: true, remaining: 0 }
+  try {
+    if (!config().token) throw new HttpError(400, '還沒設定 DISCORD_BOT_TOKEN')
+    const app = await discord('/applications/@me')
+    if ((BigInt(app.flags_new ?? app.flags ?? 0) & MESSAGE_CONTENT_FLAGS) !== 0n)
+      throw new HttpError(400, 'Message Content Intent 是開啟的，為了不讀到訊息內容，統計先停止。請到 Developer Portal 的 Bot 頁關閉再試')
+    const [appSettings] = await db('app_settings?select=discord_guild_id')
+    const guildId = appSettings?.discord_guild_id
+    if (!guildId) throw new HttpError(400, '還沒填夜城伺服器 ID，請先到「通知設定」填寫')
+
+    const guild = await discord(`/guilds/${guildId}`)
+    const everyone = (guild.roles ?? []).find((r: Any) => r.id === guildId) ?? { id: guildId, permissions: '0' }
+    const channels: Any[] = await discord(`/guilds/${guildId}/channels`)
+    const { threads } = await discord(`/guilds/${guildId}/threads/active`)
+    const scope = countable(channels, threads ?? [], everyone)
+    const saved: Any[] = await db('discord_activity_channels?select=channel_id,last_id')
+    const cursors = new Map(saved.map((c) => [c.channel_id, c.last_id as string]))
+    // 台灣時間 29 天前的零點，剛好是排行計算的 30 天
+    const firstDay = Math.floor((Date.now() + 8 * 3600_000) / DAY) * DAY - 8 * 3600_000 - 29 * DAY
+    const oldest = String((BigInt(firstDay) - DISCORD_EPOCH) << 22n)
+
+    let remaining = 0
+    let blocked = 0
+    let read = 0
+    const work = scope.list.filter((c) => {
+      const from = cursors.get(c.id) ?? '0'
+      return c.last_message_id && newer(c.last_message_id, newer(from, oldest) ? from : oldest)
+    })
+    remaining = work.length
+    await pool(work, 4, until, async (c) => {
+      let from: string | null = cursors.get(c.id) ?? null
+      while (Date.now() < until) {
+        const after = from && newer(from, oldest) ? from : oldest
+        let batch: Any[]
+        try {
+          batch = await discord(`/channels/${c.id}/messages?limit=100&after=${after}`, true)
+        } catch (e) {
+          // 機器人看不到，或統計途中頻道被刪掉
+          if (e instanceof DiscordError && (e.status === 403 || e.status === 404)) {
+            blocked++
+            remaining--
+            return
+          }
+          throw e
+        }
+        if (batch.length) {
+          read += batch.length
+          const to = batch.reduce((x, m) => (newer(m.id, x) ? m.id : x), after)
+          // 另一次統計剛好也在數這個頻道：交給那一次
+          if (!(await rpc('discord_activity_commit', { p_channel: c.id, p_from: from, p_to: to, p_counts: tally(batch) }))) return
+          from = to
+        }
+        if (batch.length < 100) {
+          remaining--
+          return
+        }
+      }
+    })
+    if (work.length && !read && !saved.length)
+      throw new HttpError(400, '機器人讀不到訊息紀錄，請在 Discord 給機器人「檢視頻道」和「讀取訊息歷史」權限')
+
+    // 名稱最後才查：次數還沒數完時，排名還會變
+    let unnamed: string[] = []
+    if (!remaining) {
+      unnamed = await rpc('discord_activity_unnamed', {})
+      const total = unnamed.length
+      let named = 0
+      await pool(unnamed, 3, until, async (id) => {
+        try {
+          const m = await discord(`/guilds/${guildId}/members/${id}`, true)
+          const avatar = m.avatar
+            ? `${CDN}/guilds/${guildId}/users/${id}/avatars/${m.avatar}.png?size=128`
+            : m.user.avatar
+              ? `${CDN}/avatars/${id}/${m.user.avatar}.png?size=128`
+              : null
+          await rpc('discord_activity_name', { p_id: id, p_name: m.nick ?? m.user.global_name ?? m.user.username, p_avatar: avatar, p_left: false })
+        } catch (e) {
+          if (!(e instanceof DiscordError && e.status === 404)) throw e
+          await rpc('discord_activity_name', { p_id: id, p_name: null, p_avatar: null, p_left: true })
+        }
+        named++
+      })
+      unnamed = unnamed.slice(0, total - named)
+    }
+    const done = !remaining && !unnamed.length
+    await save({ done, remaining, channels: scope.channels, skipped: scope.skipped + blocked, error: null })
+    return { enabled: true, done, remaining }
+  } catch (e) {
+    await save({ error: (e as Error).message.slice(0, 500) }).catch(() => {})
+    throw e
+  }
+}
+
 export async function handler(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   if (req.method === 'GET') {
@@ -264,10 +421,16 @@ export async function handler(req: Request): Promise<Response> {
   try {
     const [state] = await db('discord_state?select=sync_key')
     if (!state) throw new HttpError(400, '請先在 Supabase 執行 0035_discord_sync')
-    await authorize(req, state.sync_key)
+    const caller = await authorize(req, state.sync_key)
+    const task = (await req.json().catch(() => null))?.task
+    // 統計的錯誤記在自己的狀態裡，不影響活動與人數的同步狀態
+    if (task === 'activity') return json({ activity: await activity(45_000) })
     allowed = true
     await removeImportedPosts()
-    return json(await sync())
+    const result = await sync()
+    // 每天的排程順便更新發言次數
+    if (caller === 'cron' && result.enabled) await activity(60_000).catch((e) => console.error(e))
+    return json(result)
   } catch (e) {
     console.error(e)
     const message = (e as Error).message

@@ -171,6 +171,8 @@ export interface Project {
   reg_transfer_info?: string | null
   /** 報名後顯示的重要資訊（0064） */
   reg_notice?: string | null
+  /** 邀請訊息，空白＝預設文字（0081） */
+  invite_message?: string | null
   /** @ 與 #（0016） */
   tags?: string[]
   mentions?: string[]

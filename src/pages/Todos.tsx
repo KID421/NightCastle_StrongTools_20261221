@@ -9,6 +9,7 @@ import { useRealtime } from '../lib/realtime'
 import { useUI } from '../lib/ui'
 import { useAuth } from '../auth/AuthProvider'
 import Avatar from '../components/Avatar'
+import TodoInvites from '../components/TodoInvites'
 import MemberPicker, { AvatarStack } from '../components/MemberPicker'
 import MentionTextarea from '../components/MentionTextarea'
 import EmojiPicker from '../components/EmojiPicker'
@@ -475,6 +476,7 @@ function TodoDrawer({
         onChange={setDesc}
         onBlur={(v) => v !== (todo.description ?? '') && onPatch({ description: v.trim() || null })}
       />
+      <TodoInvites todoId={todo.id} projects={projects} members={members} />
     </Drawer>
   )
 }

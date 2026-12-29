@@ -21,6 +21,7 @@ export const auditTables: Record<string, string> = {
   ticket_types: '票種',
   discount_codes: '折扣碼',
   registrations: '報名',
+  project_invites: '邀請名單',
   invoices: '電子發票',
   surveys: '問卷',
   polls: '投票',
@@ -125,6 +126,7 @@ const fieldLabels: Record<string, string> = {
   reg_slug: '報名網址',
   reg_intro: '報名介紹',
   reg_notice: '報名重要資訊',
+  invite_message: '邀請訊息',
   reg_deadline: '報名截止',
   reg_account_id: '入帳帳戶',
   reg_waitlist: '候補',
@@ -238,6 +240,7 @@ const fieldLabels: Record<string, string> = {
 }
 
 const statusLabels: Record<string, Record<string, string>> = {
+  project_invites: { todo: '未發送', sent: '已發送', joined: '已報名', declined: '不參加' },
   todos: { todo: '待處理', doing: '進行中', done: '已完成' },
   projects: { planning: '籌備中', active: '進行中', done: '已結束', archived: '已封存' },
   registrations: {
@@ -418,6 +421,8 @@ export function auditPath(e: AuditEntry): string | null {
       return inProject('?tab=reg')
     case 'registrations':
       return inProject(`?tab=reg&reg=${id}`)
+    case 'project_invites':
+      return inProject('?tab=invite')
     case 'jam_themes':
     case 'jam_teams':
       return inProject('?tab=jam')

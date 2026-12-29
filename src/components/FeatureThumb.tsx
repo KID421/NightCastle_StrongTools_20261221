@@ -431,6 +431,20 @@ const thumbs: Record<string, ReactNode> = {
       ))}
     </>
   ),
+  // 活躍成員：名次、互動長條與勾選
+  '/engagement': (
+    <>
+      {[190, 142, 104, 70].map((w, i) => (
+        <g key={w}>
+          <Box x={20} y={16 + i * 39} w={280} h={33} />
+          <Dot x={42} y={32.5 + i * 39} r={11} c={[GOLD, T, Y, D][i]} />
+          <Box x={64} y={26 + i * 39} w={w} h={13} r={6.5} c={i < 2 ? V : '#5b4fc0'} />
+          <Box x={272} y={24 + i * 39} w={17} h={17} r={5} c={i < 3 ? G : L} />
+          {i < 3 && <Tick x={280} y={32.5 + i * 39} s={0.8} />}
+        </g>
+      ))}
+    </>
+  ),
   // 成員管理：成員列與身份
   '/members': (
     <>
@@ -599,6 +613,21 @@ const thumbs: Record<string, ReactNode> = {
       <Ln x={168} y={38} w={104} h={11} c={T} />
       {[122, 110, 126, 92, 118, 64].map((w, i) => (
         <Ln key={w} x={168} y={62 + i * 15} w={w} />
+      ))}
+    </>
+  ),
+  // 邀請名單：信封與狀態
+  invite: (
+    <>
+      <Box x={34} y={52} w={108} h={78} c={V} r={9} />
+      <path d="M38 60l50 38 50-38" fill="none" stroke="#fff" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
+      {[G, G, Y].map((c, i) => (
+        <g key={i}>
+          <Box x={164} y={38 + i * 40} w={126} h={32} />
+          <Dot x={182} y={54 + i * 40} r={9} c={L} />
+          <Ln x={198} y={51 + i * 40} w={46} c={T} />
+          <Box x={254} y={48 + i * 40} w={28} h={12} r={6} c={c} />
+        </g>
       ))}
     </>
   ),

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CheckCircle2, RefreshCw, TriangleAlert, UserPlus, XCircle } from 'lucide-react'
-import { supabase, supabaseAnonKey, supabaseUrl } from '../../lib/supabase'
+import { supabase } from '../../lib/supabase'
+import { callDiscordSync } from '../../lib/discordSync'
 import { formatDateTime } from '../../lib/date'
 import { useUI } from '../../lib/ui'
 
@@ -32,28 +33,6 @@ const toggles: { key: 'events_public' | 'counts_public'; label: string; hint: st
   { key: 'counts_public', label: '官網顯示成員人數', hint: 'Discord 提供的約略人數' },
 ]
 
-async function callSync(): Promise<{ enabled: boolean; events: number }> {
-  const { data: s } = await supabase.auth.getSession()
-  let res: Response
-  try {
-    res = await fetch(`${supabaseUrl}/functions/v1/discord-sync`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: supabaseAnonKey,
-        Authorization: `Bearer ${s.session?.access_token ?? ''}`,
-      },
-      body: '{}',
-    })
-  } catch {
-    throw new Error('連不到同步程式，請確認已部署 discord-sync Edge Function，並關閉 Verify JWT')
-  }
-  const data = await res.json().catch(() => ({}))
-  if (res.status === 404) throw new Error('找不到同步程式，請先部署 discord-sync Edge Function')
-  if (!res.ok) throw new Error(data.error ?? `同步程式錯誤（${res.status}）`)
-  return data
-}
-
 /** 從夜城 Discord 同步活動與人數（0035、0036） */
 export default function DiscordSyncSettings() {
   const { toast } = useUI()
@@ -84,7 +63,7 @@ export default function DiscordSyncSettings() {
     setBusy('sync')
     setError(null)
     try {
-      const r = await callSync()
+      const r = await callDiscordSync<{ enabled: boolean; events: number }>()
       toast(
         !r.enabled
           ? '連線正常'
@@ -117,7 +96,7 @@ export default function DiscordSyncSettings() {
       </span>
       <div className="settings-text">
         <strong>Discord 同步</strong>
-        <small className="muted">每天晚上 8 點讀取夜城 Discord 的活動和人數，更新到行事曆與官網。不讀取任何訊息</small>
+        <small className="muted">每天晚上 8 點讀取夜城 Discord 的活動和人數，更新到行事曆與官網，並統計「活躍成員」的發言次數，不讀訊息內容</small>
       </div>
       {s && (
         <label className="switch">
