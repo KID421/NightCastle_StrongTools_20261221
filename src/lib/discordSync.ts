@@ -1,7 +1,7 @@
 import { supabase, supabaseAnonKey, supabaseUrl } from './supabase'
 
 /** 呼叫 discord-sync Edge Function；不帶 task 時同步活動與人數 */
-export async function callDiscordSync<T>(task?: 'activity'): Promise<T> {
+export async function callDiscordSync<T>(task?: 'activity' | 'match', extra: Record<string, unknown> = {}): Promise<T> {
   const { data: s } = await supabase.auth.getSession()
   let res: Response
   try {
@@ -12,7 +12,7 @@ export async function callDiscordSync<T>(task?: 'activity'): Promise<T> {
         apikey: supabaseAnonKey,
         Authorization: `Bearer ${s.session?.access_token ?? ''}`,
       },
-      body: JSON.stringify(task ? { task } : {}),
+      body: JSON.stringify(task ? { task, ...extra } : {}),
     })
   } catch {
     throw new Error('連不到同步程式，請確認已部署 discord-sync Edge Function，並關閉 Verify JWT')

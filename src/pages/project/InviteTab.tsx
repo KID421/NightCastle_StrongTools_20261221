@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronDown, ClipboardPlus, Flame, UserPlus } from 'lucide-react'
+import { ChevronDown, ClipboardPlus, Flame, UserPlus, UserSearch } from 'lucide-react'
 import { supabase, type Profile, type Project } from '../../lib/supabase'
 import {
   addInvites, addedText, defaultMessage, groupOf, inviteGroups, inviteMessage, inviteTokens, loadInvites, needSql, splitNames,
@@ -10,6 +10,7 @@ import { useMembers } from '../../lib/members'
 import { useRealtime } from '../../lib/realtime'
 import { useUI } from '../../lib/ui'
 import InviteRows from '../../components/InviteRows'
+import InviteMatch from '../../components/InviteMatch'
 import MemberPicker from '../../components/MemberPicker'
 
 /** 活動的邀請名單：誰要邀請、發了沒、報名了沒（0081） */
@@ -35,6 +36,7 @@ export default function InviteTab({
   const [owners, setOwners] = useState<string[]>([])
   const [due, setDue] = useState('')
   const [busy, setBusy] = useState(false)
+  const [matching, setMatching] = useState<string[] | null>(null)
   const [message, setMessage] = useState(project.invite_message || defaultMessage)
 
   const load = useCallback(() => {
@@ -122,19 +124,22 @@ export default function InviteTab({
         <textarea
           rows={1}
           aria-label="要加入名單的人"
-          placeholder="輸入要邀請的人，多位可以用頓號或換行分開"
+          placeholder="輸入要邀請的人，可以一次貼上很多位"
           value={names}
           onChange={(e) => setNames(e.target.value)}
           onKeyDown={(e) => {
             // 選字時的 Enter 不送出
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault()
-              void add()
+              if (!matching && names.trim()) setMatching(splitNames(names))
             }
           }}
         />
-        <button disabled={busy || !names.trim()} onClick={() => void add()}>
-          <UserPlus size={15} /> 加入
+        <button disabled={busy || !!matching || !names.trim()} onClick={() => setMatching(splitNames(names))}>
+          <UserSearch size={15} /> 找 DC 帳號
+        </button>
+        <button className="ghost" disabled={busy || !!matching || !names.trim()} onClick={() => void add()}>
+          <UserPlus size={15} /> 只用名字加入
         </button>
         <span className="invite-pick">
           <MemberPicker
@@ -162,6 +167,20 @@ export default function InviteTab({
           </Link>
         )}
       </div>
+
+      {matching && (
+        <InviteMatch
+          projectId={project.id}
+          names={matching}
+          invites={all}
+          members={everyone}
+          onAdded={load}
+          onClose={(left) => {
+            setMatching(null)
+            setNames(left.join('、'))
+          }}
+        />
+      )}
 
       <details className="panel invite-message">
         <summary>

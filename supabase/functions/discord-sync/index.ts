@@ -11,6 +11,7 @@
 // 設定（Edge Function Secrets）：DISCORD_BOT_TOKEN＝機器人的 Token
 //
 //   - 管理員在「活躍成員」按「更新排行」，POST 的內容是 {"task":"activity"}，只統計發言次數
+//   - 夥伴在邀請名單按「找 DC 帳號」，POST {"task":"match","names":[...]}，用名字開頭找夜城的成員，結果只回傳、不保存
 // 讀活動、頻道權限、人數，以及開啟網站的人自己的暱稱與頭像。
 // 發言統計（0081）只數公開頻道裡誰在哪一天發了幾則，不存內容也不存頻道；機器人沒有 Message Content Intent，
 // Discord 給的訊息內容本來就是空白，如果有人把它打開，統計會停止。名稱只查排行前面的人。
@@ -111,7 +112,7 @@ async function discord(path: string, patient = false): Promise<Any> {
       return body
     }
     const wait = Number(body?.retry_after ?? 1)
-    if (res.status === 429 && attempt < (patient ? 5 : 2) && wait <= 5) {
+    if (res.status === 429 && attempt < (patient ? 5 : 2) && wait <= (patient ? 15 : 5)) {
       await sleep(wait * 1000 + 100)
       continue
     }
@@ -192,8 +193,8 @@ async function ownMember(req: Request) {
   }
 }
 
-/** 確認呼叫的人：排程（通行碼）或管理員 */
-async function authorize(req: Request, syncKey: string): Promise<'cron' | 'admin'> {
+/** 確認呼叫的人：排程（通行碼）或管理員；staff 為 true 時夥伴也可以 */
+async function authorize(req: Request, syncKey: string, staff = false): Promise<'cron' | 'admin'> {
   const key = req.headers.get('x-sync-key')
   if (key) {
     if (key !== syncKey) throw new HttpError(401, '通行碼不正確')
@@ -201,7 +202,8 @@ async function authorize(req: Request, syncKey: string): Promise<'cron' | 'admin
   }
   const user = await currentUser(req)
   const rows = await db(`profiles?id=eq.${user.id}&select=role`)
-  if (rows?.[0]?.role !== 'admin') throw new HttpError(403, '只有管理員可以操作')
+  const role = rows?.[0]?.role
+  if (role !== 'admin' && !(staff && role === 'member')) throw new HttpError(403, staff ? '只有夥伴可以操作' : '只有管理員可以操作')
   return 'admin'
 }
 
@@ -257,6 +259,38 @@ async function sync() {
   }
   await saveState({ last_ok_at: new Date().toISOString(), error: null, warnings })
   return { ok: true, enabled: Boolean(settings?.enabled), events, warnings }
+}
+
+/* ---------- 用名字找成員（邀請名單） ---------- */
+
+/** 每個名字找出使用者名稱或暱稱以它開頭的成員；不需要 Privileged Intent */
+async function matchNames(input: unknown) {
+  if (!Array.isArray(input) || input.length > 10) throw new HttpError(400, '一次最多找 10 個名字')
+  if (!config().token) throw new HttpError(400, '還沒設定 DISCORD_BOT_TOKEN')
+  const [settings] = await db('app_settings?select=discord_guild_id')
+  const guildId = settings?.discord_guild_id
+  if (!guildId) throw new HttpError(400, '還沒填夜城伺服器 ID，請先到「通知設定」填寫')
+  const out: Any[][] = []
+  for (const raw of input) {
+    const query = String(raw).trim().slice(0, 32)
+    const found: Any[] = query ? await discord(`/guilds/${guildId}/members/search?limit=100&query=${encodeURIComponent(query)}`, true) : []
+    out.push(
+      found
+        .filter((m) => !m.user.bot)
+        .map((m) => ({
+          id: m.user.id,
+          name: m.nick ?? m.user.global_name ?? m.user.username,
+          username: m.user.username,
+          global_name: m.user.global_name ?? null,
+          avatar_url: m.avatar
+            ? `${CDN}/guilds/${guildId}/users/${m.user.id}/avatars/${m.avatar}.png?size=128`
+            : m.user.avatar
+              ? `${CDN}/avatars/${m.user.id}/${m.user.avatar}.png?size=128`
+              : null,
+        })),
+    )
+  }
+  return out
 }
 
 /* ---------- 發言次數（0081） ---------- */
@@ -421,8 +455,10 @@ export async function handler(req: Request): Promise<Response> {
   try {
     const [state] = await db('discord_state?select=sync_key')
     if (!state) throw new HttpError(400, '請先在 Supabase 執行 0035_discord_sync')
-    const caller = await authorize(req, state.sync_key)
-    const task = (await req.json().catch(() => null))?.task
+    const body = await req.json().catch(() => null)
+    const task = body?.task
+    const caller = await authorize(req, state.sync_key, task === 'match')
+    if (task === 'match') return json({ matches: await matchNames(body.names) })
     // 統計的錯誤記在自己的狀態裡，不影響活動與人數的同步狀態
     if (task === 'activity') return json({ activity: await activity(45_000) })
     allowed = true
