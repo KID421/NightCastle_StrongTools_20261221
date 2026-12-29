@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import QRCode from 'qrcode'
-import { CalendarDays, CheckCircle2, Clock } from 'lucide-react'
+import { ArrowLeft, CalendarDays, CheckCircle2, Clock } from 'lucide-react'
 import { supabase, type InvoiceInfo } from '../lib/supabase'
 import { colorHex } from '../lib/colors'
 import { twd, ymd } from '../lib/date'
@@ -211,6 +211,12 @@ export default function RegCard({
         </details>
       )}
       {children}
+      {/* 逾時的報名上面已經有「重新報名」按鈕 */}
+      {t.event_page && t.slug && t.status !== 'expired' && (
+        <Link to={`/e/${t.slug}`} className="button-like my-reg-back">
+          <ArrowLeft size={15} /> 回到活動報名頁
+        </Link>
+      )}
     </article>
   )
 }
