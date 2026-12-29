@@ -6,6 +6,7 @@ import { colorHex } from '../../lib/colors'
 import { projectDates } from '../../lib/projects'
 import { goToPayment, invoiceError } from '../../lib/registration'
 import { saveDeviceTicket } from '../../lib/myRegs'
+import { rememberEvent } from '../../lib/openEvents'
 import InvoiceFields from '../../components/InvoiceFields'
 import { twd } from '../../lib/date'
 import type { InvoiceInfo, RegQuestion } from '../../lib/supabase'
@@ -117,6 +118,7 @@ export default function PublicEvent() {
       if (error || !data) return setMissing(true)
       const e = data as PublicEventData
       setEv(e)
+      rememberEvent(slug)
       document.title = `${e.name}｜夜城活動報名`
       const open = e.tickets.filter((t) => t.remaining !== 0 && t.on_sale !== false)
       const first = open.find((t) => t.id === draft?.ticket) ?? open[0]

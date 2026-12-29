@@ -936,6 +936,7 @@ table.members { table-layout: fixed; }
 .zoomed .gallery-stage img { display: block; width: max(200vw, 100%); max-width: none; max-height: none; margin: 0 auto; border-radius: 0; cursor: zoom-out; }
 @media (min-width: 700px) { .zoomed .gallery-stage img { width: min(1400px, 100%); } }
 
+.login-event { margin-top: 0.75rem; justify-content: center; }
 .my-reg-back { display: flex; align-items: center; justify-content: center; gap: 0.4rem; }
 .event-photos { width: 100%; }
 .event-photos h3 { display: flex; align-items: center; gap: 0.45rem; margin: 0 0 0.6rem; }
