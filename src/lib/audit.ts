@@ -157,6 +157,7 @@ const fieldLabels: Record<string, string> = {
   submitted_at: '提交時間',
   ticket_name: '票種',
   checked_in_at: '報到',
+  answers: '報名選項',
   refund_amount: '退費金額',
   refund_method: '退費方式',
   refund_status: '退費狀態',
