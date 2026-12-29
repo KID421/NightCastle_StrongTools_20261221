@@ -63,6 +63,33 @@ export async function uploadThumb(path: string, image: Blob, bucket: string) {
   return true
 }
 
+/** 匯款截圖：只要看得清楚文字，壓得比一般照片小，也不另外存縮圖（WebP 約為 JPEG 的七成大小） */
+async function compressSmall(file: File): Promise<Blob> {
+  try {
+    const webp = await draw(file, MAX_SIDE, 'image/webp', 0.6)
+    // Safari 不會輸出 WebP，改用 JPEG
+    const blob = webp?.type === 'image/webp' ? webp : await draw(file, MAX_SIDE, 'image/jpeg', 0.6)
+    if (blob) return blob.size < file.size ? blob : file
+  } catch {
+    // 下面統一回報
+  }
+  throw new Error('這張圖片讀不出來，請改用 JPG 或 PNG，或直接截圖')
+}
+
+const extOf = (blob: Blob, file: File) =>
+  ({ 'image/jpeg': 'jpg', 'image/webp': 'webp' })[blob.type] ?? (file.name.split('.').pop() ?? 'img').toLowerCase()
+
+/** 上傳壓縮過的截圖，回傳路徑 */
+export async function uploadSmall(folder: string, file: File, bucket = BUCKET) {
+  const blob = await compressSmall(file)
+  const path = `${folder}/${crypto.randomUUID()}.${extOf(blob, file)}`
+  const { error } = await supabase.storage
+    .from(bucket)
+    .upload(path, blob, { contentType: blob.type || file.type, cacheControl: CACHE_CONTROL })
+  if (error) throw error
+  return path
+}
+
 export async function uploadReceipt(txnId: string, file: File, bucket = BUCKET, side = MAX_SIDE) {
   const blob = await compress(file, side)
   const ext = blob.type === 'image/jpeg' ? 'jpg' : (file.name.split('.').pop() ?? 'img').toLowerCase()
