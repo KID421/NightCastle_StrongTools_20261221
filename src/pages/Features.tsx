@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BookOpen, ChartColumn, Gift, MailPlus, Presentation, Swords, Ticket, type LucideIcon } from 'lucide-react'
+import { BookOpen, ChartColumn, Gift, Armchair, MailPlus, Presentation, Swords, Ticket, type LucideIcon } from 'lucide-react'
 import { useAuth } from '../auth/AuthProvider'
 import { useSiteAccess } from '../lib/siteAccess'
 import FeatureThumb from '../components/FeatureThumb'
@@ -76,6 +76,7 @@ function nearest(projects: Project[]) {
 const tools: { tab: string; label: string; about: string; icon: LucideIcon }[] = [
   { tab: 'reg', label: '報名報到', about: '票種、付款和現場掃碼', icon: Ticket },
   { tab: 'invite', label: '邀請名單', about: '誰要邀請、發了沒、報名了沒', icon: MailPlus },
+  { tab: 'seats', label: '座位安排', about: '排桌椅、座位和桌長', icon: Armchair },
   { tab: 'posts', label: '活動日誌', about: '記錄籌備過程和照片', icon: BookOpen },
   { tab: 'boards', label: '活動白板', about: '這場活動的討論和規劃', icon: Presentation },
   { tab: 'draw', label: '抽獎', about: '設定獎項，投影大螢幕', icon: Gift },
