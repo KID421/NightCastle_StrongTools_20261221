@@ -33,6 +33,16 @@ export default function TransferPay({
     await onDone()
   }
 
+  // 主辦把金額改成 0 元（例如內部人員）：不用匯款，等主辦確認
+  if (amount === 0)
+    return (
+      <div className="ticket-pending pay-info">
+        <p>
+          <Clock size={16} /> 這筆報名不用匯款，主辦確認後，這裡會出現入場 QR Code。
+        </p>
+      </div>
+    )
+
   return (
     <div className="ticket-pending pay-info">
       <p>
