@@ -30,6 +30,8 @@ export interface TicketData {
   /** 重要資訊、報名頁是否開著（0064） */
   notice?: string | null
   event_page?: boolean
+  /** 活動圖片（0077） */
+  photos?: string[]
   color: string
   discount?: number
   pay_before?: string | null

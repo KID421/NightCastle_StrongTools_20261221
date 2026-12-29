@@ -7,6 +7,7 @@ import { colorHex } from '../lib/colors'
 import { twd, ymd } from '../lib/date'
 import { eventWhen } from '../lib/projects'
 import { goToPayment, invoiceError, invoiceLabel, ticketBadge, ticketUrl, type TicketData } from '../lib/registration'
+import EventPhotos from './EventPhotos'
 import EventPlace from './EventPlace'
 import InvoiceFields from './InvoiceFields'
 import PayInfoList from './PayInfoList'
@@ -202,6 +203,7 @@ export default function RegCard({
 
       {error && <p className="error">{error}</p>}
       {(valid || waiting) && <RegInfo notice={t.notice} />}
+      {(valid || waiting) && <EventPhotos photos={t.photos} />}
       {t.refund_policy && (valid || waiting) && (
         <details className="refund-policy small">
           <summary>退費規定</summary>
