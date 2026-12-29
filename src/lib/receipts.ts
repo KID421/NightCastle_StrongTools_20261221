@@ -32,10 +32,10 @@ async function draw(file: Blob, side: number, type: string, quality: number) {
 }
 
 /** 上傳前在瀏覽器縮圖壓縮成 JPEG，節省免費方案的儲存空間 */
-async function compress(file: File): Promise<Blob> {
+async function compress(file: File, side: number): Promise<Blob> {
   if (file.type === 'image/gif') return file
   try {
-    const blob = await draw(file, MAX_SIDE, 'image/jpeg', 0.82)
+    const blob = await draw(file, side, 'image/jpeg', 0.82)
     return blob && blob.size < file.size ? blob : file
   } catch {
     return file
@@ -63,8 +63,8 @@ export async function uploadThumb(path: string, image: Blob, bucket: string) {
   return true
 }
 
-export async function uploadReceipt(txnId: string, file: File, bucket = BUCKET) {
-  const blob = await compress(file)
+export async function uploadReceipt(txnId: string, file: File, bucket = BUCKET, side = MAX_SIDE) {
+  const blob = await compress(file, side)
   const ext = blob.type === 'image/jpeg' ? 'jpg' : (file.name.split('.').pop() ?? 'img').toLowerCase()
   const path = `${txnId}/${crypto.randomUUID()}.${ext}`
   const { error } = await supabase.storage

@@ -25,6 +25,7 @@ import RichContent from '../../components/RichContent'
 import SiteNav from '../../components/SiteNav'
 import BlockView, { useSiteUrls } from './SiteBlocks'
 import { Cover, year, PostCard, UpdateList, type SiteData, type SiteDiscord, type SiteEvent, type SitePost } from './SiteCards'
+import EventPhotos from '../../components/EventPhotos'
 import EventPlace from '../../components/EventPlace'
 
 /** 官網共用外框：品牌、導覽、夥伴登入、頁尾 */
@@ -182,6 +183,8 @@ export function SiteUpdatesPage() {
 
 /* ---------- 單一活動 ---------- */
 interface ProjectData extends Omit<SiteEvent, 'posts'> {
+  /** 活動圖片（0075） */
+  photos?: string[]
   jam_theme: string | null
   posts: SitePost[]
   games:
@@ -247,6 +250,7 @@ export function SiteEventPage() {
             <Gamepad2 size={16} /> 本屆主題：<strong>{p.jam_theme}</strong>
           </div>
         )}
+        <EventPhotos photos={p.photos} />
       </article>
 
       {p.games && p.games.length > 0 && (
