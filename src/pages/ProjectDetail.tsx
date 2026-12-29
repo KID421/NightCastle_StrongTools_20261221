@@ -10,6 +10,7 @@ import {
   Check,
   LayoutGrid,
   Pencil,
+  MailPlus,
   Plus,
   Presentation,
   Ticket,
@@ -35,6 +36,7 @@ import { useAuth } from '../auth/AuthProvider'
 import ProjectDrawer from '../components/ProjectDrawer'
 import TxnDrawer from '../components/TxnDrawer'
 import RegistrationTab from './project/RegistrationTab'
+import InviteTab from './project/InviteTab'
 import { AvatarStack } from '../components/MemberPicker'
 import EmojiPicker from '../components/EmojiPicker'
 import MentionText from '../components/MentionText'
@@ -64,7 +66,7 @@ export default function ProjectDetail() {
   const [params, setParams] = useSearchParams()
   const tabParam = params.get('tab')
   const tab =
-    tabParam === 'reg' || tabParam === 'posts' || tabParam === 'jam' || tabParam === 'draw' || tabParam === 'boards' || tabParam === 'report'
+    tabParam === 'reg' || tabParam === 'invite' || tabParam === 'posts' || tabParam === 'jam' || tabParam === 'draw' || tabParam === 'boards' || tabParam === 'report'
       ? tabParam
       : 'overview'
 
@@ -251,6 +253,14 @@ export default function ProjectDetail() {
         </button>
         <button
           role="tab"
+          aria-selected={tab === 'invite'}
+          className={tab === 'invite' ? 'on' : ''}
+          onClick={() => setParams({ tab: 'invite' }, { replace: true })}
+        >
+          <MailPlus size={15} /> 邀請名單
+        </button>
+        <button
+          role="tab"
           aria-selected={tab === 'posts'}
           className={tab === 'posts' ? 'on' : ''}
           onClick={() => setParams({ tab: 'posts' }, { replace: true })}
@@ -334,6 +344,8 @@ export default function ProjectDetail() {
           <PostsTab project={project} members={members} meId={profile?.id} isAdmin={isAdmin} />
         </Suspense>
       )}
+
+      {tab === 'invite' && <InviteTab project={project} members={members} isAdmin={isAdmin} onProjectSaved={load} />}
 
       {tab === 'reg' && (
         <RegistrationTab
