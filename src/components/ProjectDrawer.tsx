@@ -9,6 +9,9 @@ import MemberPicker from './MemberPicker'
 import EmojiPicker from './EmojiPicker'
 import MentionTextarea from './MentionTextarea'
 import CoverPicker from './CoverPicker'
+import EventPhotosField from './EventPhotosField'
+import { isStaticPhoto } from '../lib/eventPhotos'
+import { PHOTO_BUCKET, removeReceipts } from '../lib/receipts'
 import { projectLeads } from '../lib/todo'
 
 interface LineDraft {
@@ -50,6 +53,9 @@ export default function ProjectDrawer({
   const [isPublic, setIsPublic] = useState(project.is_public ?? false)
   const [summary, setSummary] = useState(project.public_summary ?? '')
   const [cover, setCover] = useState<string | null>(project.cover ?? null)
+  const [photos, setPhotos] = useState<string[]>(project.photos ?? [])
+  const [uploading, setUploading] = useState(false)
+  const uploaded = useRef<string[]>([])
   const [jam, setJam] = useState(project.jam_enabled ?? false)
   const [budget, setBudget] = useState(project.budget ? String(project.budget) : '')
   const [desc, setDesc] = useState(project.description ?? '')
@@ -65,8 +71,20 @@ export default function ProjectDrawer({
   const setRow = (i: number, patch: Partial<LineDraft>) =>
     setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)))
 
+  /** 刪掉沒有用到的活動圖片檔；刪不掉（例如別人上傳的）不影響存檔 */
+  const cleanPhotos = (paths: string[]) => {
+    const files = paths.filter((p) => !isStaticPhoto(p))
+    if (files.length) void removeReceipts(files, PHOTO_BUCKET).catch(() => undefined)
+  }
+  const close = () => {
+    // 儲存中關掉面板時，圖片可能已經存進活動，不能刪
+    if (!saving) cleanPhotos(uploaded.current)
+    onClose()
+  }
+
   const save = async (e: FormEvent) => {
     e.preventDefault()
+    if (uploading) return setError('圖片還在上傳，請稍候再儲存')
     if (!name.trim()) return setError('請輸入活動名稱')
     if (startsOn && endsOn && endsOn < startsOn) return setError('結束日不能早於開始日')
     if (locationUrl.trim() && !/^https?:\/\//.test(locationUrl.trim()))
@@ -92,6 +110,8 @@ export default function ProjectDrawer({
       public_summary: summary.trim() || null,
       cover,
       jam_enabled: jam,
+      // 沒動到圖片就不送，還沒執行 0075 時一樣能存檔
+      ...(project.photos || photos.length ? { photos } : {}),
     }
     const res = project.id
       ? await supabase.from('projects').update(row).eq('id', project.id).select('id').single()
@@ -104,6 +124,9 @@ export default function ProjectDrawer({
       setSaving(false)
       return setError(res.error.code === '23505' ? '已經有同名的活動專案' : res.error.message)
     }
+
+    cleanPhotos([...new Set([...(project.photos ?? []), ...uploaded.current])].filter((p) => !photos.includes(p)))
+    uploaded.current = []
 
     // 同步分類預算：刪掉移除的，其餘以 (專案, 分類) upsert
     const keep = rows.filter((r) => r.category.trim())
@@ -138,7 +161,7 @@ export default function ProjectDrawer({
   return (
     <Drawer
       title={project.id ? '編輯活動專案' : '新增活動專案'}
-      onClose={onClose}
+      onClose={close}
       footer={
         <>
           {project.id && isAdmin && onDelete && (
@@ -147,11 +170,11 @@ export default function ProjectDrawer({
             </button>
           )}
           <span style={{ flex: 1 }} />
-          <button className="ghost" type="button" onClick={onClose}>
+          <button className="ghost" type="button" onClick={close}>
             取消
           </button>
-          <button type="submit" form="project-form" disabled={saving}>
-            {saving ? '儲存中…' : '儲存'}
+          <button type="submit" form="project-form" disabled={saving || uploading}>
+            {saving ? '儲存中…' : uploading ? '圖片上傳中…' : '儲存'}
           </button>
         </>
       }
@@ -294,6 +317,14 @@ export default function ProjectDrawer({
           rows={4}
           placeholder="活動目標、人數、注意事項…（@ 標記夥伴、# 加標籤）"
           onChange={setDesc}
+        />
+
+        <EventPhotosField
+          folder={`${id}/event`}
+          paths={photos}
+          onChange={setPhotos}
+          onUploaded={(p) => uploaded.current.push(p)}
+          onBusy={setUploading}
         />
 
         <div className="section-head tight">

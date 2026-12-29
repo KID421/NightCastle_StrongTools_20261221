@@ -33,6 +33,7 @@ import { useRealtime } from '../../lib/realtime'
 import { useUI } from '../../lib/ui'
 import { ymd } from '../../lib/date'
 import Avatar from '../Avatar'
+import PhotoViewer from '../PhotoViewer'
 import ReceiptsField from '../ReceiptsField'
 import EmojiPicker from '../EmojiPicker'
 import RichEditor from '../RichEditor'
@@ -505,7 +506,7 @@ function PostReader({
         </nav>
       )}
 
-      {viewer && <Gallery items={viewer.items} start={viewer.index} onClose={() => setViewer(null)} />}
+      {viewer && <PhotoViewer items={viewer.items} start={viewer.index} onClose={() => setViewer(null)} />}
     </article>
   )
 }
@@ -807,84 +808,6 @@ function PostEditor({
         )}
 
         {error && <p className="error">{error}</p>}
-      </div>
-    </div>
-  )
-}
-
-/* ---------- 看大圖 ---------- */
-
-function Gallery({ items, start, onClose }: { items: string[]; start: number; onClose: () => void }) {
-  const [i, setI] = useState(start)
-  const go = useCallback((d: number) => setI((x) => (x + d + items.length) % items.length), [items.length])
-  const touchX = useRef<number | null>(null)
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-      if (e.key === 'ArrowRight') go(1)
-      if (e.key === 'ArrowLeft') go(-1)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [go, onClose])
-
-  const url = items[i]
-  return (
-    <div
-      className="lightbox gallery"
-      onClick={onClose}
-      onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
-      onTouchEnd={(e) => {
-        if (touchX.current === null) return
-        const dx = e.changedTouches[0].clientX - touchX.current
-        touchX.current = null
-        if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1)
-      }}
-    >
-      {url ? (
-        <img src={url} alt={`第 ${i + 1} 張`} onClick={(e) => e.stopPropagation()} />
-      ) : (
-        <div className="skeleton" />
-      )}
-      {items.length > 1 && (
-        <>
-          <button
-            className="gallery-nav prev"
-            aria-label="上一張"
-            onClick={(e) => {
-              e.stopPropagation()
-              go(-1)
-            }}
-          >
-            <ChevronLeft size={22} />
-          </button>
-          <button
-            className="gallery-nav next"
-            aria-label="下一張"
-            onClick={(e) => {
-              e.stopPropagation()
-              go(1)
-            }}
-          >
-            <ChevronRight size={22} />
-          </button>
-        </>
-      )}
-      <div className="lightbox-bar" onClick={(e) => e.stopPropagation()}>
-        {items.length > 1 && (
-          <span className="muted">
-            <Images size={14} /> {i + 1} / {items.length}
-          </span>
-        )}
-        {url && (
-          <a href={url} target="_blank" rel="noreferrer">
-            開新分頁
-          </a>
-        )}
-        <button type="button" className="ghost small" onClick={onClose}>
-          <X size={14} /> 關閉
-        </button>
       </div>
     </div>
   )
