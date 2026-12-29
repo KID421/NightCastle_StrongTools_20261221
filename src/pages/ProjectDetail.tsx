@@ -10,6 +10,7 @@ import {
   Check,
   LayoutGrid,
   Pencil,
+  Armchair,
   MailPlus,
   Plus,
   Presentation,
@@ -48,6 +49,7 @@ import EventPlace from '../components/EventPlace'
 const PostsTab = lazy(() => import('./project/PostsTab'))
 const JamTab = lazy(() => import('./project/JamTab'))
 const ReportTab = lazy(() => import('./project/ReportTab'))
+const SeatingTab = lazy(() => import('./project/SeatingTab'))
 const DrawTab = lazy(() => import('./project/DrawTab'))
 const BoardList = lazy(() => import('../components/BoardList'))
 
@@ -66,7 +68,7 @@ export default function ProjectDetail() {
   const [params, setParams] = useSearchParams()
   const tabParam = params.get('tab')
   const tab =
-    tabParam === 'reg' || tabParam === 'invite' || tabParam === 'posts' || tabParam === 'jam' || tabParam === 'draw' || tabParam === 'boards' || tabParam === 'report'
+    tabParam === 'reg' || tabParam === 'invite' || tabParam === 'posts' || tabParam === 'jam' || tabParam === 'draw' || tabParam === 'seats' || tabParam === 'boards' || tabParam === 'report'
       ? tabParam
       : 'overview'
 
@@ -261,6 +263,14 @@ export default function ProjectDetail() {
         </button>
         <button
           role="tab"
+          aria-selected={tab === 'seats'}
+          className={tab === 'seats' ? 'on' : ''}
+          onClick={() => setParams({ tab: 'seats' }, { replace: true })}
+        >
+          <Armchair size={15} /> 座位安排
+        </button>
+        <button
+          role="tab"
           aria-selected={tab === 'posts'}
           className={tab === 'posts' ? 'on' : ''}
           onClick={() => setParams({ tab: 'posts' }, { replace: true })}
@@ -315,6 +325,12 @@ export default function ProjectDetail() {
             members={members}
             heading={<p className="muted page-sub">這場活動的討論、流程和場地規劃都可以畫在這裡。</p>}
           />
+        </Suspense>
+      )}
+
+      {tab === 'seats' && (
+        <Suspense fallback={<div className="skeleton" style={{ height: 260 }} />}>
+          <SeatingTab project={project} members={members} />
         </Suspense>
       )}
 

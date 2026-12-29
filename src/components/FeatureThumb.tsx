@@ -631,6 +631,29 @@ const thumbs: Record<string, ReactNode> = {
       ))}
     </>
   ),
+  // 座位安排：桌子、椅子與桌長
+  seats: (
+    <>
+      {[
+        [84, 90],
+        [236, 90],
+      ].map(([cx, cy], t) => (
+        <g key={t}>
+          <Dot x={cx} y={cy} r={36} />
+          <Ln x={cx - 16} y={cy - 3} w={32} c={T} />
+          {range(8).map((i) => (
+            <Dot
+              key={i}
+              x={cx + Math.cos((i * Math.PI) / 4) * 56}
+              y={cy + Math.sin((i * Math.PI) / 4) * 56}
+              r={12}
+              c={i === 6 ? GOLD : t === 1 && i % 3 === 1 ? P : V}
+            />
+          ))}
+        </g>
+      ))}
+    </>
+  ),
   // 抽獎：禮物與彩帶
   draw: (
     <>
