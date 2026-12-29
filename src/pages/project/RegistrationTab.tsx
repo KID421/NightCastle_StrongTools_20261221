@@ -6,6 +6,7 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Paperclip,
   Pencil,
   Percent,
   Plus,
@@ -33,6 +34,7 @@ import { useUI } from '../../lib/ui'
 import Drawer from '../../components/Drawer'
 import CheckInScanner from '../../components/CheckInScanner'
 import RegPayment from './RegPayment'
+import TransferProofs from './TransferProofs'
 
 type Filter = 'valid' | 'pending' | 'waitlist' | 'checked' | 'refund' | 'all'
 
@@ -705,6 +707,11 @@ export default function RegistrationTab({
                   <td className="num">
                     {r.amount ? r.amount.toLocaleString('zh-TW') : '免費'}
                     {r.discount_code && <small className="muted code-used"> {r.discount_code}</small>}
+                    {(r.transfer_proofs?.length ?? 0) > 0 && (
+                      <small className="muted reg-proofs" title="已上傳匯款紀錄">
+                        <Paperclip size={12} /> 匯款紀錄 {r.transfer_proofs!.length}
+                      </small>
+                    )}
                   </td>
                   <td onClick={(e) => e.stopPropagation()}>
                     {r.status === 'waitlist' && (
@@ -830,6 +837,9 @@ export default function RegistrationTab({
                   : '尚未報到'}
               </dd>
             </dl>
+            {openReg.pay_via === 'transfer' && (
+              <TransferProofs key={`proofs-${openReg.id}`} reg={openReg} isAdmin={isAdmin} onChanged={load} />
+            )}
             <div className="row-left wrap">
               <button className="ghost small" onClick={() => copy(ticketUrl(openReg.ticket_token))}>
                 <Copy size={14} /> 複製票券連結

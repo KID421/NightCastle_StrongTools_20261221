@@ -279,6 +279,8 @@ export interface Registration {
   pay_via?: 'ecpay' | 'transfer'
   transfer_last5?: string | null
   transfer_reported_at?: string | null
+  /** 夥伴核對時上傳的匯款紀錄，存在私人 bucket receipts（0078） */
+  transfer_proofs?: string[]
 }
 
 export type RefundMethod = 'card' | 'transfer' | 'cash' | 'other'

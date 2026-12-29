@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { ImagePlus, Loader2, X, Camera } from 'lucide-react'
-import { uploadReceipt, useSignedUrls } from '../lib/receipts'
+import { uploadReceipt, uploadSmall, useSignedUrls } from '../lib/receipts'
 
 /** 收據／照片：上傳（點擊、拖曳、貼上）、預覽、移除、點圖放大 */
 export default function ReceiptsField({
@@ -12,6 +12,7 @@ export default function ReceiptsField({
   onError,
   bucket,
   label = '收據／照片',
+  small,
   hint = '手機可直接拍照；電腦可點擊、拖曳或貼上（Ctrl+V）圖片。會自動壓縮。',
 }: {
   txnId: string
@@ -22,6 +23,8 @@ export default function ReceiptsField({
   onError: (msg: string) => void
   bucket?: string
   label?: string
+  /** 壓得更小、不存縮圖，給匯款截圖這類只要看清楚文字的圖片 */
+  small?: boolean
   hint?: string
 }) {
   const input = useRef<HTMLInputElement>(null)
@@ -40,7 +43,7 @@ export default function ReceiptsField({
     setBusy((n) => n + imgs.length)
     for (const f of imgs) {
       try {
-        const path = await uploadReceipt(txnId, f, bucket)
+        const path = await (small ? uploadSmall : uploadReceipt)(txnId, f, bucket)
         onUploaded(path)
         latest.current = [...latest.current, path]
         onChange(latest.current)
