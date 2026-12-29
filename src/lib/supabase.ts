@@ -262,6 +262,8 @@ export interface Registration {
   checked_in_at: string | null
   checked_in_by: string | null
   created_at: string
+  /** 登入後報名的人（0038） */
+  user_id?: string | null
   /** 0017 */
   answers?: Record<string, string>
   discount_code?: string | null

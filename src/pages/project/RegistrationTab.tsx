@@ -36,6 +36,7 @@ import { useUI } from '../../lib/ui'
 import Drawer from '../../components/Drawer'
 import CheckInScanner from '../../components/CheckInScanner'
 import MentionText from '../../components/MentionText'
+import DiscordLink from './DiscordLink'
 import RegEdit from './RegEdit'
 import RegNote from './RegNote'
 import RegPayment from './RegPayment'
@@ -250,12 +251,12 @@ export default function RegistrationTab({
     void load()
   }
 
-  // 面板開著時改了名稱或金額（自己或其他夥伴），面板上的按鈕與金額也要跟著更新
+  // 面板開著時改了名稱、金額或方案（自己或其他夥伴），面板上的按鈕與金額也要跟著更新
   useEffect(() => {
     setOpenReg((o) => {
       const r = o && regs.find((x) => x.id === o.id)
       return o && r
-        ? { ...o, name: r.name, amount: r.amount, status: r.status, paid_at: r.paid_at, txn_id: r.txn_id }
+        ? { ...o, name: r.name, amount: r.amount, status: r.status, paid_at: r.paid_at, txn_id: r.txn_id, answers: r.answers }
         : o
     })
   }, [regs])
@@ -803,7 +804,9 @@ export default function RegistrationTab({
               <dt>手機</dt>
               <dd>{openReg.phone ? <a href={`tel:${openReg.phone}`}>{openReg.phone}</a> : '—'}</dd>
               <dt>Discord 名稱</dt>
-              <dd>{openReg.discord ?? '—'}</dd>
+              <dd>
+                <DiscordLink key={openReg.id} reg={openReg} />
+              </dd>
               <dt>報名者備註</dt>
               <dd className="pre">{openReg.note ?? '—'}</dd>
               {(project.reg_questions ?? []).map((q) => (
@@ -861,7 +864,7 @@ export default function RegistrationTab({
                   : '尚未報到'}
               </dd>
             </dl>
-            <RegEdit key={`edit-${openReg.id}`} reg={openReg} onChanged={load} />
+            <RegEdit key={`edit-${openReg.id}`} reg={openReg} questions={project.reg_questions ?? []} onChanged={load} />
             {openReg.pay_via === 'transfer' && (
               <TransferProofs key={`proofs-${openReg.id}`} reg={openReg} isAdmin={isAdmin} onChanged={load} />
             )}
