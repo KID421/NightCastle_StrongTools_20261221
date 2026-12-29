@@ -936,6 +936,8 @@ table.members { table-layout: fixed; }
 .zoomed .gallery-stage img { display: block; width: max(200vw, 100%); max-width: none; max-height: none; margin: 0 auto; border-radius: 0; cursor: zoom-out; }
 @media (min-width: 700px) { .zoomed .gallery-stage img { width: min(1400px, 100%); } }
 
+.reg-staff-note { width: 100%; display: flex; flex-direction: column; gap: 0.4rem; }
+.reg-note-line { display: block; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .reg-proofs { display: flex; align-items: center; justify-content: flex-end; gap: 0.25rem; white-space: nowrap; }
 .login-event { margin-top: 0.75rem; justify-content: center; }
 .my-reg-back { display: flex; align-items: center; justify-content: center; gap: 0.4rem; }
