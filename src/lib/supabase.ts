@@ -142,6 +142,8 @@ export interface Project {
   starts_time?: string | null
   ends_time?: string | null
   location: string | null
+  /** 活動圖片，依顯示順序（0075）；路徑規則見 lib/eventPhotos.ts */
+  photos?: string[]
   /** 地圖連結（0063） */
   location_url?: string | null
   description: string | null

@@ -11,6 +11,7 @@ import { twd } from '../../lib/date'
 import type { InvoiceInfo, RegQuestion } from '../../lib/supabase'
 import { useAuth } from '../../auth/AuthProvider'
 import { discordAccountName } from '../../lib/discord'
+import EventPhotos from '../../components/EventPhotos'
 import EventPlace from '../../components/EventPlace'
 
 interface PublicTicket {
@@ -31,6 +32,8 @@ interface PublicEventData {
   location: string | null
   location_url?: string | null
   intro: string | null
+  /** 活動圖片（0075） */
+  photos?: string[]
   color: string
   deadline: string | null
   open: boolean
@@ -119,7 +122,8 @@ export default function PublicEvent() {
       const first = open.find((t) => t.id === draft?.ticket) ?? open[0]
       if (first) setTicket(first.id)
     })
-  }, [slug, draft])
+    // 匯款帳戶登入後才讀得到（0074），所以登入狀態改變時要重讀
+  }, [slug, draft, userId])
 
   if (missing) {
     return (
@@ -262,6 +266,7 @@ export default function PublicEvent() {
 
       <div className="public-body">
         {ev.intro && <div className="public-intro">{ev.intro}</div>}
+        <EventPhotos photos={ev.photos} />
 
         {ev.open && !authLoading && !session && (
           <div className="panel my-regs-login">
