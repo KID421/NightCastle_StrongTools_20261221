@@ -6,7 +6,7 @@ import { useUI } from '../lib/ui'
 import Drawer from './Drawer'
 
 /** 「我的報名」裡的點餐：自己點了什麼、多少錢，按鈕打開菜單。活動沒有點餐時不顯示 */
-export default function MealOrder({ token }: { token: string }) {
+export default function MealOrder({ token, paid }: { token: string; paid: number }) {
   const [menu, setMenu] = useState<MealMenu | null>(null)
   const [open, setOpen] = useState(false)
   const load = useCallback(
@@ -41,7 +41,7 @@ export default function MealOrder({ token }: { token: string }) {
             ))}
           </ul>
           {menu.order_note && <span className="muted">備註：{menu.order_note}</span>}
-          <Sum total={total} credit={menu.credit} />
+          <MealSum total={total} credit={menu.credit} paid={paid} />
         </>
       )}
       <span className="muted small-text">
@@ -59,6 +59,7 @@ export default function MealOrder({ token }: { token: string }) {
       {open && (
         <MealDrawer
           token={token}
+          paid={paid}
           title="點餐"
           onClose={() => setOpen(false)}
           onSaved={(m) => {
@@ -71,18 +72,25 @@ export default function MealOrder({ token }: { token: string }) {
   )
 }
 
-/** 餐費；報名費可以折抵時列出還要付多少 */
-function Sum({ total, credit }: { total: number; credit: number }) {
+/** 餐費明細：原價、報名費折抵、實際要付。paid 是已經付的報名費，不能折抵時用來說明 */
+function MealSum({ total, credit, paid }: { total: number; credit: number; paid: number }) {
+  const used = Math.min(credit, total)
   return (
     <div className="meal-sum">
-      <span>
-        餐費 <strong>{twd(total)}</strong>
-      </span>
-      {credit > 0 && total > 0 && (
-        <small className="muted">
-          已付的 {twd(credit)} 可折抵，{total > credit ? `還要付 ${twd(total - credit)}` : '不用再付'}
-        </small>
-      )}
+      <dl>
+        <dt>原價</dt>
+        <dd>{twd(total)}</dd>
+        {credit > 0 && (
+          <>
+            <dt>報名費折抵</dt>
+            <dd className={used ? 'pos' : ''}>{used ? `−${twd(used)}` : twd(0)}</dd>
+          </>
+        )}
+        <dt className="due">實際要付</dt>
+        <dd className="due">{twd(total - used)}</dd>
+      </dl>
+      {credit > used && <small className="muted">報名費還可以折抵 {twd(credit - used)}</small>}
+      {!credit && paid > 0 && <small className="muted">這場活動的報名費不折抵消費</small>}
     </div>
   )
 }
@@ -90,11 +98,14 @@ function Sum({ total, credit }: { total: number; credit: number }) {
 /** 菜單與數量。報名者自己點，或夥伴在活動專案幫忙修改 */
 export function MealDrawer({
   token,
+  paid,
   title,
   onClose,
   onSaved,
 }: {
   token: string
+  /** 已經付的報名費 */
+  paid: number
   title: string
   onClose: () => void
   onSaved: (menu: MealMenu | null) => void
@@ -180,7 +191,7 @@ export function MealDrawer({
           <div className="meal-foot">
             {error && <p className="error">{error}</p>}
             <div>
-              <Sum total={total} credit={menu.credit} />
+              <MealSum total={total} credit={menu.credit} paid={paid} />
               <button disabled={busy || !dirty} onClick={send}>
                 {busy ? '送出中…' : own ? `送出（${count} 份）` : had ? '清空點餐' : '送出點餐'}
               </button>

@@ -2415,7 +2415,12 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 .meal-people .meal-due { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
 .meal-mine > strong { display: flex; align-items: center; gap: 0.4rem; }
 .meal-sum { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
-.meal-sum strong { font-size: 1.15rem; }
+.meal-sum dl { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 0.1rem 1rem; margin: 0; }
+.meal-sum dt { color: var(--muted); }
+.meal-sum dd { margin: 0; text-align: right; }
+.meal-sum .due { align-self: baseline; color: var(--text); font-weight: 600; }
+.meal-sum dd.due { font-size: 1.15rem; }
+.meal-mine .meal-sum dl { grid-template-columns: 1fr auto; }
 .meal-note { margin: 0; padding: 0.6rem 0.8rem; border-radius: 10px; background: var(--accent-soft); white-space: pre-line; }
 .meal-dish { padding: 0.55rem 0; border-bottom: 1px solid var(--line); }
 .meal-dish:last-child { border-bottom: 0; }

@@ -94,15 +94,15 @@ export default function MealTab({ project, onProjectSaved }: { project: Project;
           <span className="muted">{stats.missing.length ? `還有 ${stats.missing.length} 位沒點` : data.regs.length ? '大家都點好了' : '還沒有報名成功的人'}</span>
         </div>
         <div className="stat">
-          <small>餐費合計</small>
+          <small>餐費原價合計</small>
           <strong>{twd(stats.total)}</strong>
           <span className="muted">{stats.billed.length ? `平均每位 ${twd(Math.round(stats.total / stats.billed.length))}${linked.length ? '，含報名方案' : ''}` : '還沒有人點餐'}</span>
         </div>
         {offset && (
           <div className="stat">
-            <small>折抵後還要收</small>
+            <small>實際要收</small>
             <strong>{twd(stats.due)}</strong>
-            <span className="muted">報名費已折抵 {twd(stats.total - stats.due)}</span>
+            <span className="muted">原價扣掉報名費 {twd(stats.total - stats.due)}</span>
           </div>
         )}
       </div>
@@ -185,8 +185,12 @@ export default function MealTab({ project, onProjectSaved }: { project: Project;
                 </div>
                 {p.lines.length > 0 && (
                   <div className="meal-due">
-                    <strong>{twd(p.total)}</strong>
-                    {p.credit > 0 && <small className="muted">{p.due ? `還要付 ${twd(p.due)}` : '不用再付'}</small>}
+                    <strong>實付 {twd(p.due)}</strong>
+                    {p.credit > 0 && (
+                      <small className="muted">
+                        原價 {twd(p.total)}，折抵 {twd(p.total - p.due)}
+                      </small>
+                    )}
                   </div>
                 )}
                 <button className="icon-btn" aria-label={`修改 ${p.reg.name} 的點餐`} disabled={!items.length} onClick={() => setOrdering(p.reg)}>
@@ -260,6 +264,7 @@ export default function MealTab({ project, onProjectSaved }: { project: Project;
       {ordering && (
         <MealDrawer
           token={ordering.ticket_token}
+          paid={ordering.status === 'paid' ? ordering.amount : 0}
           title={`${ordering.name} 的點餐`}
           onClose={() => setOrdering(null)}
           onSaved={() => {
@@ -316,13 +321,13 @@ function MealSettings({ project, empty, onSaved }: { project: Project; empty: bo
       </div>
       <div className="settings-row">
         <div className="settings-text">
-          <strong>報名費可以折抵餐費</strong>
-          <small className="muted">例如訂金到場可折抵，會自動算出每個人還要付多少</small>
+          <strong>報名費可以折抵消費</strong>
+          <small className="muted">開啟後，每個人的餐費會扣掉已付的報名費，報名者看得到原價、折抵和實際要付的金額</small>
         </div>
         <label className="switch">
           <input
             type="checkbox"
-            aria-label="報名費可以折抵餐費"
+            aria-label="報名費可以折抵消費"
             checked={Boolean(project.meal_offset)}
             disabled={busy}
             onChange={(e) => void save({ meal_offset: e.target.checked }, '已更新折抵設定')}
