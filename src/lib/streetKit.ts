@@ -10,34 +10,6 @@ export function rng(seed: number) {
   }
 }
 
-/** 霓虹色與底色：和夜城名片同一套（src/pages/card.css） */
-export const CYAN = '#23faff'
-export const PINK = '#ff2f9e'
-export const NAVY = '#061826'
-export const DARK = '#0c2233'
-export const STEEL = '#4c667c'
-
-/** 切角的框線路徑 */
-export function bevel(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, cut: number) {
-  c.beginPath()
-  c.moveTo(x + cut, y)
-  for (const [px, py] of [[x + w - cut, y], [x + w, y + cut], [x + w, y + h - cut], [x + w - cut, y + h], [x + cut, y + h], [x, y + h - cut], [x, y + cut]]) c.lineTo(px, py)
-  c.closePath()
-}
-/** 名片上的桃紅斜紋 */
-export function slashes(c: CanvasRenderingContext2D, x: number, y: number, h: number, n = 3) {
-  c.fillStyle = PINK
-  for (let i = 0; i < n; i++) {
-    const q = x + i * h * 1.1
-    c.beginPath()
-    c.moveTo(q, y + h)
-    c.lineTo(q + h, y)
-    c.lineTo(q + h * 1.65, y)
-    c.lineTo(q + h * 0.65, y + h)
-    c.fill()
-  }
-}
-
 type Paint = (c: CanvasRenderingContext2D, r: () => number, size: number) => void
 
 export function paint(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {

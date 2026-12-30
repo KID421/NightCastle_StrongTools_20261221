@@ -1,8 +1,11 @@
 import * as THREE from 'three'
-import { bevel, CYAN, DARK, NAVY, paint, slashes, STEEL, type Kit } from './streetKit'
+import { paint, type Kit } from './streetKit'
 import { BOARD, GATE, HOME_KEYS, homes, zoneInfo, zones, ZONE_KEYS, type Zone } from './streetZones'
 
 /** 佈告欄大道：依資料蓋出來的全像佈告欄，以及各區的霓虹招牌 */
+
+const DARK = '#231d38'
+const STEEL = '#565c78'
 
 export interface Board {
   x: number
@@ -36,8 +39,8 @@ function screen(b: Board) {
   const { color } = zoneInfo(b.zone)
   return paint(312, 232, (c) => {
     const g = c.createLinearGradient(0, 0, 0, 232)
-    g.addColorStop(0, '#0d3346')
-    g.addColorStop(1, '#04101c')
+    g.addColorStop(0, '#251a4a')
+    g.addColorStop(1, '#0e1230')
     c.fillStyle = g
     c.fillRect(0, 0, 312, 232)
     // 掃描線與網格
@@ -46,24 +49,10 @@ function screen(b: Board) {
     for (let y = 0; y < 232; y += 6) c.fillRect(0, y, 312, 2)
     for (let x = 0; x < 312; x += 39) c.fillRect(x, 0, 1, 232)
     c.globalAlpha = 1
-    // 切角外框、四角的掃描線與斜紋，和夜城名片一樣
-    c.strokeStyle = color
-    c.lineWidth = 4
-    c.shadowColor = color
-    c.shadowBlur = 12
-    bevel(c, 5, 5, 302, 222, 22)
-    c.stroke()
-    c.strokeStyle = CYAN
-    c.lineWidth = 5
-    c.beginPath()
-    for (const [x, y, sx, sy] of [[56, 30, 1, 1], [256, 30, -1, 1], [56, 132, 1, -1], [256, 132, -1, -1]]) {
-      c.moveTo(x + 20 * sx, y)
-      c.lineTo(x, y)
-      c.lineTo(x, y + 20 * sy)
-    }
-    c.stroke()
-    c.shadowBlur = 0
-    slashes(c, 252, 206, 11)
+    c.fillStyle = color
+    c.fillRect(0, 0, 312, 10)
+    c.fillRect(0, 222, 312, 10)
+    for (const x of [14, 278]) for (const y of [22, 206]) c.fillRect(x, y, 20, 4)
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     c.fillStyle = '#fff'
@@ -81,21 +70,20 @@ function screen(b: Board) {
 
 function label(text: string, color: string) {
   return paint(440, 96, (c) => {
-    c.fillStyle = NAVY
+    c.fillStyle = '#171129'
     c.fillRect(0, 0, 440, 96)
     c.strokeStyle = color
     c.lineWidth = 5
     c.shadowColor = color
     c.shadowBlur = 14
-    bevel(c, 6, 6, 428, 84, 20)
-    c.stroke()
+    c.strokeRect(6, 6, 428, 84)
     c.textAlign = 'center'
     c.textBaseline = 'middle'
-    c.font = `italic 900 54px ${FONT}`
+    c.font = `900 56px ${FONT}`
     c.fillStyle = color
     c.fillText(text, 220, 51, 400)
     c.shadowBlur = 0
-    c.globalAlpha = 0.86
+    c.globalAlpha = 0.7
     c.fillStyle = '#fff'
     c.fillText(text, 220, 51, 400)
   })
@@ -120,7 +108,7 @@ export function noticeBoards(k: Kit, parent: THREE.Object3D, list: Board[]) {
       k.box('metal', 0, 0, 0, w * 0.7, 6, 16, STEEL)
       k.box('glow', 0, 6, 3, w * 0.56, 2, 6, color)
       for (const s of [-1, 1]) {
-        k.box('metal', s * (w / 2 + 2), 0, 0, 7, y + h + 8, 8, '#5b7a92')
+        k.box('metal', s * (w / 2 + 2), 0, 0, 7, y + h + 8, 8, '#6a7090')
         k.box('glow', s * (w / 2 + 2), 10, 4.6, 2, y + h - 8, 1, color)
       }
       k.box('flat', 0, y - 4, 0, w + 4, h + 8, 6, DARK)

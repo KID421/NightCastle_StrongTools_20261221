@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { buildRoom, type RoomView } from './streetRoom'
-import { bevel, createMaterials, CYAN, DARK, Kit, NAVY, paint, PINK, rng, slashes, STEEL, type Textures } from './streetKit'
+import { Kit, createMaterials, paint, rng, type Textures } from './streetKit'
 import {
   benches, covers, CRATE, crates, EDGE, grills, ground, lamps, PAD, pads, RAIL, RIVER, scooters, shops, stairs, TERRACE, trees, WALL, WORLD_W,
   type Cover, type Shop,
@@ -10,11 +10,14 @@ import { buildHomes } from './streetHomes'
 import { noticeBoards, zonePoles, type Board } from './streetYards'
 import { CITY_GATE, homes, MARKET } from './streetZones'
 import type { Sky } from './streetClock'
-import cityUrl from '../assets/card/city.webp'
 
 /** 夜城街道：未來的臺灣。騎樓店面、鐵窗、廟、捷運與霓虹招牌，全部由程式產生，沒有外部模型 */
 
 const WOOD = '#6b5a78'
+const DARK = '#231d38'
+const STEEL = '#565c78'
+const CYAN = '#59e8ff'
+const PINK = '#ff4fa3'
 const GREENS = ['#5fae6a', '#4a9660', '#7cc070', '#3f8a62']
 const FAR = { x0: -900, x1: 5700, z0: -1300, z1: 400 }
 const FONT = '"Noto Sans TC", "Microsoft JhengHei", sans-serif'
@@ -139,14 +142,13 @@ function neonText(text: string, color: string, w: number, h: number, upright = f
   const q = 3
   return paint(Math.round(w * q), Math.round(h * q), (c) => {
     const [W, H] = [w * q, h * q]
-    c.fillStyle = NAVY
+    c.fillStyle = '#171129'
     c.fillRect(0, 0, W, H)
     c.strokeStyle = color
     c.lineWidth = 5
     c.shadowColor = color
     c.shadowBlur = 14
-    bevel(c, 6, 6, W - 12, H - 12, Math.min(W, H) * 0.16)
-    c.stroke()
+    c.strokeRect(6, 6, W - 12, H - 12)
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     const glyphs = upright ? [...text] : [text]
@@ -159,7 +161,7 @@ function neonText(text: string, color: string, w: number, h: number, upright = f
       c.fillStyle = color
       c.fillText(g, W / 2, y, W - 26)
       c.shadowBlur = 0
-      c.globalAlpha = 0.84
+      c.globalAlpha = 0.72
       c.fillStyle = '#fff'
       c.fillText(g, W / 2, y, W - 26)
       c.globalAlpha = 1
@@ -259,7 +261,7 @@ function shopUpper(k: Kit, r: () => number, h: Shop, group: THREE.Group, sign: S
   const each = (w - 44) / cols
   for (let f = 0; f < levels; f++) {
     const y = y0 + 8 + f * 44
-    k.box('flat', 0, y - 7, 1, w + 4, 3, 5, '#2c4559')
+    k.box('flat', 0, y - 7, 1, w + 4, 3, 5, '#4a4566')
     for (let i = 0; i < cols; i++) {
       const x = left + each * (i + 0.5) - 6
       const ww = each - 12
@@ -282,7 +284,7 @@ function shopUpper(k: Kit, r: () => number, h: Shop, group: THREE.Group, sign: S
   // 大樓邊緣的霓虹燈管
   for (const s of [-1, 1]) k.box('glow', s * (w / 2 + 0.5), y0, 1, 2, h.h - y0 - 4, 2, neon)
   k.box('glow', 0, h.h - 3, 1.5, w, 2, 2, neon)
-  k.box('flat', 0, h.h, -d / 2, w + 6, 7, d + 6, '#2c4559')
+  k.box('flat', 0, h.h, -d / 2, w + 6, 7, d + 6, '#4a4566')
   // 屋頂：水塔、鐵皮屋、天線
   const y = h.h + 7
   for (const s of [-0.28, -0.12]) {
@@ -351,39 +353,9 @@ function temple(k: Kit, h: Shop, sign: Sign) {
 }
 
 // ---------- 城牆與大門 ----------
-/** 城牆上的大螢幕：名片上那張臺北夜景，前面掛著盾牌 LOGO 與「夜」「城」 */
-const MURAL = { w: 740, h: 226, y: 146 }
-function mural(city: HTMLImageElement) {
-  const q = 2
-  const [w, h] = [MURAL.w * q, MURAL.h * q]
-  return paint(w, h, (c) => {
-    bevel(c, 8, 8, w - 16, h - 16, 44)
-    c.save()
-    c.clip()
-    // 裁掉上面的天空與下面的河，留下山、橋和高樓
-    const cut = (city.width * h) / w
-    c.drawImage(city, 0, city.height * 0.84 - cut, city.width, cut, 0, 0, w, h)
-    const g = c.createLinearGradient(0, h * 0.7, 0, h)
-    g.addColorStop(0, 'rgba(1, 13, 23, 0)')
-    g.addColorStop(1, 'rgba(1, 13, 23, 0.85)')
-    c.fillStyle = g
-    c.fillRect(0, 0, w, h)
-    c.restore()
-    c.strokeStyle = CYAN
-    c.lineWidth = 6
-    c.shadowColor = CYAN
-    c.shadowBlur = 18
-    bevel(c, 12, 12, w - 24, h - 24, 42)
-    c.stroke()
-    c.shadowBlur = 0
-    slashes(c, 66, 34, 20)
-    slashes(c, w - 140, h - 54, 20)
-    c.fillStyle = '#fff'
-    c.font = `italic 700 26px "Exo 2", Inter, sans-serif`
-    c.textBaseline = 'middle'
-    c.fillText('NIGHT CASTLE // CITY GATE', 150, 45)
-  })
-}
+/** 夜城名片的青色與桃紅，只用在入口的招牌與 LOGO */
+const CARD_CYAN = '#23faff'
+const CARD_PINK = '#ff2f9e'
 /** 「夜」「城」：名片上的平行四邊形招牌（形狀同 assets/card 的 pink.svg、cyan.svg） */
 function gateSign(word: string, color: string, flip: boolean) {
   return paint(456, 384, (c) => {
@@ -411,53 +383,41 @@ function gateSign(word: string, color: string, flip: boolean) {
     c.fillText(word, 65, 56)
   })
 }
-
-/** 開發者大樓後面的遠景：同一張夜景，晚上才亮出來，邊緣淡出接到後面的樓房 */
-const VIEW = { x: 4400, z: -742, w: 2400, h: 1350 }
-function backdrop(city: HTMLImageElement) {
-  return paint(1344, 756, (c) => {
-    c.drawImage(city, 0, 0, 1344, 756)
-    c.globalCompositeOperation = 'destination-in'
-    const g = c.createLinearGradient(0, 0, 1344, 0)
-    for (const [t, a] of [[0, 0], [0.12, 1], [0.88, 1], [1, 0]]) g.addColorStop(t, `rgba(0, 0, 0, ${a})`)
-    c.fillStyle = g
-    c.fillRect(0, 0, 1344, 756)
-  })
-}
 function cityWall(k: Kit, lights: Light[]) {
   const { x0, x1, z, d, h } = WALL
-  k.box('stone', (x0 + x1) / 2, 0, z - d / 2, x1 - x0, h, d, '#4b6379')
-  k.box('stone', (x0 + x1) / 2, 0, z + 5, x1 - x0, 22, 10, '#364d62')
-  k.box('flat', (x0 + x1) / 2, h, z - d / 2, x1 - x0, 8, d + 14, '#6d8aa0')
-  for (let x = x0 + 20; x < x1; x += 44) k.box('stone', x, h + 8, z + 2, 24, 20, 10, '#5a748b')
+  k.box('stone', (x0 + x1) / 2, 0, z - d / 2, x1 - x0, h, d, '#6d6890')
+  k.box('stone', (x0 + x1) / 2, 0, z + 5, x1 - x0, 22, 10, '#575276')
+  k.box('flat', (x0 + x1) / 2, h, z - d / 2, x1 - x0, 8, d + 14, '#8a84ac')
+  for (let x = x0 + 20; x < x1; x += 44) k.box('stone', x, h + 8, z + 2, 24, 20, 10, '#7d78a2')
   // 裝甲板的縱向接縫與管線
   for (let x = x0 + 60; x < x1 - 20; x += 112) {
-    if (Math.abs(x - WALL.logo) < MURAL.w / 2 + 16) continue
-    k.box('metal', x, 22, z + 3, 16, h - 34, 8, '#5f7b92')
+    if (Math.abs(x - WALL.logo) < 126) continue
+    k.box('metal', x, 22, z + 3, 16, h - 34, 8, '#7a7f9c')
     k.box('glow', x, 40, z + 8, 3, h - 74, 1.5, x < WALL.logo ? PINK : CYAN)
-    k.box('flat', x + 44, 30, z + 2, 46, 2, 3, '#2c4559')
-    k.box('flat', x + 44, h - 60, z + 2, 46, 2, 3, '#2c4559')
+    k.box('flat', x + 44, 30, z + 2, 46, 2, 3, '#4a4566')
+    k.box('flat', x + 44, h - 60, z + 2, 46, 2, 3, '#4a4566')
     lights.push({ x, z: z + 40, color: x < WALL.logo ? PINK : CYAN, size: 110 })
   }
   k.box('glow', (x0 + x1) / 2, h - 8, z + 1, x1 - x0, 3, 2, CYAN)
   k.box('glow', (x0 + x1) / 2, 24, z + 10.5, x1 - x0, 2, 1, PINK)
-  // 城市夜景大螢幕的支架
-  for (const s of [-1, 1]) for (const y of [70, 196]) k.box('metal', WALL.logo + s * (MURAL.w / 2 + 2), y, z + 5, 18, 26, 10, STEEL)
-  k.card('aura', WALL.logo, 140, z + 20, 460, CYAN, 0, undefined, 0.22)
+  // LOGO 的底板
+  k.box('flat', WALL.logo, 14, z + 5, 206, h - 26, 8, '#171129')
+  for (const s of [-1, 1]) k.box('glow', WALL.logo + s * 103, 14, z + 9, 3, h - 26, 2, CYAN)
+  k.card('aura', WALL.logo, 140, z + 20, 460, CYAN, 0, undefined, 0.35)
   lights.push({ x: WALL.logo, z: z + 80, color: CYAN, size: 230 })
 }
 
 function cityGate(k: Kit, sign: Sign, lights: Light[]) {
   const { x, w, north, south, top } = CITY_GATE
   for (const [z, d] of [[north, 70], [south, 46]]) {
-    k.box('stone', x, 0, z, w, top, d, '#4b6379')
-    k.box('metal', x, 0, z, w + 8, 16, d + 8, STEEL)
-    k.box('flat', x, top - 12, z, w + 8, 12, d + 8, '#6d8aa0')
+    k.box('stone', x, 0, z, w, top, d, '#6d6890')
+    k.box('metal', x, 0, z, w + 8, 16, d + 8, '#565c78')
+    k.box('flat', x, top - 12, z, w + 8, 12, d + 8, '#8a84ac')
     for (const s of [-1, 1]) k.box('glow', x + s * (w / 2 + 0.5), 20, z + d / 2 - 3, 2, top - 40, 3, s < 0 ? PINK : CYAN)
   }
   const [z0, z1] = [north - 35, south + 23]
-  k.box('metal', x, top, (z0 + z1) / 2, w, 30, z1 - z0, '#456076')
-  k.box('flat', x, top + 30, (z0 + z1) / 2, w + 12, 6, z1 - z0 + 12, '#6d8aa0')
+  k.box('metal', x, top, (z0 + z1) / 2, w, 30, z1 - z0, '#5f6484')
+  k.box('flat', x, top + 30, (z0 + z1) / 2, w + 12, 6, z1 - z0 + 12, '#8a84ac')
   for (const s of [-1, 1]) k.box('glow', x + s * (w / 2 + 6), top + 33, (z0 + z1) / 2, 2, 4, z1 - z0 + 12, s < 0 ? PINK : CYAN)
   for (let z = z0 + 30; z < z1; z += 44) k.box('glow', x, top + 36, z, w - 26, 1.5, 5, '#c08bff')
   // 地上的感應線
@@ -713,7 +673,7 @@ function railway(k: Kit) {
   const { z, y } = RAIL
   k.box('stone', 2400, y - 12, z, 6600, 18, 58, '#8f8ba6')
   k.box('glow', 2400, y - 8, z + 29.5, 6600, 2, 1, CYAN)
-  for (const s of [-8, 8]) k.box('flat', 2400, y + 6, z + s, 6600, 3, 3, '#2c4559')
+  for (const s of [-8, 8]) k.box('flat', 2400, y + 6, z + s, 6600, 3, 3, '#4a4566')
   for (let x = -840; x < 5700; x += 250) {
     k.box('stone', x, 0, z, 34, y - 12, 34, '#7f7a98')
     k.box('stone', x, y - 30, z, 50, 18, 54, '#8f8ba6')
@@ -832,22 +792,11 @@ export function buildTown(scene: THREE.Scene, time: { value: number }, fog: THRE
 
   cityWall(k, lights)
   cityGate(k, sign, lights)
-  for (const [word, x, color] of [['夜', WALL.logo - 205, PINK], ['城', WALL.logo + 205, CYAN]] as const) {
-    plane(gateSign(word, color, color === CYAN), 190, 160, scene, { transparent: true, depthWrite: false }).position.set(x, 134, WALL.z + 14)
-    lights.push({ x, z: WALL.z + 60, color, size: 170 })
+  for (const [word, x, color] of [['夜', WALL.logo - 215, CARD_PINK], ['城', WALL.logo + 215, CARD_CYAN]] as const) {
+    plane(gateSign(word, color, color === CARD_CYAN), 190, 160, scene, { transparent: true, depthWrite: false }).position.set(x, 146, WALL.z + 14)
+    lights.push({ x, z: WALL.z + 43, color, size: 142 })
   }
-  const far = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false })
-  const city = new Image()
-  city.onload = () => {
-    plane(mural(city), MURAL.w, MURAL.h, scene, { alphaTest: 0.5 }).position.set(WALL.logo, MURAL.y, WALL.z + 10.2)
-    far.map = backdrop(city)
-    far.needsUpdate = true
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(VIEW.w, VIEW.h), far)
-    m.position.set(VIEW.x, VIEW.h / 2 - 300, VIEW.z)
-    scene.add(m)
-  }
-  city.src = cityUrl
-  // LOGO：白色線條外面加上青色的光
+  // LOGO：和名片一樣，深色盾牌、白色線條，外面加上青色的光
   const logo = document.createElement('canvas')
   logo.width = 560
   logo.height = 784
@@ -858,12 +807,11 @@ export function buildTown(scene: THREE.Scene, time: { value: number }, fog: THRE
   const img = new Image()
   img.onload = () => {
     const c = logo.getContext('2d')!
-    // 盾牌裡面墊深色，夜景才不會干擾線條
-    c.fillStyle = 'rgba(0, 14, 28, 0.88)'
+    c.fillStyle = '#000e1c'
     c.beginPath()
     for (const [x, y] of [[0.02, 0.085], [0.26, 0.075], [0.5, 0.01], [0.74, 0.075], [0.98, 0.085], [0.98, 0.68], [0.93, 0.75], [0.5, 0.985], [0.07, 0.75], [0.02, 0.68]]) c.lineTo(30 + x * 500, 42 + y * 700)
     c.fill()
-    c.shadowColor = CYAN
+    c.shadowColor = CARD_CYAN
     c.shadowBlur = 26
     c.drawImage(img, 30, 42, 500, 700)
     c.drawImage(img, 30, 42, 500, 700)
@@ -947,7 +895,6 @@ export function buildTown(scene: THREE.Scene, time: { value: number }, fog: THRE
     setSky(s) {
       night.value = s.night
       setNight(s.night)
-      far.opacity = s.night ** 2
       for (const m of faces) m.color.setScalar(0.82 + 0.18 * s.night)
     },
     setBoards(items) {

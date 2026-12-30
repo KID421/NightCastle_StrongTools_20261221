@@ -23,7 +23,7 @@ const area = (x: number, color: string) => ({
   slots: [[x, NORTH], [x - 120, NORTH], [x + 120, NORTH], [x, SOUTH], [x - 120, SOUTH], [x + 120, SOUTH]] as [number, number][],
 })
 export const zones: Record<Yard, { x: number; z: number; color: string; slots: [number, number][] }> = {
-  plaza: area(1180, '#23faff'),
+  plaza: area(1180, '#59e8ff'),
   harbor: area(1700, '#ffb347'),
   park: area(2560, '#ff6fb5'),
   guild: area(3060, '#b08bff'),

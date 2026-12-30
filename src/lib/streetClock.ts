@@ -39,11 +39,11 @@ export function daylight(day: number) {
 type Look = Pick<Sky, 'haze' | 'skyLight' | 'groundLight' | 'ambient' | 'sun' | 'power' | 'tint' | 'beam' | 'beamAlpha' | 'edge'>
 /** 依太陽高度（-1 半夜、0 日出日落、1 正午）；清晨和傍晚的顏色不一樣 */
 const looks: { at: number; dawn: Look; dusk?: Look }[] = [
-  { at: -0.32, dawn: { haze: '#06182a', skyLight: '#6fb2e6', groundLight: '#3f2a55', ambient: 1.5, sun: '#8fd0ff', power: 1.25, tint: '#c6daf2', beam: '40, 170, 255', beamAlpha: 0.14, edge: '0, 9, 20' } },
+  { at: -0.32, dawn: { haze: '#1b1540', skyLight: '#8d87ff', groundLight: '#54305f', ambient: 1.5, sun: '#9db4ff', power: 1.25, tint: '#c9c4f4', beam: '96, 88, 255', beamAlpha: 0.16, edge: '10, 6, 34' } },
   {
     at: -0.08,
-    dawn: { haze: '#2b5478', skyLight: '#9ccbf0', groundLight: '#4f4a72', ambient: 1.7, sun: '#b8d4ff', power: 1.3, tint: '#d4e2f6', beam: '120, 190, 255', beamAlpha: 0.2, edge: '6, 24, 44' },
-    dusk: { haze: '#5a2a6a', skyLight: '#b9a4f4', groundLight: '#6d3a5c', ambient: 1.7, sun: '#ff9ac0', power: 1.3, tint: '#ecd0ee', beam: '255, 90, 190', beamAlpha: 0.22, edge: '34, 10, 48' },
+    dawn: { haze: '#454a86', skyLight: '#a9b0ff', groundLight: '#5b4a78', ambient: 1.7, sun: '#c3b8ff', power: 1.3, tint: '#d8d4f6', beam: '130, 150, 255', beamAlpha: 0.2, edge: '22, 16, 52' },
+    dusk: { haze: '#6a2f78', skyLight: '#c99bff', groundLight: '#6d3a5c', ambient: 1.7, sun: '#ff9ac0', power: 1.3, tint: '#ecd0ee', beam: '255, 90, 190', beamAlpha: 0.22, edge: '34, 10, 48' },
   },
   {
     at: 0.12,
@@ -98,8 +98,8 @@ export function skyAt(now = Date.now()): Sky {
 /** 大樓裡面開著燈，不受外面影響 */
 export const INDOOR: Sky = {
   night: 0.55,
-  haze: '#0f2a40', skyLight: '#ffeedd', groundLight: '#7d7490', ambient: 2.3, sun: '#ffe2bd', power: 3.1,
-  from: [-650, 600, 215], cast: { x: 0.62, z: -0.5, alpha: 0.5 }, tint: '#fff4e2', beam: '255, 228, 190', beamAlpha: 0.24, edge: '6, 22, 38',
+  haze: '#2a2350', skyLight: '#ffeedd', groundLight: '#7d7490', ambient: 2.3, sun: '#ffe2bd', power: 3.1,
+  from: [-650, 600, 215], cast: { x: 0.62, z: -0.5, alpha: 0.5 }, tint: '#fff4e2', beam: '255, 228, 190', beamAlpha: 0.24, edge: '30, 18, 54',
 }
 
 /** 給畫面上的小時鐘用 */
