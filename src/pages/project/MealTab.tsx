@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Copy, Pencil, Plus, Trash2 } from 'lucide-react'
-import { supabase, type Project } from '../../lib/supabase'
+import { supabase, type Project, type RegQuestion } from '../../lib/supabase'
 import {
   addMenuItem, deleteMenuItem, itemLabel, kitchenText, loadMeals, mealStats, menuSections, peopleText, saveMenuItem,
-  type MealReg, type MenuDraft, type MenuItem,
+  type MealReg, type MenuDraft, type MenuItem, type StaffItem,
 } from '../../lib/meals'
 import { formatDateTime, toLocalInput, twd } from '../../lib/date'
 import { useRealtime } from '../../lib/realtime'
@@ -46,8 +46,18 @@ export default function MealTab({ project, onProjectSaved }: { project: Project;
 
   const { items } = data
   const categories = [...new Set(items.map((i) => i.category).filter(Boolean))]
+  // 報名表的單選題；選項改過文字時，大家選過的舊選項也列出來
+  const questions = (project.reg_questions ?? [])
+    .filter((q) => q.type === 'select')
+    .map((q) => ({ ...q, options: [...new Set([...(q.options ?? []), ...data.regs.map((r) => r.answers?.[q.id] ?? '').filter(Boolean)])] }))
+  const linked = questions.filter((q) => items.some((i) => i.plan_question === q.id))
+  // 有人選、卻沒有對應餐點的方案；「不喝酒」這類選項不用對應
+  const unlinked = linked.flatMap((q) =>
+    q.options.filter((o) => !/^不/.test(o) && data.regs.some((r) => r.answers?.[q.id] === o) && !items.some((i) => i.plan_question === q.id && i.plan_options?.includes(o))),
+  )
+  const planReady = items.some((i) => i.plan_options !== undefined)
   // 還沒有人點餐時先看菜單
-  const view = picked ?? (stats.ordered.length ? 'dish' : 'menu')
+  const view = picked ?? (stats.billed.length ? 'dish' : 'menu')
   const offset = Boolean(project.meal_offset)
 
   const act = async (fn: () => Promise<void>, done?: string) => {
@@ -86,7 +96,7 @@ export default function MealTab({ project, onProjectSaved }: { project: Project;
         <div className="stat">
           <small>餐費合計</small>
           <strong>{twd(stats.total)}</strong>
-          <span className="muted">{stats.ordered.length ? `平均每位 ${twd(Math.round(stats.total / stats.ordered.length))}` : '還沒有人點餐'}</span>
+          <span className="muted">{stats.billed.length ? `平均每位 ${twd(Math.round(stats.total / stats.billed.length))}${linked.length ? '，含報名方案' : ''}` : '還沒有人點餐'}</span>
         </div>
         {offset && (
           <div className="stat">
@@ -111,12 +121,12 @@ export default function MealTab({ project, onProjectSaved }: { project: Project;
             </button>
           ))}
         </div>
-        {view === 'dish' && stats.ordered.length > 0 && (
+        {view === 'dish' && stats.billed.length > 0 && (
           <button className="ghost small" onClick={() => copy(kitchenText(project.name, items, stats))}>
             <Copy size={14} /> 複製點餐單
           </button>
         )}
-        {view === 'people' && stats.ordered.length > 0 && (
+        {view === 'people' && stats.billed.length > 0 && (
           <button className="ghost small" onClick={() => copy(peopleText(project.name, stats))}>
             <Copy size={14} /> 複製每人餐費
           </button>
@@ -128,8 +138,14 @@ export default function MealTab({ project, onProjectSaved }: { project: Project;
         )}
       </div>
 
+      {unlinked.length > 0 && (
+        <p className="warn-text small-text">
+          有人報名時選了「{unlinked.join('」「')}」，但菜單沒有對應的餐點，所以沒有算進餐費。請在菜單編輯那個餐點，勾選要自動帶入的方案。
+        </p>
+      )}
+
       {view === 'dish' &&
-        (stats.ordered.length === 0 ? (
+        (stats.billed.length === 0 ? (
           <div className="empty-state">還沒有人點餐</div>
         ) : (
           <div className="panel">
@@ -162,7 +178,8 @@ export default function MealTab({ project, onProjectSaved }: { project: Project;
                 <div>
                   <strong>{p.reg.name}</strong>
                   <small className="muted">
-                    {p.lines.length ? p.lines.map((l) => `${itemLabel(l.item)} × ${l.qty}`).join('、') : '還沒點餐'}
+                    {p.lines.map((l) => `${itemLabel(l.item)} × ${l.qty}${l.plan ? '（報名方案）' : ''}`).join('、')}
+                    {!p.ordered && (p.lines.length ? '・還沒點餐' : '還沒點餐')}
                   </small>
                   {p.note && <small>備註：{p.note}</small>}
                 </div>
@@ -186,6 +203,7 @@ export default function MealTab({ project, onProjectSaved }: { project: Project;
           {editing === 'new' && (
             <ItemForm
               categories={categories}
+              questions={planReady ? questions : []}
               onCancel={() => setEditing(null)}
               onSave={(d) => act(() => addMenuItem(project.id, d, Math.max(0, ...items.map((i) => i.sort)) + 1), `已新增 ${d.name}`)}
             />
@@ -202,6 +220,7 @@ export default function MealTab({ project, onProjectSaved }: { project: Project;
                         <ItemForm
                           item={i}
                           categories={categories}
+                          questions={planReady ? questions : []}
                           ordered={stats.counts.get(i.id)}
                           onCancel={() => setEditing(null)}
                           onDelete={() => void remove(i)}
@@ -216,7 +235,11 @@ export default function MealTab({ project, onProjectSaved }: { project: Project;
                       <li key={i.id} className={i.available ? '' : 'off'}>
                         <span>
                           {itemLabel(i)} {i.note && <small className="tag">{i.note}</small>}{' '}
-                          {!i.available && <small className="tag warn">停止點餐</small>}
+                          {i.plan_question && i.plan_options?.length ? (
+                            <small className="tag accent">報名方案自動帶入</small>
+                          ) : (
+                            !i.available && <small className="tag warn">停止點餐</small>
+                          )}
                         </span>
                         <span>
                           {twd(i.price)}
@@ -335,13 +358,16 @@ const blank: MenuDraft = { category: '', name: '', unit: '', price: 0, note: '',
 function ItemForm({
   item,
   categories,
+  questions,
   ordered,
   onSave,
   onCancel,
   onDelete,
 }: {
-  item?: MenuItem
+  item?: StaffItem
   categories: string[]
+  /** 報名表的單選題，可以設定選了哪個選項就自動帶入 */
+  questions: (RegQuestion & { options: string[] })[]
   /** 已經被點的份數 */
   ordered?: number
   onSave: (d: MenuDraft) => Promise<boolean>
@@ -349,18 +375,30 @@ function ItemForm({
   onDelete?: () => void
 }) {
   const [d, setD] = useState<MenuDraft>(item ? { category: item.category, name: item.name, unit: item.unit, price: item.price, note: item.note, available: item.available } : blank)
+  const [planQ, setPlanQ] = useState(item?.plan_question ?? '')
+  const [planO, setPlanO] = useState(item?.plan_options ?? [])
+  // 已經設定的對應一定列出來，儲存時才不會漏掉還沒確認收款的人選的舊選項
+  const planOptions = [
+    ...new Set([...(questions.find((q) => q.id === planQ)?.options ?? []), ...(planQ && planQ === item?.plan_question ? (item.plan_options ?? []) : [])]),
+  ]
   const [price, setPrice] = useState(item ? String(item.price) : '')
   const [busy, setBusy] = useState(false)
   const set = (patch: Partial<MenuDraft>) => setD((o) => ({ ...o, ...patch }))
 
+  const planLink = () => {
+    const on = planOptions.filter((o) => planO.includes(o))
+    return { plan_question: on.length ? planQ : null, plan_options: on }
+  }
+
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setBusy(true)
-    const ok = await onSave({ ...d, category: d.category.trim(), name: d.name.trim(), unit: d.unit.trim(), note: d.note.trim(), price: Number(price) })
+    const ok = await onSave({ ...d, category: d.category.trim(), name: d.name.trim(), unit: d.unit.trim(), note: d.note.trim(), price: Number(price), ...(questions.length ? planLink() : {}) })
     setBusy(false)
     // 連續新增：保留分類，方便一次輸入好幾道
     if (ok && !item) {
       setD({ ...blank, category: d.category })
+      setPlanO([])
       setPrice('')
     }
   }
@@ -391,6 +429,26 @@ function ItemForm({
         <small>標示</small>
         <input maxLength={40} placeholder="例如 可素" value={d.note} onChange={(e) => set({ note: e.target.value })} />
       </label>
+      {questions.length > 0 && (
+        <div className="meal-plan">
+          <label className="seat-field">
+            <small>依報名方案自動帶入</small>
+            <select value={planQ} onChange={(e) => setPlanQ(e.target.value)}>
+              <option value="">不自動帶入</option>
+              {questions.map((q) => (
+                <option key={q.id} value={q.id}>
+                  {q.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {planOptions.map((o) => (
+            <label key={o} className="check">
+              <input type="checkbox" checked={planO.includes(o)} onChange={(e) => setPlanO((l) => (e.target.checked ? [...l, o] : l.filter((x) => x !== o)))} /> {o}
+            </label>
+          ))}
+        </div>
+      )}
       <label className="check">
         <input type="checkbox" checked={d.available} onChange={(e) => set({ available: e.target.checked })} /> 可以點
       </label>

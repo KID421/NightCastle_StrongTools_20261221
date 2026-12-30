@@ -14,6 +14,14 @@ export interface MenuItem {
   available: boolean
 }
 
+/** 報名時選了這些選項的人，自動帶入一份（0086） */
+export interface PlanLink {
+  plan_question?: string | null
+  plan_options?: string[]
+}
+/** 夥伴看到的菜單品項 */
+export type StaffItem = MenuItem & PlanLink & { sort: number }
+
 /** 報名者看到的菜單與自己的點餐 */
 export interface MealMenu {
   open: boolean
@@ -24,6 +32,8 @@ export interface MealMenu {
   items: MenuItem[]
   /** 品項 ID → 數量 */
   order: Record<string, number>
+  /** 報名方案自動帶入的品項，已經算在 order 裡（0086） */
+  plan?: string[]
   order_note: string
   updated_at: string | null
 }
@@ -35,7 +45,7 @@ export interface MealOrderRow {
   items: { item_id: string; qty: number }[]
 }
 
-export type MealReg = Pick<Registration, 'id' | 'name' | 'status' | 'amount' | 'ticket_token' | 'created_at'>
+export type MealReg = Pick<Registration, 'id' | 'name' | 'status' | 'amount' | 'ticket_token' | 'created_at' | 'answers'>
 
 const fail = (error: { message: string; code?: string } | null) => {
   if (!error) return
@@ -50,10 +60,11 @@ export async function loadMealMenu(token: string) {
   return data as MealMenu | null
 }
 
-export async function placeMealOrder(token: string, order: Record<string, number>, note: string, total: number) {
+export async function placeMealOrder(token: string, order: Record<string, number>, plan: string[], note: string, total: number) {
   const { data, error } = await supabase.rpc('place_meal_order', {
     p_token: token,
-    p_items: Object.entries(order).map(([id, qty]) => ({ id, qty })),
+    // 只由方案帶入的不用送，資料庫會自己加
+    p_items: Object.entries(order).filter(([id, qty]) => qty > 1 || !plan.includes(id)).map(([id, qty]) => ({ id, qty })),
     p_note: note,
     p_total: total,
   })
@@ -67,7 +78,7 @@ export async function loadMeals(projectId: string) {
     supabase.from('meal_orders').select('registration_id, note, updated_at, items:meal_order_items(item_id, qty)').eq('project_id', projectId),
     supabase
       .from('registrations')
-      .select('id, name, status, amount, ticket_token, created_at')
+      .select('id, name, status, amount, ticket_token, created_at, answers')
       .eq('project_id', projectId)
       .in('status', ['paid', 'free'])
       .order('created_at'),
@@ -76,13 +87,13 @@ export async function loadMeals(projectId: string) {
   fail(orders.error)
   fail(regs.error)
   return {
-    items: items.data as (MenuItem & { sort: number })[],
+    items: items.data as StaffItem[],
     orders: orders.data as MealOrderRow[],
     regs: regs.data as MealReg[],
   }
 }
 
-export type MenuDraft = Omit<MenuItem, 'id'>
+export type MenuDraft = Omit<MenuItem, 'id'> & PlanLink
 
 export async function addMenuItem(projectId: string, draft: MenuDraft, sort: number) {
   fail((await supabase.from('menu_items').insert({ ...draft, project_id: projectId, sort })).error)
@@ -115,7 +126,10 @@ export const itemLabel = (i: MenuItem) => (i.unit && i.unit !== '份' ? `${i.nam
 
 export interface MealPerson {
   reg: MealReg
-  lines: { item: MenuItem; qty: number }[]
+  /** plan＝報名方案自動帶入 */
+  lines: { item: MenuItem; qty: number; plan: boolean }[]
+  /** 自己點過餐，不只是方案帶入的 */
+  ordered: boolean
   note: string
   total: number
   credit: number
@@ -123,26 +137,34 @@ export interface MealPerson {
   due: number
 }
 
-/** 每個人和每個品項的統計。取消或退款的人不算 */
-export function mealStats(items: MenuItem[], orders: MealOrderRow[], regs: MealReg[], offset: boolean) {
+export const inPlan = (i: PlanLink, answers?: Record<string, string>) =>
+  Boolean(i.plan_question && i.plan_options?.includes(answers?.[i.plan_question] ?? ''))
+
+/** 每個人和每個品項的統計，含報名方案帶入的品項。取消或退款的人不算 */
+export function mealStats(items: StaffItem[], orders: MealOrderRow[], regs: MealReg[], offset: boolean) {
   const byReg = new Map(orders.map((o) => [o.registration_id, o]))
   const people: MealPerson[] = regs.map((reg) => {
     const o = byReg.get(reg.id)
     const qty = new Map(o?.items.map((i) => [i.item_id, i.qty]))
-    const lines = items.filter((i) => qty.has(i.id)).map((item) => ({ item, qty: qty.get(item.id)! }))
+    const lines = items.flatMap((item) => {
+      const plan = inPlan(item, reg.answers)
+      const n = Math.max(qty.get(item.id) ?? 0, plan ? 1 : 0)
+      return n ? [{ item, qty: n, plan }] : []
+    })
     const total = lines.reduce((s, l) => s + l.item.price * l.qty, 0)
     const credit = offset && reg.status === 'paid' ? reg.amount : 0
-    return { reg, lines, note: o?.note ?? '', total, credit, due: Math.max(0, total - credit) }
+    return { reg, lines, ordered: qty.size > 0, note: o?.note ?? '', total, credit, due: Math.max(0, total - credit) }
   })
-  const ordered = people.filter((p) => p.lines.length)
   const counts = new Map<string, number>()
-  for (const p of ordered) for (const l of p.lines) counts.set(l.item.id, (counts.get(l.item.id) ?? 0) + l.qty)
+  for (const p of people) for (const l of p.lines) counts.set(l.item.id, (counts.get(l.item.id) ?? 0) + l.qty)
   return {
-    ordered,
-    missing: people.filter((p) => !p.lines.length),
+    ordered: people.filter((p) => p.ordered),
+    missing: people.filter((p) => !p.ordered),
+    /** 有餐費的人，包含只有報名方案的 */
+    billed: people.filter((p) => p.lines.length),
     counts,
-    total: ordered.reduce((s, p) => s + p.total, 0),
-    due: ordered.reduce((s, p) => s + p.due, 0),
+    total: people.reduce((s, p) => s + p.total, 0),
+    due: people.reduce((s, p) => s + p.due, 0),
   }
 }
 
@@ -153,17 +175,17 @@ export function kitchenText(title: string, items: MenuItem[], stats: ReturnType<
     `【${s.category}】`,
     ...s.dishes.flatMap((d) => d.options.map((i) => `${itemLabel(i)} × ${stats.counts.get(i.id)}`)),
   ])
-  const notes = stats.ordered.filter((p) => p.note).map((p) => `${p.reg.name}：${p.note}`)
-  return [`${title} 點餐單（${stats.ordered.length} 位）`, ...rows, ...(notes.length ? ['', '【備註】', ...notes] : []), '', `合計 ${twd(stats.total)}`].join('\n')
+  const notes = [...stats.ordered, ...stats.missing].filter((p) => p.note).map((p) => `${p.reg.name}：${p.note}`)
+  return [`${title} 點餐單（${stats.billed.length} 位）`, ...rows, ...(notes.length ? ['', '【備註】', ...notes] : []), '', `合計 ${twd(stats.total)}`].join('\n')
 }
 
 /** 每個人點了什麼、要付多少 */
 export const peopleText = (title: string, stats: ReturnType<typeof mealStats>) =>
   [
     `${title} 每人餐費`,
-    ...stats.ordered.flatMap((p) => [
+    ...stats.billed.flatMap((p) => [
       '',
       `${p.reg.name}：${twd(p.total)}${p.credit ? `，折抵 ${twd(Math.min(p.credit, p.total))}，還要付 ${twd(p.due)}` : ''}`,
-      ...p.lines.map((l) => `・${itemLabel(l.item)} × ${l.qty}`),
+      ...p.lines.map((l) => `・${itemLabel(l.item)} × ${l.qty}${l.plan ? '（報名方案）' : ''}`),
     ]),
   ].join('\n')
