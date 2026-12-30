@@ -524,6 +524,22 @@ const thumbs: Record<string, ReactNode> = {
       ))}
     </>
   ),
+  // 夜城名片：城牆上的盾牌招牌與 QR Code
+  '/card': (
+    <>
+      <path d="M40 24h222l18 18v114H58l-18-18z" fill="#17123f" stroke="#5fe9ff" strokeWidth={2.5} />
+      <path d="M108 40l28 9v28c0 14-14 22-28 30-14-8-28-16-28-30V49z" fill="none" stroke="#ff5fae" strokeWidth={3} />
+      <path d="M90 76l12-18 8 11 6-7 10 14z" fill="#fff" />
+      <Ln x={72} y={120} w={72} h={11} c="#fff" />
+      <Ln x={72} y={138} w={46} c={T} />
+      <Box x={172} y={46} w={88} h={88} r={0} c="#fff" />
+      {range(9).map((i) =>
+        range(9).map((j) =>
+          (i * 7 + j * 5 + i * j) % 3 === 0 ? <Box key={`${i}-${j}`} x={180 + i * 8} y={54 + j * 8} w={8} h={8} r={0} c="#0b0822" /> : null,
+        ),
+      )}
+    </>
+  ),
   // 我的報名：票券
   '/my': (
     <g transform="rotate(-5 160 90)">
