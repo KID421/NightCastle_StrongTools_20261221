@@ -18,13 +18,15 @@ export default function MealOrder({ token }: { token: string }) {
     void load()
   }, [load])
 
-  if (!menu || (!menu.open && !menu.updated_at)) return null
+  if (!menu) return null
   const lines = menu.items.filter((i) => menu.order[i.id])
+  if (!menu.open && !lines.length && !menu.updated_at) return null
+  const own = lines.some((i) => menu.order[i.id] > (menu.plan?.includes(i.id) ? 1 : 0))
   const total = orderTotal(menu.items, menu.order)
   return (
     <section className="reg-info meal-mine">
       <strong>
-        <UtensilsCrossed size={15} /> {lines.length ? '我的點餐' : '可以點餐了'}
+        <UtensilsCrossed size={15} /> {own || !menu.open ? '我的點餐' : '可以點餐了'}
       </strong>
       {lines.length > 0 && (
         <>
@@ -32,7 +34,7 @@ export default function MealOrder({ token }: { token: string }) {
             {lines.map((i) => (
               <li key={i.id}>
                 <span>
-                  {itemLabel(i)} × {menu.order[i.id]}
+                  {itemLabel(i)} × {menu.order[i.id]} {menu.plan?.includes(i.id) && <small className="tag">報名方案</small>}
                 </span>
                 <span>{twd(i.price * menu.order[i.id])}</span>
               </li>
@@ -50,8 +52,8 @@ export default function MealOrder({ token }: { token: string }) {
           : '點餐已截止，要更改請聯絡主辦單位'}
       </span>
       {menu.open && (
-        <button className={lines.length ? 'ghost' : ''} onClick={() => setOpen(true)}>
-          {lines.length ? '更改點餐' : '看菜單並點餐'}
+        <button className={own ? 'ghost' : ''} onClick={() => setOpen(true)}>
+          {own ? '更改點餐' : '看菜單並點餐'}
         </button>
       )}
       {open && (
@@ -120,27 +122,31 @@ export function MealDrawer({
   const count = picked.reduce((s, i) => s + order[i.id], 0)
   const total = menu ? orderTotal(menu.items, order) : 0
   const dirty = Boolean(menu && (note.trim() !== menu.order_note || menu.items.some((i) => (order[i.id] ?? 0) !== (menu.order[i.id] ?? 0))))
-  const had = Boolean(menu && Object.keys(menu.order).length)
+  const planned = menu?.plan?.length ?? 0
+  const own = count - planned
+  const had = Boolean(menu && Object.values(menu.order).reduce((s, n) => s + n, 0) > planned)
 
   const close = async () => {
     if (busy) return
     if (dirty && !(await confirm({ title: '還沒送出點餐', body: '離開的話，剛才的更改不會保留。', okLabel: '離開', danger: true }))) return
     onClose()
   }
+  /** 報名方案帶入的一份不能拿掉 */
+  const least = (id: string) => (menu?.plan?.includes(id) ? 1 : 0)
   const change = (id: string, by: number) =>
     setOrder((o) => {
       const { [id]: n = 0, ...rest } = o
-      const next = Math.max(0, Math.min(99, n + by))
+      const next = Math.max(least(id), Math.min(99, n + by))
       return next ? { ...rest, [id]: next } : rest
     })
 
   const send = async () => {
-    if (!count && !(await confirm({ title: '取消全部點餐？', body: '送出後這份點餐會清空。', okLabel: '清空點餐', danger: true }))) return
+    if (!own && had && !(await confirm({ title: '取消全部點餐？', body: planned ? '送出後只會留下報名方案。' : '送出後這份點餐會清空。', okLabel: '清空點餐', danger: true }))) return
     setBusy(true)
     setError('')
     try {
-      const m = await placeMealOrder(token, order, note, total)
-      toast(count ? `已送出點餐，餐費 ${twd(total)}` : '已清空點餐')
+      const m = await placeMealOrder(token, order, menu?.plan ?? [], note, total)
+      toast(own ? `已送出點餐，餐費 ${twd(total)}` : had ? '已清空點餐' : '已儲存備註')
       onSaved(m)
     } catch (e) {
       // 可能是菜單剛改過：換成最新的菜單，保留已經選的數量
@@ -152,7 +158,14 @@ export function MealDrawer({
           const i = m.items.find((x) => x.id === id)
           return !i ? 0 : i.available ? 99 : (m.order[id] ?? 0)
         }
-        setOrder((o) => Object.fromEntries(Object.entries(o).flatMap(([id, n]) => (Math.min(n, max(id)) ? [[id, Math.min(n, max(id))]] : []))))
+        const wasPlan = menu?.plan ?? []
+        setOrder((o) => {
+          const next: Record<string, number> = {}
+          // 舊方案帶入的那一份不留；新方案的補上
+          for (const [id, n] of Object.entries(o)) next[id] = wasPlan.includes(id) && !m.plan?.includes(id) ? n - 1 : n
+          for (const id of m.plan ?? []) next[id] = Math.max(1, next[id] ?? 0)
+          return Object.fromEntries(Object.entries(next).flatMap(([id, n]) => (Math.min(n, max(id)) > 0 ? [[id, Math.min(n, max(id))]] : [])))
+        })
       }
     }
     setBusy(false)
@@ -168,8 +181,8 @@ export function MealDrawer({
             {error && <p className="error">{error}</p>}
             <div>
               <Sum total={total} credit={menu.credit} />
-              <button disabled={busy || !dirty || (!count && !had)} onClick={send}>
-                {busy ? '送出中…' : count ? `送出（${count} 份）` : had ? '清空點餐' : '送出點餐'}
+              <button disabled={busy || !dirty} onClick={send}>
+                {busy ? '送出中…' : own ? `送出（${count} 份）` : had ? '清空點餐' : '送出點餐'}
               </button>
             </div>
           </div>
@@ -180,8 +193,25 @@ export function MealDrawer({
       {menu && (
         <>
           {menu.note && <p className="meal-note">{menu.note}</p>}
+          {planned > 0 && (
+            <section className="meal-section">
+              <h3>報名時選的方案</h3>
+              <ul className="meal-lines">
+                {menu.items
+                  .filter((i) => least(i.id))
+                  .map((i) => (
+                    <li key={i.id}>
+                      <span>
+                        {itemLabel(i)} {i.note && <small className="tag">{i.note}</small>}
+                      </span>
+                      <span>{twd(i.price)}</span>
+                    </li>
+                  ))}
+              </ul>
+            </section>
+          )}
           {menu.items.length === 0 && <div className="empty-state small">菜單還沒有餐點</div>}
-          {menuSections(menu.items).map((s) => (
+          {menuSections(menu.items.filter((i) => i.available || (menu.order[i.id] ?? 0) > least(i.id))).map((s) => (
             <section key={s.category} className="meal-section">
               <h3>{s.category}</h3>
               {s.dishes.map((d) => (
@@ -202,7 +232,7 @@ export function MealDrawer({
                         <span className={`meal-qty ${n ? 'on' : ''}`}>
                           {n > 0 && (
                             <>
-                              <button type="button" className="ghost" aria-label={`${itemLabel(i)}少一份`} onClick={() => change(i.id, -1)}>
+                              <button type="button" className="ghost" disabled={n <= least(i.id)} aria-label={`${itemLabel(i)}少一份`} onClick={() => change(i.id, -1)}>
                                 <Minus size={15} />
                               </button>
                               <b aria-live="polite">{n}</b>
