@@ -29,6 +29,8 @@ import {
 } from '../../lib/supabase'
 import { eventUrl, isExpired, regBadge, ticketUrl, invoiceLabel, refundMethods } from '../../lib/registration'
 import { questionGroups } from '../../lib/regGroups'
+import { countRegs, regCountNote } from '../../lib/regCount'
+import RegMeter from '../../components/RegMeter'
 import { useRealtime } from '../../lib/realtime'
 import { twd } from '../../lib/date'
 import { plainText } from '../../lib/mentions'
@@ -169,6 +171,7 @@ export default function RegistrationTab({
   const waitCount = regs.filter((r) => r.status === 'waitlist').length
   const refundCount = regs.filter((r) => r.status === 'refunded').length
   const refundPending = regs.filter((r) => r.refund_status === 'pending').length
+  const regCount = countRegs(tickets, regs)
   const soldBy = (id: string) => valid.filter((r) => r.ticket_type_id === id).length
 
   // 狀態與搜尋篩過的名單，分類人數以這份計算
@@ -382,12 +385,12 @@ export default function RegistrationTab({
       <div className="stats">
         <div className="stat">
           <small>報名人數</small>
-          <strong>{valid.length}</strong>
-          <span className="muted">
-            {[pendingCount && `${pendingCount} 筆付款中`, waitCount && `${waitCount} 位候補`]
-              .filter(Boolean)
-              .join('・') || '已付款與免費報名'}
-          </span>
+          <strong>
+            {valid.length}
+            {regCount.capacity ? ` / ${regCount.capacity}` : ''} 人
+          </strong>
+          <RegMeter count={regCount} />
+          <span className="muted">{regCountNote(regCount)}</span>
         </div>
         <div className="stat">
           <small>報名收入</small>

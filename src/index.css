@@ -564,6 +564,11 @@ table.members { table-layout: fixed; }
 .meter-fill.warn { background: var(--warn) }
 .meter-fill.over { background: var(--neg) }
 .meter-fill.done { background: var(--pos) }
+/* 總覽多了報名人數共 5 格，電腦上排成一列 */
+@media (min-width: 641px) { .stats:has(> .reg-stat) { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)) } }
+.reg-meter { position: relative }
+.reg-meter .meter-fill { position: absolute; inset: 0 auto 0 0 }
+.meter-fill.held { background: color-mix(in srgb, var(--accent) 40%, transparent) }
 .meter-fill.unbudgeted { background: var(--line-2) }
 .project-foot { display: flex; align-items: center; gap: 1rem; font-size: 0.82rem; padding-top: 0.55rem; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums }
 .project-foot span { display: inline-flex; align-items: center; gap: 0.3rem }
@@ -603,6 +608,7 @@ table.members { table-layout: fixed; }
   .stats { grid-template-columns: 1fr 1fr; gap: 0.6rem; }
   .stat { padding: 0.8rem 0.9rem; }
   .stat strong { font-size: 1.15rem; }
+  .reg-stat { grid-column: 1 / -1; }
   .project-hero { padding: 1rem; }
 }
 
@@ -787,7 +793,7 @@ table.members { table-layout: fixed; }
 .avatar-stack { display: inline-flex; align-items: center; }
 .avatar-stack > * + * { margin-left: -6px; }
 .avatar-stack > * { box-shadow: 0 0 0 2px var(--panel); }
-.avatar.more { background: var(--hover); color: var(--muted); font-weight: 600; }
+.avatar.more { position: static; padding: 0; justify-content: center; background: var(--hover); color: var(--muted); font-weight: 600; }
 .member-picker { min-width: 0; }
 .picker-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; background: var(--panel-2); border: 1px solid var(--line-2); color: var(--text); font-weight: 400; padding: 0.4rem 0.6rem; min-height: 36px; text-align: left; }
 .picker-btn:hover { background: var(--hover); }

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { CalendarDays, CheckSquare, FolderKanban, MapPin, Plus } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { projectDates, statusOf, useProjects } from '../lib/projects'
+import { regCountNote, useRegCounts } from '../lib/regCount'
 import { useMembers } from '../lib/members'
 import { useRealtime } from '../lib/realtime'
 import { colorHex } from '../lib/colors'
@@ -11,6 +12,7 @@ import { useUI } from '../lib/ui'
 import { useAuth } from '../auth/AuthProvider'
 import { AvatarStack } from '../components/MemberPicker'
 import { projectLeads } from '../lib/todo'
+import RegMeter from '../components/RegMeter'
 import ProjectDrawer from '../components/ProjectDrawer'
 
 type Filter = 'current' | 'done' | 'all'
@@ -29,6 +31,7 @@ export default function Projects() {
   const navigate = useNavigate()
   const members = useMembers()
   const { projects, loaded } = useProjects()
+  const regCounts = useRegCounts()
   const [filter, setFilter] = useState<Filter>('current')
   const [creating, setCreating] = useState(false)
   const [stats, setStats] = useState<Map<string, Stat>>(new Map())
@@ -124,6 +127,7 @@ export default function Projects() {
       <div className="project-grid">
         {visible.map((p) => {
           const s = stats.get(p.id) ?? { income: 0, expense: 0, todos: 0, done: 0, events: 0 }
+          const reg = regCounts.get(p.id)
           const st = statusOf(p.status)
           const used = p.budget ? s.expense / p.budget : 0
           const leads = projectLeads(p).map((id) => members.find((m) => m.id === id))
@@ -151,6 +155,18 @@ export default function Projects() {
                   </span>
                 )}
               </div>
+              {reg && (
+                <div className="budget-meter">
+                  <div className="budget-meter-head">
+                    <span>
+                      報名 <strong>{reg.joined}</strong>
+                      {reg.capacity ? ` / ${reg.capacity}` : ''} 人
+                    </span>
+                    <span className="muted">{regCountNote(reg)}</span>
+                  </div>
+                  <RegMeter count={reg} />
+                </div>
+              )}
               <div className="budget-meter">
                 <div className="budget-meter-head">
                   <span className="muted">支出 {twd(s.expense)}</span>
