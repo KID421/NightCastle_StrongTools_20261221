@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-30",
+  "pr": 94,
+  "title": "管理員的夜城名片",
+  "items": [
+    { "kind": "new", "text": "管理員可以打開自己的夜城名片：賽博龐克風格的全螢幕名片，有夜城 LOGO、頭像、名字和頭銜" },
+    { "kind": "new", "text": "名片上的 QR Code 可以切換：夜城 Discord、工具人官網，以及 YouTube、Instagram、Threads 等社群" },
+    { "kind": "new", "text": "打開名片和切換 QR Code 有音效，右上角可以關閉" },
+    { "kind": "new", "text": "管理員可以在個人頁面設定名片上的頭銜" }
+  ]
+}

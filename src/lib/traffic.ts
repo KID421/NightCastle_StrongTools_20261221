@@ -218,6 +218,7 @@ export const trafficPages: Record<string, string> = {
   '/activity': '編輯紀錄',
   '/changelog': '開發日誌',
   '/me': '個人頁面',
+  '/card': '夜城名片',
   '/members': '成員管理',
   '/settings': '通知設定',
   '/resources': '資料區',

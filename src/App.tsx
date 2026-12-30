@@ -49,6 +49,7 @@ const Assistant = lazy(() => import('./pages/Assistant'))
 const Works = lazy(() => import('./pages/Works'))
 const Coins = lazy(() => import('./pages/Coins'))
 const Me = lazy(() => import('./pages/Me'))
+const Card = lazy(() => import('./pages/Card'))
 const Features = lazy(() => import('./pages/Features'))
 const Resources = lazy(() => import('./pages/Resources'))
 const Engagement = lazy(() => import('./pages/Engagement'))
@@ -239,6 +240,16 @@ export default function App() {
           element={
             <Suspense fallback={<div className="center-card">載入中…</div>}>
               <SiteEditor />
+            </Suspense>
+          }
+        />
+      )}
+      {profile.role === 'admin' && (
+        <Route
+          path="card"
+          element={
+            <Suspense fallback={<div className="center-card">載入中…</div>}>
+              <Card />
             </Suspense>
           }
         />

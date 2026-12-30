@@ -22,6 +22,7 @@ import { dueState, duration, relativeDue, shortDate, twd } from '../lib/date'
 import { roleLabel } from '../lib/members'
 import Avatar from '../components/Avatar'
 import BadgeWall from '../components/BadgeWall'
+import CardSettings from '../components/CardSettings'
 import CoinHistory from '../components/CoinHistory'
 
 interface MyLoan {
@@ -162,6 +163,7 @@ export default function Me() {
       <BadgeWall />
 
       <div className="dash">
+        {profile.role === 'admin' && <CardSettings />}
         <div className="panel">
           <div className="panel-head">
             <h3>夜幣明細</h3>

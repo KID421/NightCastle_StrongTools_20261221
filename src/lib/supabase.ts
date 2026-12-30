@@ -27,6 +27,8 @@ export interface Profile {
   created_at: string
   /** 上次同步伺服器暱稱的時間（0014） */
   guild_synced_at?: string | null
+  /** 夜城名片的頭銜（0088） */
+  card_title?: string | null
 }
 
 export type TodoStatus = 'todo' | 'doing' | 'done'
