@@ -16,6 +16,7 @@ import {
   Presentation,
   Ticket,
   Undo2,
+  UtensilsCrossed,
 } from 'lucide-react'
 import {
   supabase,
@@ -52,6 +53,7 @@ const PostsTab = lazy(() => import('./project/PostsTab'))
 const JamTab = lazy(() => import('./project/JamTab'))
 const ReportTab = lazy(() => import('./project/ReportTab'))
 const SeatingTab = lazy(() => import('./project/SeatingTab'))
+const MealTab = lazy(() => import('./project/MealTab'))
 const DrawTab = lazy(() => import('./project/DrawTab'))
 const BoardList = lazy(() => import('../components/BoardList'))
 
@@ -71,7 +73,7 @@ export default function ProjectDetail() {
   const [params, setParams] = useSearchParams()
   const tabParam = params.get('tab')
   const tab =
-    tabParam === 'reg' || tabParam === 'invite' || tabParam === 'posts' || tabParam === 'jam' || tabParam === 'draw' || tabParam === 'seats' || tabParam === 'boards' || tabParam === 'report'
+    tabParam === 'reg' || tabParam === 'invite' || tabParam === 'posts' || tabParam === 'jam' || tabParam === 'draw' || tabParam === 'seats' || tabParam === 'meals' || tabParam === 'boards' || tabParam === 'report'
       ? tabParam
       : 'overview'
 
@@ -274,6 +276,14 @@ export default function ProjectDetail() {
         </button>
         <button
           role="tab"
+          aria-selected={tab === 'meals'}
+          className={tab === 'meals' ? 'on' : ''}
+          onClick={() => setParams({ tab: 'meals' }, { replace: true })}
+        >
+          <UtensilsCrossed size={15} /> 點餐
+        </button>
+        <button
+          role="tab"
           aria-selected={tab === 'posts'}
           className={tab === 'posts' ? 'on' : ''}
           onClick={() => setParams({ tab: 'posts' }, { replace: true })}
@@ -334,6 +344,12 @@ export default function ProjectDetail() {
       {tab === 'seats' && (
         <Suspense fallback={<div className="skeleton" style={{ height: 260 }} />}>
           <SeatingTab project={project} members={members} />
+        </Suspense>
+      )}
+
+      {tab === 'meals' && (
+        <Suspense fallback={<div className="skeleton" style={{ height: 260 }} />}>
+          <MealTab project={project} onProjectSaved={load} />
         </Suspense>
       )}
 

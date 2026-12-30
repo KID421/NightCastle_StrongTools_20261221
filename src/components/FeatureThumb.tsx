@@ -654,6 +654,28 @@ const thumbs: Record<string, ReactNode> = {
       ))}
     </>
   ),
+  // 點餐：菜單、數量與合計
+  meals: (
+    <>
+      {range(3).map((i) => (
+        <g key={i}>
+          <Box x={24} y={18 + i * 40} w={172} h={32} />
+          <Ln x={38} y={26 + i * 40} w={[70, 52, 84][i]} c={T} />
+          <Ln x={38} y={38 + i * 40} w={34} />
+          <Dot x={148} y={34 + i * 40} r={9} />
+          <Dot x={178} y={34 + i * 40} r={9} c={V} />
+        </g>
+      ))}
+      <Box x={24} y={142} w={172} h={24} c={V} />
+      <Ln x={82} y={151} w={56} c="#fff" />
+      <Dot x={252} y={90} r={46} c={P} />
+      <Dot x={252} y={90} r={32} />
+      <path d="M232 108l38-38" stroke={T} strokeWidth={3} strokeLinecap="round" />
+      <Dot x={241} y={99} r={8} c={Y} />
+      <Dot x={252} y={88} r={8} c={R} />
+      <Dot x={263} y={77} r={8} c={G} />
+    </>
+  ),
   // 抽獎：禮物與彩帶
   draw: (
     <>

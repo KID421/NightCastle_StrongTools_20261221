@@ -173,6 +173,11 @@ export interface Project {
   reg_notice?: string | null
   /** 邀請訊息，空白＝預設文字（0081） */
   invite_message?: string | null
+  /** 點餐：開放、截止、說明、報名費可折抵餐費（0084） */
+  meal_open?: boolean
+  meal_deadline?: string | null
+  meal_note?: string | null
+  meal_offset?: boolean
   /** @ 與 #（0016） */
   tags?: string[]
   mentions?: string[]
