@@ -386,9 +386,11 @@ export default function ProjectDetail() {
         <RegistrationTab
           project={project}
           accounts={fin.accounts}
+          txns={txns}
           members={members}
           isAdmin={isAdmin}
           onProjectSaved={load}
+          onTxnsChanged={fin.reload}
         />
       )}
 
