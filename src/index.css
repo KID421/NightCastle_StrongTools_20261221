@@ -2334,3 +2334,45 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
   .seat-picked { top: 58px; }
   .seat-floor { max-height: 70vh; }
 }
+
+/* ---------- 活動點餐 ---------- */
+.meals { display: flex; flex-direction: column; gap: 0.9rem; }
+.meals .stats { margin: 0; }
+.meal-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.meal-settings { display: flex; flex-direction: column; gap: 0.6rem; }
+.meal-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem; }
+.meal-form .grow { flex: 1 1 220px; }
+.meal-item-form { width: 100%; padding: 0.8rem; background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 10px; }
+.meal-item-form .seat-field:not(.grow) { flex: 1 1 110px; }
+.meal-item-form input:not([type='checkbox']) { width: 100%; min-width: 0; }
+.meal-item-form .check { padding-bottom: 0.45rem; }
+.meal-section { display: flex; flex-direction: column; }
+.meal-section + .meal-section { margin-top: 1.1rem; }
+.meal-section > h3 { margin: 0 0 0.25rem; color: var(--accent); }
+.meal-lines { list-style: none; margin: 0; padding: 0 !important; }
+.meal-lines li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
+.meal-lines li:last-child { border-bottom: 0; }
+.meal-lines li > span:last-child { flex: none; display: inline-flex; align-items: center; gap: 0.4rem; font-variant-numeric: tabular-nums; }
+.meal-lines li.off > span { color: var(--faint); }
+.meal-people { list-style: none; margin: 0; padding: 0; }
+.meal-people li { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+.meal-people li:last-child { border-bottom: 0; }
+.meal-people li > div { display: flex; flex-direction: column; min-width: 0; }
+.meal-people li > div:first-child { flex: 1; }
+.meal-people .meal-due { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+.meal-mine > strong { display: flex; align-items: center; gap: 0.4rem; }
+.meal-sum { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+.meal-sum strong { font-size: 1.15rem; }
+.meal-note { margin: 0; padding: 0.6rem 0.8rem; border-radius: 10px; background: var(--accent-soft); white-space: pre-line; }
+.meal-dish { padding: 0.55rem 0; border-bottom: 1px solid var(--line); }
+.meal-dish:last-child { border-bottom: 0; }
+.meal-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; }
+.meal-option { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding-top: 0.3rem; font-variant-numeric: tabular-nums; }
+.meal-qty { display: inline-flex; align-items: center; gap: 0.3rem; }
+.meal-qty button { width: 38px; height: 38px; padding: 0; }
+.meal-qty.on button:last-child { border-color: var(--accent); }
+.meal-qty b { min-width: 1.6rem; text-align: center; }
+.meal-foot { flex: 1; }
+.meal-foot p { margin: 0 0 0.5rem; }
+.meal-foot > div:last-child { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.meal-foot > div:last-child > button { flex: none; }

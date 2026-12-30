@@ -8,6 +8,7 @@ import { twd, ymd } from '../lib/date'
 import { eventWhen } from '../lib/projects'
 import { goToPayment, invoiceError, invoiceLabel, ticketBadge, ticketUrl, type TicketData } from '../lib/registration'
 import EventPhotos from './EventPhotos'
+import MealOrder from './MealOrder'
 import EventPlace from './EventPlace'
 import InvoiceFields from './InvoiceFields'
 import PayInfoList from './PayInfoList'
@@ -202,6 +203,7 @@ export default function RegCard({
       {valid && !t.checked_in_at && <EntryQr token={token} t={t} />}
 
       {error && <p className="error">{error}</p>}
+      {valid && <MealOrder token={token} />}
       {(valid || waiting) && <RegInfo notice={t.notice} />}
       {(valid || waiting) && <EventPhotos photos={t.photos} />}
       {t.refund_policy && (valid || waiting) && (

@@ -1,0 +1,413 @@
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Copy, Pencil, Plus, Trash2 } from 'lucide-react'
+import { supabase, type Project } from '../../lib/supabase'
+import {
+  addMenuItem, deleteMenuItem, itemLabel, kitchenText, loadMeals, mealStats, menuSections, peopleText, saveMenuItem,
+  type MealReg, type MenuDraft, type MenuItem,
+} from '../../lib/meals'
+import { formatDateTime, toLocalInput, twd } from '../../lib/date'
+import { useRealtime } from '../../lib/realtime'
+import { useUI } from '../../lib/ui'
+import { MealDrawer } from '../../components/MealOrder'
+
+type View = 'dish' | 'people' | 'menu'
+
+/** 活動的點餐：開放設定、菜單與價格、依品項和依人的統計（0084） */
+export default function MealTab({ project, onProjectSaved }: { project: Project; onProjectSaved: () => Promise<void> }) {
+  const { toast, confirm } = useUI()
+  const [data, setData] = useState<Awaited<ReturnType<typeof loadMeals>> | null>(null)
+  const [error, setError] = useState('')
+  const [picked, setPicked] = useState<View | null>(null)
+  const [editing, setEditing] = useState<string | null>(null)
+  const [ordering, setOrdering] = useState<MealReg | null>(null)
+
+  const load = useCallback(
+    () =>
+      loadMeals(project.id).then(
+        (d) => {
+          setData(d)
+          setError('')
+        },
+        (e: Error) => setError(e.message),
+      ),
+    [project.id],
+  )
+  useEffect(() => {
+    void load()
+  }, [load])
+  useRealtime('menu_items', load)
+  useRealtime('meal_orders', load)
+  useRealtime('registrations', load)
+
+  const stats = useMemo(() => data && mealStats(data.items, data.orders, data.regs, Boolean(project.meal_offset)), [data, project.meal_offset])
+
+  if (error && !data) return <div className="empty-state">{error}</div>
+  if (!data || !stats) return <div className="skeleton" style={{ height: 260 }} />
+
+  const { items } = data
+  const categories = [...new Set(items.map((i) => i.category).filter(Boolean))]
+  // 還沒有人點餐時先看菜單
+  const view = picked ?? (stats.ordered.length ? 'dish' : 'menu')
+  const offset = Boolean(project.meal_offset)
+
+  const act = async (fn: () => Promise<void>, done?: string) => {
+    try {
+      await fn()
+      if (done) toast(done)
+      await load()
+      return true
+    } catch (e) {
+      toast((e as Error).message, 'error')
+      return false
+    }
+  }
+  const copy = (text: string) =>
+    navigator.clipboard.writeText(text).then(
+      () => toast('已複製'),
+      () => toast('瀏覽器不允許複製', 'error'),
+    )
+  const remove = async (i: MenuItem) => {
+    if (await confirm({ title: '刪除這個餐點？', body: `${itemLabel(i)} ${twd(i.price)}`, okLabel: '刪除', danger: true }))
+      if (await act(() => deleteMenuItem(i.id), '已刪除餐點')) setEditing(null)
+  }
+
+  return (
+    <div className="meals">
+      <MealSettings key={`${project.meal_open}${project.meal_deadline}${project.meal_note}${offset}`} project={project} empty={!items.some((i) => i.available)} onSaved={onProjectSaved} />
+
+      <div className="stats">
+        <div className="stat">
+          <small>已點餐</small>
+          <strong>
+            {stats.ordered.length}/{data.regs.length} 位
+          </strong>
+          <span className="muted">{stats.missing.length ? `還有 ${stats.missing.length} 位沒點` : data.regs.length ? '大家都點好了' : '還沒有報名成功的人'}</span>
+        </div>
+        <div className="stat">
+          <small>餐費合計</small>
+          <strong>{twd(stats.total)}</strong>
+          <span className="muted">{stats.ordered.length ? `平均每位 ${twd(Math.round(stats.total / stats.ordered.length))}` : '還沒有人點餐'}</span>
+        </div>
+        {offset && (
+          <div className="stat">
+            <small>折抵後還要收</small>
+            <strong>{twd(stats.due)}</strong>
+            <span className="muted">報名費已折抵 {twd(stats.total - stats.due)}</span>
+          </div>
+        )}
+      </div>
+
+      <div className="meal-bar">
+        <div className="seg">
+          {(
+            [
+              ['dish', '依餐點'],
+              ['people', '依人'],
+              ['menu', `菜單（${items.length}）`],
+            ] as const
+          ).map(([id, label]) => (
+            <button key={id} className={view === id ? 'on' : ''} aria-pressed={view === id} onClick={() => setPicked(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {view === 'dish' && stats.ordered.length > 0 && (
+          <button className="ghost small" onClick={() => copy(kitchenText(project.name, items, stats))}>
+            <Copy size={14} /> 複製點餐單
+          </button>
+        )}
+        {view === 'people' && stats.ordered.length > 0 && (
+          <button className="ghost small" onClick={() => copy(peopleText(project.name, stats))}>
+            <Copy size={14} /> 複製每人餐費
+          </button>
+        )}
+        {view === 'menu' && editing !== 'new' && (
+          <button className="small" onClick={() => setEditing('new')}>
+            <Plus size={14} /> 新增餐點
+          </button>
+        )}
+      </div>
+
+      {view === 'dish' &&
+        (stats.ordered.length === 0 ? (
+          <div className="empty-state">還沒有人點餐</div>
+        ) : (
+          <div className="panel">
+            {menuSections(items.filter((i) => stats.counts.has(i.id))).map((s) => (
+              <section key={s.category} className="meal-section">
+                <h3>{s.category}</h3>
+                <ul className="meal-lines">
+                  {s.dishes.flatMap((d) =>
+                    d.options.map((i) => (
+                      <li key={i.id}>
+                        <span>
+                          {itemLabel(i)} <b>× {stats.counts.get(i.id)}</b>
+                        </span>
+                        <span>{twd(i.price * stats.counts.get(i.id)!)}</span>
+                      </li>
+                    )),
+                  )}
+                </ul>
+              </section>
+            ))}
+          </div>
+        ))}
+
+      {view === 'people' && (
+        <div className="panel">
+          {data.regs.length === 0 && <div className="empty-state small">報名成功的人會出現在這裡</div>}
+          <ul className="meal-people">
+            {[...stats.ordered, ...stats.missing].map((p) => (
+              <li key={p.reg.id}>
+                <div>
+                  <strong>{p.reg.name}</strong>
+                  <small className="muted">
+                    {p.lines.length ? p.lines.map((l) => `${itemLabel(l.item)} × ${l.qty}`).join('、') : '還沒點餐'}
+                  </small>
+                  {p.note && <small>備註：{p.note}</small>}
+                </div>
+                {p.lines.length > 0 && (
+                  <div className="meal-due">
+                    <strong>{twd(p.total)}</strong>
+                    {p.credit > 0 && <small className="muted">{p.due ? `還要付 ${twd(p.due)}` : '不用再付'}</small>}
+                  </div>
+                )}
+                <button className="icon-btn" aria-label={`修改 ${p.reg.name} 的點餐`} disabled={!items.length} onClick={() => setOrdering(p.reg)}>
+                  <Pencil size={15} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {view === 'menu' && (
+        <div className="panel">
+          {editing === 'new' && (
+            <ItemForm
+              categories={categories}
+              onCancel={() => setEditing(null)}
+              onSave={(d) => act(() => addMenuItem(project.id, d, Math.max(0, ...items.map((i) => i.sort)) + 1), `已新增 ${d.name}`)}
+            />
+          )}
+          {items.length === 0 && editing !== 'new' && <div className="empty-state small">菜單還是空的，按「新增餐點」輸入名稱和價格</div>}
+          {menuSections(items).map((s) => (
+            <section key={s.category} className="meal-section">
+              <h3>{s.category}</h3>
+              <ul className="meal-lines">
+                {s.dishes.flatMap((d) =>
+                  d.options.map((i) =>
+                    editing === i.id ? (
+                      <li key={i.id}>
+                        <ItemForm
+                          item={i}
+                          categories={categories}
+                          ordered={stats.counts.get(i.id)}
+                          onCancel={() => setEditing(null)}
+                          onDelete={() => void remove(i)}
+                          onSave={async (d) => {
+                            const ok = await act(() => saveMenuItem(i.id, d), '已更新餐點')
+                            if (ok) setEditing(null)
+                            return ok
+                          }}
+                        />
+                      </li>
+                    ) : (
+                      <li key={i.id} className={i.available ? '' : 'off'}>
+                        <span>
+                          {itemLabel(i)} {i.note && <small className="tag">{i.note}</small>}{' '}
+                          {!i.available && <small className="tag warn">停止點餐</small>}
+                        </span>
+                        <span>
+                          {twd(i.price)}
+                          <button className="icon-btn" aria-label={`編輯 ${itemLabel(i)}`} onClick={() => setEditing(i.id)}>
+                            <Pencil size={14} />
+                          </button>
+                        </span>
+                      </li>
+                    ),
+                  ),
+                )}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {ordering && (
+        <MealDrawer
+          token={ordering.ticket_token}
+          title={`${ordering.name} 的點餐`}
+          onClose={() => setOrdering(null)}
+          onSaved={() => {
+            setOrdering(null)
+            void load()
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function MealSettings({ project, empty, onSaved }: { project: Project; empty: boolean; onSaved: () => Promise<void> }) {
+  const { toast } = useUI()
+  const [deadline, setDeadline] = useState(toLocalInput(project.meal_deadline ?? null))
+  const [note, setNote] = useState(project.meal_note ?? '')
+  const [busy, setBusy] = useState(false)
+  const open = Boolean(project.meal_open)
+  const late = Boolean(project.meal_deadline && new Date(project.meal_deadline) <= new Date())
+  const dirty = deadline !== toLocalInput(project.meal_deadline ?? null) || note.trim() !== (project.meal_note ?? '')
+
+  const save = async (patch: Partial<Project>, done: string) => {
+    setBusy(true)
+    const { error } = await supabase.from('projects').update(patch).eq('id', project.id)
+    setBusy(false)
+    if (error) return toast(error.message, 'error')
+    toast(done)
+    await onSaved()
+  }
+
+  return (
+    <div className="panel meal-settings">
+      <div className="settings-row">
+        <div className="settings-text">
+          <strong>開放點餐{open && late && <small className="warn-text">（已過截止時間）</small>}</strong>
+          <small className="muted">
+            {open
+              ? '報名成功的人可以在「我的報名」點餐'
+              : empty
+                ? '先在下面的菜單新增餐點，再開放給報名者'
+                : '開啟後，報名成功的人會在「我的報名」看到菜單'}
+          </small>
+        </div>
+        <label className="switch">
+          <input
+            type="checkbox"
+            aria-label="開放點餐"
+            checked={open}
+            disabled={busy || (!open && empty)}
+            onChange={(e) => void save({ meal_open: e.target.checked }, e.target.checked ? '已開放點餐' : '已關閉點餐')}
+          />
+          <span />
+        </label>
+      </div>
+      <div className="settings-row">
+        <div className="settings-text">
+          <strong>報名費可以折抵餐費</strong>
+          <small className="muted">例如訂金到場可折抵，會自動算出每個人還要付多少</small>
+        </div>
+        <label className="switch">
+          <input
+            type="checkbox"
+            aria-label="報名費可以折抵餐費"
+            checked={Boolean(project.meal_offset)}
+            disabled={busy}
+            onChange={(e) => void save({ meal_offset: e.target.checked }, '已更新折抵設定')}
+          />
+          <span />
+        </label>
+      </div>
+      <form
+        className="meal-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void save({ meal_deadline: deadline ? new Date(deadline).toISOString() : null, meal_note: note.trim() || null }, '已儲存點餐設定')
+        }}
+      >
+        <label className="seat-field">
+          <small>點餐截止{project.meal_deadline ? `（${formatDateTime(project.meal_deadline)}）` : '（空白＝不限）'}</small>
+          <input type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
+        </label>
+        <label className="seat-field grow">
+          <small>給點餐者的說明</small>
+          <input maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
+        </label>
+        <button className="ghost" disabled={busy || !dirty}>
+          儲存
+        </button>
+      </form>
+    </div>
+  )
+}
+
+const blank: MenuDraft = { category: '', name: '', unit: '', price: 0, note: '', available: true }
+
+function ItemForm({
+  item,
+  categories,
+  ordered,
+  onSave,
+  onCancel,
+  onDelete,
+}: {
+  item?: MenuItem
+  categories: string[]
+  /** 已經被點的份數 */
+  ordered?: number
+  onSave: (d: MenuDraft) => Promise<boolean>
+  onCancel: () => void
+  onDelete?: () => void
+}) {
+  const [d, setD] = useState<MenuDraft>(item ? { category: item.category, name: item.name, unit: item.unit, price: item.price, note: item.note, available: item.available } : blank)
+  const [price, setPrice] = useState(item ? String(item.price) : '')
+  const [busy, setBusy] = useState(false)
+  const set = (patch: Partial<MenuDraft>) => setD((o) => ({ ...o, ...patch }))
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    const ok = await onSave({ ...d, category: d.category.trim(), name: d.name.trim(), unit: d.unit.trim(), note: d.note.trim(), price: Number(price) })
+    setBusy(false)
+    // 連續新增：保留分類，方便一次輸入好幾道
+    if (ok && !item) {
+      setD({ ...blank, category: d.category })
+      setPrice('')
+    }
+  }
+  return (
+    <form className="meal-form meal-item-form" onSubmit={submit}>
+      <label className="seat-field grow">
+        <small>名稱</small>
+        <input required autoFocus={!item} maxLength={40} pattern=".*\S.*" value={d.name} onChange={(e) => set({ name: e.target.value })} />
+      </label>
+      <label className="seat-field">
+        <small>價格</small>
+        <input required type="number" inputMode="numeric" min={0} max={1000000} step={1} value={price} onChange={(e) => setPrice(e.target.value)} />
+      </label>
+      <label className="seat-field">
+        <small>份量</small>
+        <input maxLength={20} placeholder="例如 1 串" value={d.unit} onChange={(e) => set({ unit: e.target.value })} />
+      </label>
+      <label className="seat-field">
+        <small>分類</small>
+        <input maxLength={20} list="meal-categories" value={d.category} onChange={(e) => set({ category: e.target.value })} />
+        <datalist id="meal-categories">
+          {categories.map((c) => (
+            <option key={c} value={c} />
+          ))}
+        </datalist>
+      </label>
+      <label className="seat-field">
+        <small>標示</small>
+        <input maxLength={40} placeholder="例如 可素" value={d.note} onChange={(e) => set({ note: e.target.value })} />
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={d.available} onChange={(e) => set({ available: e.target.checked })} /> 可以點
+      </label>
+      <div className="row-left">
+        <button className="small" disabled={busy}>
+          {item ? '儲存' : '新增'}
+        </button>
+        <button type="button" className="ghost small" onClick={onCancel}>
+          {item ? '取消' : '完成'}
+        </button>
+        {onDelete && !ordered && (
+          <button type="button" className="ghost small danger" onClick={onDelete}>
+            <Trash2 size={14} /> 刪除
+          </button>
+        )}
+      </div>
+      {Boolean(ordered) && <small className="warn-text">已經有人點了 {ordered} 份，改價格會一起改到他們的餐費；不想再賣就取消「可以點」</small>}
+    </form>
+  )
+}
