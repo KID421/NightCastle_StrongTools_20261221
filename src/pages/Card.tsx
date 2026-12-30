@@ -7,8 +7,8 @@ import { siteBase } from '../lib/registration'
 import { siteLinks } from '../lib/siteLinks'
 import { bootSound, isCardQuiet, setCardQuiet, switchSound } from '../lib/cardSound'
 import { useUI } from '../lib/ui'
-import Avatar from '../components/Avatar'
 import BrandIcon from '../components/BrandIcon'
+import { BahaIcon, CardFrame, MemberPlate } from '../components/CardArt'
 import DecodeQr from '../components/DecodeQr'
 import './card.css'
 
@@ -19,26 +19,30 @@ interface Channel {
   url: string
 }
 
-/** 每個平台的霓虹燈顏色 */
-const neon: Record<string, string> = {
+/** 圖示的品牌顏色 */
+const tint: Record<string, string> = {
   discord: '#8f98ff',
-  site: '#5fe9ff',
-  youtube: '#ff5d5d',
-  instagram: '#ff6cb4',
-  threads: '#f1efff',
-  bahamut: '#3fd9c4',
-  facebook: '#5aa2ff',
+  site: '#2ff3ff',
+  youtube: '#ff5a5f',
+  instagram: '#ff5fae',
+  threads: '#ffffff',
+  bahamut: '#26f0d0',
+  facebook: '#4aa3ff',
 }
 
-/** Discord 排第一，接著是工具人官網，再來是其他社群；沒填網址的不顯示 */
+/** Discord 排第一，接著是工具人官網，再來是其他社群；沒填網址的留著位置但不能按 */
 function channelsFrom(links: Record<string, string>): Channel[] {
-  const list = siteLinks
-    .filter((l) => l.social && links[l.key])
-    .map((l) => ({ key: l.key, label: l.label, hint: l.hint, url: links[l.key] }))
-  const site = { key: 'site', label: '工具人官網', hint: '夜城的活動、消息和作品', url: `${siteBase()}#/site` }
-  const at = list[0]?.key === 'discord' ? 1 : 0
-  return [...list.slice(0, at), site, ...list.slice(at)]
+  const [discord, ...rest] = siteLinks
+    .filter((l) => l.social)
+    .map((l) => ({ key: l.key, label: l.label, hint: l.hint, url: links[l.key] ?? '' }))
+  return [discord, { key: 'site', label: '工具人官網', hint: '夜城的活動、消息和作品', url: `${siteBase()}#/site` }, ...rest]
 }
+
+const Icon = ({ name }: { name: string }) => (name === 'bahamut' ? <BahaIcon /> : <BrandIcon name={name} />)
+
+/** 直式照設計稿 853×1844，橫式用同一套素材延伸；要和 card.css 的 --bw、--bh 一致 */
+const TALL = { w: 853, h: 1844, plate: 790 }
+const WIDE = { w: 1600, h: 940, plate: 860 }
 
 /** 夜城名片（只有管理員）：全螢幕，給現場的人掃 QR Code */
 export default function Card() {
@@ -49,6 +53,7 @@ export default function Card() {
   const [noDiscord, setNoDiscord] = useState(false)
   const [current, setCurrent] = useState(0)
   const [quiet, setQuiet] = useState(isCardQuiet)
+  const [badAvatar, setBadAvatar] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -59,7 +64,9 @@ export default function Card() {
       .then(({ data, error }) => {
         if (!alive) return
         const links = (data as { site_links: Record<string, string> | null } | null)?.site_links ?? {}
-        setChannels(channelsFrom(links))
+        const list = channelsFrom(links)
+        setChannels(list)
+        setCurrent(list.findIndex((c) => c.url))
         setNoDiscord(!error && !links.discord)
         if (error) toast(`社群連結讀取失敗，請重新整理：${error.message}`, 'error')
       })
@@ -94,7 +101,7 @@ export default function Card() {
   }, [])
 
   const pick = (i: number) => {
-    if (!channels || i === current) return
+    if (!channels?.[i].url || i === current) return
     setCurrent(i)
     void switchSound(i)
     if (channels[i].key === 'site')
@@ -109,7 +116,12 @@ export default function Card() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') close()
       const move = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
-      if (move && channels) pick((current + move + channels.length) % channels.length)
+      if (!move || !channels) return
+      // 跳過沒填網址的平台
+      let next = current
+      do next = (next + move + channels.length) % channels.length
+      while (!channels[next].url)
+      pick(next)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -129,81 +141,99 @@ export default function Card() {
 
   if (!profile) return null
   const channel = channels?.[current]
-  const name = profile.display_name ?? '未命名'
+  const name = profile.display_name || '未命名'
+  const title = profile.card_title || '管理員'
 
   return (
-    <main className="nc-card-page" style={{ '--c': neon[channel?.key ?? 'discord'] } as CSSProperties}>
-      <div className="nc-wall" aria-hidden />
-      <div className="nc-tools">
-        <button
-          type="button"
-          aria-label={quiet ? '開啟音效' : '關閉音效'}
-          title={quiet ? '開啟音效' : '關閉音效'}
-          onClick={() => {
-            setCardQuiet(!quiet)
-            setQuiet(!quiet)
-            if (quiet) void switchSound(current)
-          }}
-        >
-          {quiet ? <VolumeX size={20} /> : <Volume2 size={20} />}
-        </button>
-        <button type="button" aria-label="關閉名片" title="關閉名片" onClick={close}>
-          <X size={20} />
-        </button>
-      </div>
-
+    <main className="nc-card-page">
       <div className="nc-stage" onPointerMove={tilt} onPointerLeave={flat}>
         <article className="nc-card" aria-label={`${name}的夜城名片`}>
-          <div className="nc-face">
-            <div className="nc-gate">
-              <span className="nc-sign pink" aria-hidden>
-                夜
-              </span>
+          <div className="nc-city" aria-hidden />
+          <CardFrame {...TALL} className="nc-frame tall" />
+          <CardFrame {...WIDE} className="nc-frame wide" />
+
+          <p className="nc-top">NIGHT CASTLE // MEMBER ID</p>
+          <div className="nc-tools">
+            <button
+              type="button"
+              aria-label={quiet ? '開啟音效' : '關閉音效'}
+              title={quiet ? '開啟音效' : '關閉音效'}
+              onClick={() => {
+                setCardQuiet(!quiet)
+                setQuiet(!quiet)
+                if (quiet) void switchSound(current)
+              }}
+            >
+              {quiet ? <VolumeX /> : <Volume2 />}
+            </button>
+            <button type="button" aria-label="關閉名片" title="關閉名片" onClick={close}>
+              <X />
+            </button>
+          </div>
+
+          <div className="nc-gate">
+            <span className="nc-sign pink" aria-hidden>
+              夜
+            </span>
+            <span className="nc-crest">
               <img src="./street/logo.png" alt="夜城 LOGO" />
-              <span className="nc-sign cyan" aria-hidden>
-                城
-              </span>
+            </span>
+            <span className="nc-sign cyan" aria-hidden>
+              城
+            </span>
+          </div>
+
+          <div className="nc-who">
+            <MemberPlate w={TALL.plate} className="nc-plate tall" />
+            <MemberPlate w={WIDE.plate} className="nc-plate wide" />
+            <div className="nc-avatar">
+              {profile.avatar_url && !badAvatar ? (
+                <img src={profile.avatar_url} alt="" onError={() => setBadAvatar(true)} />
+              ) : (
+                <span aria-hidden>{[...name][0]}</span>
+              )}
             </div>
-            <div className="nc-who">
-              <Avatar profile={profile} size={64} />
-              <div>
-                <h1 className={name.length > 8 ? 'long' : undefined}>{name}</h1>
-                <p>{profile.card_title || '管理員'}</p>
-              </div>
-            </div>
-            <div className="nc-scan">
-              <div className="nc-qr-box">
-                {channel && <DecodeQr url={channel.url} label={`${channel.label}的 QR Code`} />}
-              </div>
-              <div className="nc-what" aria-live="polite">
-                {channel && (
-                  <span key={channel.key}>
-                    <strong>
-                      <BrandIcon name={channel.key} size={18} /> {channel.label}
-                    </strong>
-                    <small>{channel.hint}</small>
-                  </span>
-                )}
-              </div>
+            <div className="nc-name">
+              <h1 title={name} className={[...name].length > 7 ? 'long' : undefined}>
+                {name}
+              </h1>
+              <p title={title} className={[...title].length > 10 ? 'long' : undefined}>
+                {title}
+              </p>
             </div>
           </div>
-        </article>
-      </div>
 
-      <div className="nc-channels" role="group" aria-label="切換 QR Code">
-        {channels?.map((c, i) => (
-          <button
-            key={c.key}
-            type="button"
-            aria-pressed={i === current}
-            aria-label={c.label}
-            title={c.label}
-            style={{ '--b': neon[c.key] } as CSSProperties}
-            onClick={() => pick(i)}
-          >
-            <BrandIcon name={c.key} size={22} />
-          </button>
-        ))}
+          <div className="nc-scan">
+            {channel && <DecodeQr url={channel.url} label={`${channel.label}的 QR Code`} />}
+          </div>
+          <div className="nc-what" aria-live="polite">
+            {channel && (
+              <a key={channel.key} href={channel.url} target="_blank" rel="noreferrer noopener">
+                <strong style={{ '--b': tint[channel.key] } as CSSProperties}>
+                  <Icon name={channel.key} /> {channel.label}
+                </strong>
+                <small>{channel.hint}</small>
+              </a>
+            )}
+          </div>
+
+          <div className="nc-channels" role="group" aria-label="切換 QR Code">
+            {channels?.map((c, i) => (
+              <button
+                key={c.key}
+                type="button"
+                aria-pressed={i === current}
+                aria-label={c.label}
+                title={c.url ? c.label : `${c.label}還沒填網址`}
+                disabled={!c.url}
+                style={{ '--b': tint[c.key] } as CSSProperties}
+                onClick={() => pick(i)}
+              >
+                <Icon name={c.key} />
+              </button>
+            ))}
+          </div>
+        </article>
       </div>
       {noDiscord && (
         <p className="nc-note">
