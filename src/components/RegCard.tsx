@@ -203,7 +203,7 @@ export default function RegCard({
       {valid && !t.checked_in_at && <EntryQr token={token} t={t} />}
 
       {error && <p className="error">{error}</p>}
-      {valid && <MealOrder token={token} />}
+      {valid && <MealOrder token={token} paid={t.status === 'paid' ? t.amount : 0} />}
       {(valid || waiting) && <RegInfo notice={t.notice} />}
       {(valid || waiting) && <EventPhotos photos={t.photos} />}
       {t.refund_policy && (valid || waiting) && (

@@ -185,7 +185,9 @@ export const peopleText = (title: string, stats: ReturnType<typeof mealStats>) =
     `${title} 每人餐費`,
     ...stats.billed.flatMap((p) => [
       '',
-      `${p.reg.name}：${twd(p.total)}${p.credit ? `，折抵 ${twd(Math.min(p.credit, p.total))}，還要付 ${twd(p.due)}` : ''}`,
+      `${p.reg.name}：${p.credit ? `原價 ${twd(p.total)}，報名費折抵 ${twd(p.total - p.due)}，` : ''}實際要付 ${twd(p.due)}`,
       ...p.lines.map((l) => `・${itemLabel(l.item)} × ${l.qty}${l.plan ? '（報名方案）' : ''}`),
     ]),
+    '',
+    `合計：原價 ${twd(stats.total)}，實際要收 ${twd(stats.due)}`,
   ].join('\n')

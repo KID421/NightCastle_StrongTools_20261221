@@ -133,7 +133,7 @@ const fieldLabels: Record<string, string> = {
   meal_open: '開放點餐',
   meal_deadline: '點餐截止',
   meal_note: '點餐說明',
-  meal_offset: '報名費折抵餐費',
+  meal_offset: '報名費折抵消費',
   plan_options: '自動帶入的報名方案',
   reg_deadline: '報名截止',
   reg_account_id: '入帳帳戶',
