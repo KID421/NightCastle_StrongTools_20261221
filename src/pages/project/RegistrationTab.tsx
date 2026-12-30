@@ -26,6 +26,7 @@ import {
   type Registration,
   type RegStatus,
   type TicketType,
+  type Transaction,
 } from '../../lib/supabase'
 import { eventUrl, isExpired, regBadge, ticketUrl, invoiceLabel, refundMethods } from '../../lib/registration'
 import { questionGroups } from '../../lib/regGroups'
@@ -39,6 +40,7 @@ import Drawer from '../../components/Drawer'
 import CheckInScanner from '../../components/CheckInScanner'
 import MentionText from '../../components/MentionText'
 import DiscordLink from './DiscordLink'
+import RegAccount, { ConfirmTransfer } from './RegAccount'
 import RegEdit from './RegEdit'
 import RegNote from './RegNote'
 import RegPayment from './RegPayment'
@@ -74,15 +76,19 @@ function saleText(t: TicketType) {
 export default function RegistrationTab({
   project,
   accounts,
+  txns,
   members,
   isAdmin,
   onProjectSaved,
+  onTxnsChanged,
 }: {
   project: Project
   accounts: Account[]
+  txns: Transaction[]
   members: Profile[]
   isAdmin: boolean
   onProjectSaved: () => void
+  onTxnsChanged: () => Promise<void> | void
 }) {
   const { toast, confirm } = useUI()
   const [tickets, setTickets] = useState<TicketType[]>([])
@@ -90,6 +96,8 @@ export default function RegistrationTab({
   const [loaded, setLoaded] = useState(false)
   const [editingTicket, setEditingTicket] = useState<Partial<TicketType> | null>(null)
   const [openReg, setOpenReg] = useState<Registration | null>(null)
+  /** 正在選收入帳戶、準備確認收款的報名 */
+  const [confirming, setConfirming] = useState<Registration | null>(null)
   const [scanning, setScanning] = useState(false)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('valid')
@@ -265,16 +273,18 @@ export default function RegistrationTab({
   }, [regs])
 
   const confirmTransfer = async (r: Registration) => {
+    // 要收錢的先選存進哪個帳戶
+    if (r.amount) return setConfirming(r)
     const ok = await confirm({
-      title: r.amount ? `已收到 ${r.name} 的匯款 ${twd(r.amount)}？` : `${r.name} 不收費，直接完成報名？`,
-      body: !r.amount ? '確認後報名成功，不會記帳。' : `${r.transfer_last5 ? `對方回報的帳號末 5 碼是 ${r.transfer_last5}。` : '對方還沒有回報末 5 碼。'}確認後報名成功，並在記帳記一筆報名費收入。`,
-      okLabel: r.amount ? '確認收款' : '確認報名',
+      title: `${r.name} 不收費，直接完成報名？`,
+      body: '確認後報名成功，不會記帳。',
+      okLabel: '確認報名',
     })
     if (!ok) return
     const { error } = await supabase.rpc('confirm_transfer', { p_id: r.id })
     if (error) return toast(error.message, 'error')
     setOpenReg(null)
-    toast(`${r.name} 報名成功${r.amount ? '，已記入收入' : ''}`)
+    toast(`${r.name} 報名成功`)
     void load()
   }
 
@@ -316,6 +326,16 @@ export default function RegistrationTab({
     void load()
   }
 
+  /** 每筆報名費收入目前存在哪個帳戶：收支 ID → 帳戶 ID */
+  const txnAccount = useMemo(
+    () => new Map(txns.filter((t) => t.kind === 'income').map((t) => [t.id, t.account_id])),
+    [txns],
+  )
+  const incomeAccountName = (r: Registration) => {
+    const id = r.txn_id ? txnAccount.get(r.txn_id) : null
+    return accounts.find((a) => a.id === id)?.name ?? ''
+  }
+
   const exportCsv = () => {
     const esc = (v: string) => `"${v.replace(/"/g, '""')}"`
     const lines = [
@@ -329,6 +349,7 @@ export default function RegistrationTab({
         '金額',
         '狀態',
         '付款時間',
+        '收入帳戶',
         '報到時間',
         '備註',
         '夥伴備註',
@@ -353,6 +374,7 @@ export default function RegistrationTab({
           String(r.amount),
           regBadge(r).label,
           r.paid_at ? new Date(r.paid_at).toLocaleString('zh-TW', { hour12: false }) : '',
+          incomeAccountName(r),
           r.checked_in_at ? new Date(r.checked_in_at).toLocaleString('zh-TW', { hour12: false }) : '',
           r.note ?? '',
           plainText(r.staff_note),
@@ -740,6 +762,16 @@ export default function RegistrationTab({
                         <Paperclip size={12} /> 匯款紀錄 {r.transfer_proofs!.length}
                       </small>
                     )}
+                    {r.txn_id && txnAccount.has(r.txn_id) && (
+                      <div className="reg-account" onClick={(e) => e.stopPropagation()}>
+                        <RegAccount
+                          reg={r}
+                          current={txnAccount.get(r.txn_id) ?? null}
+                          accounts={accounts}
+                          onChanged={onTxnsChanged}
+                        />
+                      </div>
+                    )}
                   </td>
                   <td onClick={(e) => e.stopPropagation()}>
                     {r.status === 'waitlist' && (
@@ -800,6 +832,19 @@ export default function RegistrationTab({
               <dd>
                 {openReg.ticket_name}（{openReg.amount ? twd(openReg.amount) : '免費'}）
               </dd>
+              {openReg.txn_id && txnAccount.has(openReg.txn_id) && (
+                <>
+                  <dt>收入帳戶</dt>
+                  <dd>
+                    <RegAccount
+                      reg={openReg}
+                      current={txnAccount.get(openReg.txn_id) ?? null}
+                      accounts={accounts}
+                      onChanged={onTxnsChanged}
+                    />
+                  </dd>
+                </>
+              )}
               <dt>Email</dt>
               <dd>
                 <a href={`mailto:${openReg.email}`}>{openReg.email}</a>
@@ -909,6 +954,21 @@ export default function RegistrationTab({
             />
           </div>
         </Drawer>
+      )}
+
+      {confirming && (
+        <ConfirmTransfer
+          reg={confirming}
+          accounts={accounts}
+          defaultAccount={project.reg_account_id}
+          onClose={() => setConfirming(null)}
+          onDone={() => {
+            setConfirming(null)
+            setOpenReg(null)
+            void load()
+            void onTxnsChanged()
+          }}
+        />
       )}
 
       {editingCode && (
