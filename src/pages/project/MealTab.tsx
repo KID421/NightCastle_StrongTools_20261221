@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { Copy, Pencil, Plus, Trash2 } from 'lucide-react'
 import { supabase, type Project, type RegQuestion } from '../../lib/supabase'
 import {
-  addMenuItem, deleteMenuItem, itemLabel, kitchenText, loadMeals, mealStats, menuSections, peopleText, saveMenuItem,
+  addMenuItem, deleteMenuItem, itemLabel, kitchenText, loadMeals, mealStats, menuSections, peopleText, saveMenuItem, setOffsettable,
   type MealReg, type MenuDraft, type MenuItem, type StaffItem,
 } from '../../lib/meals'
 import { formatDateTime, toLocalInput, twd } from '../../lib/date'
@@ -39,7 +39,7 @@ export default function MealTab({ project, onProjectSaved }: { project: Project;
   useRealtime('meal_orders', load)
   useRealtime('registrations', load)
 
-  const stats = useMemo(() => data && mealStats(data.items, data.orders, data.regs, Boolean(project.meal_offset)), [data, project.meal_offset])
+  const stats = useMemo(() => data && mealStats(data.items, data.orders, data.regs, Boolean(project.meal_offset), project.meal_min), [data, project.meal_offset, project.meal_min])
 
   if (error && !data) return <div className="empty-state">{error}</div>
   if (!data || !stats) return <div className="skeleton" style={{ height: 260 }} />
@@ -56,6 +56,7 @@ export default function MealTab({ project, onProjectSaved }: { project: Project;
     q.options.filter((o) => !/^不/.test(o) && data.regs.some((r) => r.answers?.[q.id] === o) && !items.some((i) => i.plan_question === q.id && i.plan_options?.includes(o))),
   )
   const planReady = items.some((i) => i.plan_options !== undefined)
+  const offsetReady = items.some((i) => i.offsettable !== undefined)
   // 還沒有人點餐時先看菜單
   const view = picked ?? (stats.billed.length ? 'dish' : 'menu')
   const offset = Boolean(project.meal_offset)
@@ -76,6 +77,11 @@ export default function MealTab({ project, onProjectSaved }: { project: Project;
       () => toast('已複製'),
       () => toast('瀏覽器不允許複製', 'error'),
     )
+  /** 新餐點能不能折抵，跟同分類的其他餐點一樣 */
+  const inherit = (d: MenuDraft): MenuDraft => {
+    const same = items.filter((i) => i.category === d.category)
+    return offsetReady && same.length > 0 && same.every((i) => !i.offsettable) ? { ...d, offsettable: false } : d
+  }
   const remove = async (i: MenuItem) => {
     if (await confirm({ title: '刪除這個餐點？', body: `${itemLabel(i)} ${twd(i.price)}`, okLabel: '刪除', danger: true }))
       if (await act(() => deleteMenuItem(i.id), '已刪除餐點')) setEditing(null)
@@ -83,7 +89,7 @@ export default function MealTab({ project, onProjectSaved }: { project: Project;
 
   return (
     <div className="meals">
-      <MealSettings key={`${project.meal_open}${project.meal_deadline}${project.meal_note}${offset}`} project={project} empty={!items.some((i) => i.available)} onSaved={onProjectSaved} />
+      <MealSettings key={`${project.meal_open}${project.meal_deadline}${project.meal_note}${offset}${project.meal_min}`} project={project} empty={!items.some((i) => i.available)} onSaved={onProjectSaved} />
 
       <div className="stats">
         <div className="stat">
@@ -181,6 +187,7 @@ export default function MealTab({ project, onProjectSaved }: { project: Project;
                     {p.lines.map((l) => `${itemLabel(l.item)} × ${l.qty}${l.plan ? '（報名方案）' : ''}`).join('、')}
                     {!p.ordered && (p.lines.length ? '・還沒點餐' : '還沒點餐')}
                   </small>
+                  {p.short > 0 && <small className="warn-text">餐點低消還差 {twd(p.short)}</small>}
                   {p.note && <small>備註：{p.note}</small>}
                 </div>
                 {p.lines.length > 0 && (
@@ -188,7 +195,8 @@ export default function MealTab({ project, onProjectSaved }: { project: Project;
                     <strong>實付 {twd(p.due)}</strong>
                     {p.credit > 0 && (
                       <small className="muted">
-                        原價 {twd(p.total)}，折抵 {twd(p.total - p.due)}
+                        原價 {twd(p.total)}，折抵 {twd(p.used)}
+                        {p.full > 0 && `，酒水等 ${twd(p.full)} 不折抵`}
                       </small>
                     )}
                   </div>
@@ -209,13 +217,31 @@ export default function MealTab({ project, onProjectSaved }: { project: Project;
               categories={categories}
               questions={planReady ? questions : []}
               onCancel={() => setEditing(null)}
-              onSave={(d) => act(() => addMenuItem(project.id, d, Math.max(0, ...items.map((i) => i.sort)) + 1), `已新增 ${d.name}`)}
+              onSave={(d) => act(() => addMenuItem(project.id, inherit(d), Math.max(0, ...items.map((i) => i.sort)) + 1), `已新增 ${d.name}`)}
             />
           )}
           {items.length === 0 && editing !== 'new' && <div className="empty-state small">菜單還是空的，按「新增餐點」輸入名稱和價格</div>}
           {menuSections(items).map((s) => (
             <section key={s.category} className="meal-section">
-              <h3>{s.category}</h3>
+              <h3>
+                {s.category}
+                {(offset || Boolean(project.meal_min)) && offsetReady && (
+                  <label className="check small-text">
+                    <input
+                      type="checkbox"
+                      aria-label={`${s.category}算餐點`}
+                      checked={s.dishes.every((d) => d.options.every((i) => i.offsettable))}
+                      onChange={(e) =>
+                        void act(
+                          () => setOffsettable(s.dishes.flatMap((d) => d.options.map((i) => i.id)), e.target.checked),
+                          e.target.checked ? `「${s.category}」改成算餐點` : `「${s.category}」改成不算餐點`,
+                        )
+                      }
+                    />{' '}
+                    {[offset && '報名費可折抵', project.meal_min && '計入低消'].filter(Boolean).join('、')}
+                  </label>
+                )}
+              </h3>
               <ul className="meal-lines">
                 {s.dishes.flatMap((d) =>
                   d.options.map((i) =>
@@ -281,10 +307,13 @@ function MealSettings({ project, empty, onSaved }: { project: Project; empty: bo
   const { toast } = useUI()
   const [deadline, setDeadline] = useState(toLocalInput(project.meal_deadline ?? null))
   const [note, setNote] = useState(project.meal_note ?? '')
+  const [min, setMin] = useState(project.meal_min ? String(project.meal_min) : '')
+  // 還沒執行 0090 時沒有低消欄位
+  const minReady = project.meal_min !== undefined
   const [busy, setBusy] = useState(false)
   const open = Boolean(project.meal_open)
   const late = Boolean(project.meal_deadline && new Date(project.meal_deadline) <= new Date())
-  const dirty = deadline !== toLocalInput(project.meal_deadline ?? null) || note.trim() !== (project.meal_note ?? '')
+  const dirty = deadline !== toLocalInput(project.meal_deadline ?? null) || note.trim() !== (project.meal_note ?? '') || (Number(min) || null) !== (project.meal_min ?? null)
 
   const save = async (patch: Partial<Project>, done: string) => {
     setBusy(true)
@@ -321,13 +350,13 @@ function MealSettings({ project, empty, onSaved }: { project: Project; empty: bo
       </div>
       <div className="settings-row">
         <div className="settings-text">
-          <strong>報名費可以折抵消費</strong>
-          <small className="muted">開啟後，每個人的餐費會扣掉已付的報名費，報名者看得到原價、折抵和實際要付的金額</small>
+          <strong>報名費可以折抵餐點</strong>
+          <small className="muted">開啟後，餐點費用會扣掉已付的報名費；酒水全額付。哪些分類可以折抵，在下面的菜單調整</small>
         </div>
         <label className="switch">
           <input
             type="checkbox"
-            aria-label="報名費可以折抵消費"
+            aria-label="報名費可以折抵餐點"
             checked={Boolean(project.meal_offset)}
             disabled={busy}
             onChange={(e) => void save({ meal_offset: e.target.checked }, '已更新折抵設定')}
@@ -339,13 +368,19 @@ function MealSettings({ project, empty, onSaved }: { project: Project; empty: bo
         className="meal-form"
         onSubmit={(e) => {
           e.preventDefault()
-          void save({ meal_deadline: deadline ? new Date(deadline).toISOString() : null, meal_note: note.trim() || null }, '已儲存點餐設定')
+          void save({ meal_deadline: deadline ? new Date(deadline).toISOString() : null, meal_note: note.trim() || null, ...(minReady ? { meal_min: Number(min) || null } : {}) }, '已儲存點餐設定')
         }}
       >
         <label className="seat-field">
           <small>點餐截止{project.meal_deadline ? `（${formatDateTime(project.meal_deadline)}）` : '（空白＝不限）'}</small>
           <input type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
         </label>
+        {minReady && (
+          <label className="seat-field">
+            <small>每人餐點低消（空白＝沒有）</small>
+            <input type="number" inputMode="numeric" min={1} max={1000000} step={1} value={min} onChange={(e) => setMin(e.target.value)} />
+          </label>
+        )}
         <label className="seat-field grow">
           <small>給點餐者的說明</small>
           <input maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />

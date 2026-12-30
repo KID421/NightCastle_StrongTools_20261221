@@ -12,6 +12,8 @@ export interface MenuItem {
   note: string
   /** false＝停止點餐，已經點的保留 */
   available: boolean
+  /** 算不算餐點：報名費能折抵、計入低消（0090）；酒水是 false。還沒執行 SQL 時沒有這個欄位，視為可以 */
+  offsettable?: boolean
 }
 
 /** 報名時選了這些選項的人，自動帶入一份（0086） */
@@ -29,6 +31,8 @@ export interface MealMenu {
   note: string | null
   /** 已付的報名費可以折抵的金額 */
   credit: number
+  /** 每人餐點低消，酒水不算（0090） */
+  minimum?: number | null
   items: MenuItem[]
   /** 品項 ID → 數量 */
   order: Record<string, number>
@@ -101,6 +105,10 @@ export async function addMenuItem(projectId: string, draft: MenuDraft, sort: num
 export async function saveMenuItem(id: string, patch: Partial<MenuDraft>) {
   fail((await supabase.from('menu_items').update(patch).eq('id', id)).error)
 }
+/** 整個分類一起改能不能用報名費折抵 */
+export async function setOffsettable(ids: string[], offsettable: boolean) {
+  fail((await supabase.from('menu_items').update({ offsettable }).in('id', ids)).error)
+}
 export async function deleteMenuItem(id: string) {
   fail((await supabase.from('menu_items').delete().eq('id', id)).error)
 }
@@ -121,6 +129,18 @@ export const menuSections = <T extends MenuItem>(items: T[]) =>
 export const orderTotal = (items: MenuItem[], order: Record<string, number>) =>
   items.reduce((s, i) => s + i.price * (order[i.id] ?? 0), 0)
 
+/** 報名費折抵：只抵可折抵的餐點，酒水全額付 */
+export function mealBill(lines: { item: MenuItem; qty: number }[], credit: number, minimum?: number | null) {
+  const sum = (list: typeof lines) => list.reduce((s, l) => s + l.item.price * l.qty, 0)
+  const total = sum(lines)
+  /** 不能折抵的金額 */
+  const full = sum(lines.filter((l) => l.item.offsettable === false))
+  const used = Math.min(credit, total - full)
+  /** 餐點離低消還差多少 */
+  const short = Math.max(0, (minimum ?? 0) - (total - full))
+  return { total, full, used, due: total - used, short }
+}
+
 /** 「份」是最一般的單位，不用特別寫出來 */
 export const itemLabel = (i: MenuItem) => (i.unit && i.unit !== '份' ? `${i.name}（${i.unit}）` : i.name)
 
@@ -133,7 +153,13 @@ export interface MealPerson {
   note: string
   total: number
   credit: number
-  /** 折抵後還要付的錢；報名費比較多時不退，算 0 */
+  /** 實際折抵多少 */
+  used: number
+  /** 酒水等不能折抵的金額 */
+  full: number
+  /** 餐點離低消還差多少 */
+  short: number
+  /** 折抵後還要付的錢；報名費比較多時不退 */
   due: number
 }
 
@@ -141,7 +167,7 @@ export const inPlan = (i: PlanLink, answers?: Record<string, string>) =>
   Boolean(i.plan_question && i.plan_options?.includes(answers?.[i.plan_question] ?? ''))
 
 /** 每個人和每個品項的統計，含報名方案帶入的品項。取消或退款的人不算 */
-export function mealStats(items: StaffItem[], orders: MealOrderRow[], regs: MealReg[], offset: boolean) {
+export function mealStats(items: StaffItem[], orders: MealOrderRow[], regs: MealReg[], offset: boolean, minimum?: number | null) {
   const byReg = new Map(orders.map((o) => [o.registration_id, o]))
   const people: MealPerson[] = regs.map((reg) => {
     const o = byReg.get(reg.id)
@@ -151,9 +177,8 @@ export function mealStats(items: StaffItem[], orders: MealOrderRow[], regs: Meal
       const n = Math.max(qty.get(item.id) ?? 0, plan ? 1 : 0)
       return n ? [{ item, qty: n, plan }] : []
     })
-    const total = lines.reduce((s, l) => s + l.item.price * l.qty, 0)
     const credit = offset && reg.status === 'paid' ? reg.amount : 0
-    return { reg, lines, ordered: qty.size > 0, note: o?.note ?? '', total, credit, due: Math.max(0, total - credit) }
+    return { reg, lines, ordered: qty.size > 0, note: o?.note ?? '', credit, ...mealBill(lines, credit, minimum) }
   })
   const counts = new Map<string, number>()
   for (const p of people) for (const l of p.lines) counts.set(l.item.id, (counts.get(l.item.id) ?? 0) + l.qty)
@@ -185,7 +210,7 @@ export const peopleText = (title: string, stats: ReturnType<typeof mealStats>) =
     `${title} 每人餐費`,
     ...stats.billed.flatMap((p) => [
       '',
-      `${p.reg.name}：${p.credit ? `原價 ${twd(p.total)}，報名費折抵 ${twd(p.total - p.due)}，` : ''}實際要付 ${twd(p.due)}`,
+      `${p.reg.name}：${p.credit ? `原價 ${twd(p.total)}，報名費折抵 ${twd(p.used)}${p.full ? `（酒水等 ${twd(p.full)} 不折抵）` : ''}，` : ''}實際要付 ${twd(p.due)}${p.short ? `，餐點低消還差 ${twd(p.short)}` : ''}`,
       ...p.lines.map((l) => `・${itemLabel(l.item)} × ${l.qty}${l.plan ? '（報名方案）' : ''}`),
     ]),
     '',
