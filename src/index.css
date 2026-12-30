@@ -2128,6 +2128,45 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 .floor-game-form > div { display: flex; flex-direction: column; gap: 0.45rem; min-width: 0; }
 @media (max-width: 520px) { .floor-game-form { grid-template-columns: 1fr; } }
 
+.modal.doll-form { width: min(680px, 94vw); padding: 1rem 1.1rem; max-height: 90dvh; overflow: hidden; }
+.modal-backdrop:has(> .doll-form) { padding-top: 5dvh; }
+.doll-body { display: grid; grid-template-columns: 190px 1fr; gap: 1rem; min-height: 0; }
+.doll-view { display: flex; flex-direction: column; gap: 0.5rem; }
+.doll-stage { position: relative; display: grid; place-items: center; border-radius: 12px; background: linear-gradient(#1b1638, #2c2358 72%, #17122e 72%); }
+.doll-stage canvas { width: 160px; height: 220px; image-rendering: pixelated; }
+.doll-stage button { position: absolute; right: 0.4rem; top: 0.4rem; }
+.doll-acts { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.doll-acts button { flex: 1; justify-content: center; padding-inline: 0.3rem; }
+.doll-tools { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; min-height: 0; }
+.doll-list { height: min(23rem, 46dvh); overflow-y: auto; display: flex; flex-direction: column; gap: 0.8rem; padding-right: 0.3rem; overscroll-behavior: contain; }
+.doll-list h3 { margin: 0 0 0.35rem; font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+.doll-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 0.35rem; }
+.doll-grid button { flex-direction: column; gap: 0.1rem; padding: 0.25rem 0.1rem; font-size: 0.75rem; font-weight: 500; color: var(--text); background: #211b40; border: 2px solid transparent; border-radius: 10px; }
+.doll-grid button:hover { background: #2d2554; }
+.doll-grid button[aria-pressed='true'] { border-color: #59e8ff; background: #2d2554; }
+.doll-grid canvas { width: 48px; height: 66px; image-rendering: pixelated; }
+.doll-grid canvas.close { width: 64px; height: 64px; }
+.doll-form h2 { margin: 0; }
+.doll-colors { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+.doll-colors button, .doll-colors label { width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 2px solid var(--line-2); flex: none; }
+.doll-colors button[aria-pressed='true'], .doll-colors label.on { outline: 2px solid #59e8ff; outline-offset: 2px; }
+.doll-colors label { position: relative; display: grid; place-items: center; cursor: pointer; color: #fff; background: conic-gradient(#ff5f6d, #ffe45c, #7dff9a, #59e8ff, #c08bff, #ff5f6d); }
+.doll-colors label input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; padding: 0; cursor: pointer; }
+.doll-colors label:focus-within { outline: 2px solid var(--accent); }
+@media (max-width: 560px) {
+  .doll-body { grid-template-columns: 1fr; }
+  .doll-view { flex-direction: row; align-items: stretch; }
+  .doll-stage { flex: 1; }
+  .doll-stage canvas { width: 96px; height: 132px; }
+  .doll-view .doll-acts { flex-direction: column; flex-wrap: nowrap; width: 5.5rem; }
+  .doll-list { height: min(20rem, 38dvh); }
+}
+@media (max-height: 520px) {
+  .modal-backdrop:has(> .doll-form) { padding-top: 2dvh; }
+  .modal.doll-form { max-height: 96dvh; padding: 0.6rem 0.9rem; gap: 0.5rem; }
+  .doll-stage canvas { width: 88px; height: 121px; }
+  .doll-list { height: 46dvh; }
+}
 .avatar-preview { height: 230px; display: flex; align-items: flex-end; justify-content: center; padding: 0.6rem; border-radius: 12px; background: linear-gradient(#d9b978, #b99a5e 62%, #8f7d4f 62%); overflow: hidden; }
 .avatar-preview canvas { width: 100%; height: 100%; }
 .avatar-preview img { max-width: 90%; object-fit: contain; object-position: bottom; }

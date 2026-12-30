@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Clock, Flame, MapPin, Plus, RotateCcw, Settings2, Shirt, Star, VolumeX } from 'lucide-react'
+import { Clock, Flame, MapPin, Palette, Plus, RotateCcw, Settings2, Shirt, Star, VolumeX } from 'lucide-react'
 import type { StreetAvatar } from '../lib/streetAvatars'
 import Drawer from './Drawer'
 import SausageBoard from './SausageBoard'
@@ -52,6 +52,7 @@ export default function StreetMenu({
   onMute,
   onAddSpot,
   onTag,
+  onDoll,
   onAvatar,
   avatars,
   showAvatars,
@@ -77,6 +78,8 @@ export default function StreetMenu({
   onAddSpot: () => void
   /** 開一局鬼抓人；不能開的時候不給 */
   onTag?: (minutes: number) => void
+  /** 編輯自己的像素角色；還不能用時不給 */
+  onDoll?: () => void
   /** 打開自訂角色；還不能用時不給 */
   onAvatar?: () => void
   /** 其他人的自訂角色，管理員可以停用 */
@@ -129,9 +132,14 @@ export default function StreetMenu({
       {section(
         '角色',
         <div className="street-people">
+          {onDoll && (
+            <button className="small" onClick={onDoll}>
+              <Palette size={13} /> 編輯像素角色
+            </button>
+          )}
           {onAvatar && (
             <button className="ghost small" onClick={onAvatar}>
-              <Shirt size={13} /> 我的街道角色
+              <Shirt size={13} /> 上傳自己的角色
             </button>
           )}
           <label className="chip">

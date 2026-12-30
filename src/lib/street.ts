@@ -7,7 +7,8 @@ import { drawSausage, SAUSAGE_FACE } from './streetLooks'
 import { drawBanner, drawGiantLabel, drawHat, drawMood, TURN_GAP, type LiveEvent } from './streetEvent'
 import { EXIT, type RoomView } from './streetRoom'
 import { clockText, type Sky } from './streetClock'
-import { colorOf, drawSprite, frameOf, HEAD, TALL, type Action, type Facing } from './streetSprites'
+import { starter, type Doll } from './streetDoll'
+import { drawSprite, frameOf, HEAD, keyOf, TALL, type Action, type Facing } from './streetSprites'
 import { EDGE, floorAt, GIANT, grills, ground, inside, LOBBY, placeDecors, setBoards, ROOM, roomX, setDecorSolids, setFurniture, setRoast, snacks, standing, stars, surface, walk, WALL, WORLD_W } from './streetWorld'
 import { BOARD, CITY_GATE, HELPER, HOME_KEYS, homes, MARKET, placeSpots, zones, ZONE_KEYS, type Placed, type ZoneSpot } from './streetZones'
 import type { Sfx } from './streetAudio'
@@ -237,6 +238,8 @@ export interface Street {
   setDecors: (decors: Decor[]) => void
   /** 和某個人的裝飾互動；r 是 0–9999 的隨機數，決定結果 */
   poke: (owner: string, r: number) => void
+  /** 自己編輯過的像素角色 */
+  setDolls: (list: Map<string, Doll>) => void
   /** 成員上傳的自訂角色 */
   setAvatars: (list: Map<string, AvatarSpec>) => void
   /** 搭電梯：去哪一間房間，null＝回到街上的大樓門口 */
@@ -332,6 +335,7 @@ export function createStreet(
   let scale = 1
   let viewW = 640
   let shade: CanvasGradient[] = []
+  let dolls = new Map<string, Doll>() // 編輯過像素角色的人
   let shadeOf: Sky | null = null // 這組光線是哪個天色的
   let roasting = false // 巨大香腸的烤架擺出來了
 
@@ -421,6 +425,7 @@ export function createStreet(
 
   /** 主人的分身長得和主人一樣 */
   const looksLike = (id: string) => (id === HOST && room ? room.owner : id)
+  const dollOf = (id: string) => dolls.get(looksLike(id)) ?? starter(looksLike(id))
   const actionOf = (b: Body): Action => (!b.grounded ? (b.vy > 0 ? 'jump' : 'fall') : moving(b) ? (b.run ? 'run' : 'walk') : 'idle')
   /** 現在該畫哪一張；睡著的人閉著眼睛 */
   const poseOf = (b: Body, now: number, asleep: boolean) => {
@@ -434,7 +439,7 @@ export function createStreet(
     if (own?.img && !sausage) return drawCustom(c, own.img, own.spec.size, b)
     if (!sausage) {
       const { action, n } = poseOf(b, now, asleep)
-      drawSprite(c, looksLike(id), b.view, action, n, b.view === 'side' && b.face < 0)
+      drawSprite(c, dollOf(id), b.view, action, n, b.view === 'side' && b.face < 0)
       if (b.oni) {
         c.save()
         c.globalCompositeOperation = 'source-atop'
@@ -812,7 +817,7 @@ export function createStreet(
       ctx.fill()
     }
     const chase = tagging(now)
-    for (const id of walking) if (!chase?.oni.has(id)) dot(other(id), colorOf(id), 3)
+    for (const id of walking) if (!chase?.oni.has(id)) dot(other(id), dollOf(id).coat, 3)
     if (liveEvent(now)?.goal) {
       ctx.font = '11px sans-serif'
       const p = at(GIANT.x, GIANT.z)
@@ -883,7 +888,7 @@ export function createStreet(
     if (!c.big && !sausage) {
       // 像素角色：換到下一張圖才重畫
       const { action, n } = poseOf(b, now, asleep)
-      const look = [looksLike(id), b.view, action, n, b.face, b.oni, asleep, costumeOf(now)].join()
+      const look = [keyOf(dollOf(id)), b.view, action, n, b.face, b.oni, asleep, costumeOf(now)].join()
       if (look === c.drawn) return
       c.drawn = look
     } else {
@@ -1268,6 +1273,9 @@ export function createStreet(
       if (!d) return
       d.pokedAt = performance.now()
       d.words = wrap(text)
+    },
+    setDolls(list) {
+      dolls = list
     },
     setAvatars(list) {
       // 內容一樣的留著，不用重新下載

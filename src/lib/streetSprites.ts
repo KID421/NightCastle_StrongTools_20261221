@@ -1,4 +1,5 @@
-/** 街上的像素角色：依成員 id 決定長相，動作有待機、走路、跑步、跳躍。全部用程式一格一格畫，沒有外部素材 */
+/** 街上的像素角色：長相由紙娃娃（streetDoll.ts）決定，動作有待機、走路、跑步、跳躍。全部用程式一格一格畫，沒有外部素材 */
+import { darker, INK as LINE, type Doll } from './streetDoll'
 
 type Ctx = CanvasRenderingContext2D
 export type Facing = 'down' | 'up' | 'side'
@@ -6,8 +7,8 @@ export type Action = 'idle' | 'walk' | 'run' | 'jump' | 'fall'
 
 /** 一張圖幾格寬、幾格高，腳底在第幾格；PX＝一格在街上多大 */
 const W = 32
-const H = 40
-const FOOT = 37
+const H = 44
+const FOOT = 41
 export const PX = 2
 /** 頭的中心（離腳底多高）與半徑，帽子和角用；整個人多高 */
 export const HEAD = { y: -47, r: 15 }
@@ -16,48 +17,20 @@ export const TALL = 68
 /** 每個動作幾張圖、一張停多久（毫秒）；走路和跑步依走過的距離換圖 */
 const FRAMES: Record<Action, number> = { idle: 4, walk: 4, run: 6, jump: 1, fall: 1 }
 
-const pick = <T,>(list: readonly T[], n: number) => list[n % list.length]
-/** 每種顏色由亮到暗 */
-const skins = [['#ffe0c2', '#eab48e'], ['#f7cfa6', '#d99a70'], ['#e3ae7f', '#b97c54'], ['#b97f56', '#8a5739']] as const
-const hairs = [
-  ['#3a3350', '#221c36'], ['#6b4433', '#452a22'], ['#e8b04a', '#b57a2c'], ['#c94f7c', '#8f2f5c'],
-  ['#4fc3d9', '#2b87a6'], ['#8f6bff', '#5f3fd0'], ['#e8e6f5', '#a9a5cc'], ['#e0603c', '#a33a28'], ['#5fc48a', '#35875f'],
-] as const
-const coats = [
-  ['#7a6bff', '#5142c4'], ['#4aa8f0', '#2a72b8'], ['#34b884', '#1f7d5c'], ['#f0a43a', '#b8701f'],
-  ['#ee6a5c', '#b03c3c'], ['#e36fc0', '#a34088'], ['#3fc6c0', '#238682'], ['#565a78', '#363a54'], ['#e9e4f2', '#aaa4c4'],
-] as const
-const neons = ['#59e8ff', '#ff4fa3', '#ffe45c', '#7dff9a', '#ff9d3c', '#c08bff'] as const
-const pants = [['#3b3f5c', '#282b42'], ['#54405c', '#392a42'], ['#35505c', '#223840'], ['#5c4a3b', '#40322a']] as const
-const LINE = '#1c1430'
+/** 一張圖多寬多高（格），腳底在第幾格；編輯畫面的縮圖用 */
+export const SHEET = { w: W, h: H, foot: FOOT }
 
-interface Style {
+interface Style extends Omit<Doll, 'skin' | 'hair' | 'coat' | 'pants'> {
+  /** 由亮到暗 */
   skin: readonly [string, string]
   hair: readonly [string, string]
   coat: readonly [string, string]
   pants: readonly [string, string]
-  neon: string
-  /** 髮型、衣服、配件 */
-  cut: number
-  wear: number
-  gear: number
 }
-
-function styleOf(id: string): Style {
-  // FNV：id 差一點點，長相就差很多
-  let h = 2166136261
-  for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0
-  const next = () => {
-    h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0
-    return (h ^ (h >>> 13)) >>> 0
-  }
-  return {
-    skin: pick(skins, next()), hair: pick(hairs, next()), coat: pick(coats, next()), pants: pick(pants, next()), neon: pick(neons, next()),
-    cut: next() % 6, wear: next() % 4, gear: next() % 5,
-  }
+const styleOf = (d: Doll): Style => {
+  const pair = (c: string) => [c, darker(c)] as const
+  return { ...d, skin: pair(d.skin), hair: pair(d.hair), coat: pair(d.coat), pants: pair(d.pants) }
 }
-/** 小地圖上的顏色 */
-export const colorOf = (id: string) => styleOf(id).coat[0]
 
 /** 手腳的姿勢：前後擺動幾格、抬起幾格；身體上下與前傾 */
 interface Pose {
@@ -103,13 +76,49 @@ function draw(c: Ctx, s: Style, facing: Facing, action: Action, n: number) {
     const y = FOOT - 8 + Math.min(0, p.bob)
     const swing = side ? p.legs[i] : 0
     const lift = p.lift[i]
-    const color = s.pants[side && i === 1 ? 1 : 0]
+    const far = side && i === 1 ? 1 : 0
+    const bare = s.bottom !== 'pants'
     const foot = FOOT - 3 - lift
-    box(color, x + Math.trunc(swing / 2), y, 4, Math.max(2, foot - y))
-    box(color, x + swing, foot - 2, 4, 2)
+    box((bare ? s.skin : s.pants)[far], x + Math.trunc(swing / 2), y, 4, Math.max(2, foot - y))
+    box((bare ? s.skin : s.pants)[far], x + swing, foot - 2, 4, 2)
+    if (s.bottom === 'shorts') box(s.pants[far], x + Math.trunc(swing / 2), y, 4, 3)
     box(LINE, x + swing, foot, side ? 5 : 4, 3)
     box(s.neon, x + swing, foot + 2, side ? 5 : 4, 1)
   }
+
+  // ---- 背上的東西：正面與側面在身體後面，背面最後才畫 ----
+  const flap = action === 'run' ? 3 + (n % 2) : action === 'walk' ? 1 + (n % 2) : up ? 4 : 0
+  const behind = () => {
+    if (s.back === 'cape') {
+      if (side) for (let i = 0; i < 14; i++) box(i % 5 === 4 ? s.neon : s.pants[1], 10 - Math.round((flap * i) / 8), body + i, 5, 1)
+      else {
+        box(s.pants[1], 8, body, 16, 14 - (up ? 3 : 0))
+        box(s.pants[0], 9, body, back ? 14 : 1, 12 - (up ? 3 : 0))
+        box(s.neon, 8, body + 13 - (up ? 3 : 0), 16, 1)
+      }
+    }
+    if (s.back === 'wings') {
+      const open = up ? -3 : n % 2
+      for (const [i, [w, h]] of ([[8, 3], [6, 3], [4, 2]] as const).entries()) {
+        const y = body - 3 + i * 3 + open
+        if (side) box(i % 2 ? '#ffffff' : s.neon, 11 - w, y, w, h)
+        else for (const x of [10 - w - 1, 23]) box(i % 2 ? '#ffffff' : s.neon, x, y, w, h)
+      }
+    }
+    if (s.back === 'sword') {
+      if (side) {
+        box(s.neon, 8, body - 2, 2, 13)
+        box(LINE, 8, body - 6, 2, 4)
+      } else
+        for (let i = 0; i < 16; i++) box(i < 4 ? LINE : i === 4 ? '#ffffff' : s.neon, (back ? 22 : 8) + (back ? -i : i), body - 4 + i, 2, 1)
+    }
+    if (s.back === 'bag' && (back || side)) {
+      const px = side ? 7 + (lean >> 1) : 11
+      box(s.pants[1], px, body + 1, side ? 4 : 10, 8)
+      box(s.neon, px + 1, body + 3, side ? 2 : 8, 1)
+    }
+  }
+  if (!back) behind()
   if (side) {
     leg(1, 14)
     leg(0, 14)
@@ -124,7 +133,7 @@ function draw(c: Ctx, s: Style, facing: Facing, action: Action, n: number) {
     const raise = up ? 4 : side ? Math.abs(p.arms[i]) >> 2 : Math.max(0, p.arms[i] >> 1)
     const shade = side && i === 1 ? s.coat[1] : s.coat[0]
     box(shade, x + Math.trunc(swing / 2), body + 1, 3, 4)
-    box(shade, x + swing, body + 4 - raise, 3, 3)
+    box(s.wear === 'tee' ? s.skin[side && i === 1 ? 1 : 0] : shade, x + swing, body + 4 - raise, 3, 3)
     box(s.skin[side && i === 1 ? 1 : 0], x + swing, body + 7 - raise, 3, 2)
   }
   if (side) arm(1, 14 + lean)
@@ -132,33 +141,52 @@ function draw(c: Ctx, s: Style, facing: Facing, action: Action, n: number) {
   // ---- 身體 ----
   const bx = side ? 11 + (lean >> 1) : 10
   const bw = side ? 10 : 12
-  const long = s.wear === 1 ? 12 : 10
+  const long = s.wear === 'coat' ? 12 : 10
+  if (s.bottom === 'skirt') {
+    box(s.pants[0], bx - 1, body + 9, bw + 2, 3)
+    box(s.pants[1], bx - 2, body + 12, bw + 4, 1)
+  }
   box(s.coat[0], bx, body, bw, long)
   box(s.coat[1], side ? bx : bx + bw - 3, body, 3, long)
   box(s.coat[1], bx, body + long - 1, bw, 1)
-  if (s.wear === 0) box(s.neon, bx, body + 6, bw, 1) // 發光腰線
-  if (s.wear === 1 && !back) box(LINE, side ? bx + bw - 2 : 15, body, 1, long) // 長外套
-  if (s.wear === 2) {
-    // 背心：露出白色內搭
+  if (s.wear === 'belt') box(s.neon, bx, body + 6, bw, 1)
+  if (s.wear === 'coat' && !back) box(LINE, side ? bx + bw - 2 : 15, body, 1, long)
+  if (s.wear === 'vest') {
+    // 露出白色內搭
     if (!back) box('#f4f1fb', side ? bx + bw - 4 : 14, body, 4, 7)
     box(s.neon, bx, body, 1, 8)
     if (!side) box(s.neon, bx + bw - 1, body, 1, 8)
   }
-  if (s.wear === 3 && !back) {
+  if (s.wear === 'print' && !back) {
     box(s.neon, side ? bx + bw - 4 : 13, body + 3, 3, 3)
     box(s.neon, side ? bx + bw - 3 : 16, body + 5, 3, 2)
   }
-  if (back || side) if (s.gear === 3) {
-    // 背包
-    const px = side ? bx - 4 : 11
-    box(s.pants[1], px, body + 1, side ? 4 : 10, 8)
-    box(s.neon, px + 1, body + 3, side ? 2 : 8, 1)
+  if (s.wear === 'hoodie') {
+    if (back) box(s.coat[1], 11, body, 10, 5)
+    else {
+      box(s.coat[1], side ? bx + 3 : 12, body + 6, side ? 6 : 8, 3)
+      for (const x of side ? [bx + 7] : [13, 18]) box(s.neon, x, body + 1, 1, 3)
+    }
+  }
+  if (s.wear === 'suit' && !back) {
+    box('#f4f1fb', side ? bx + bw - 3 : 14, body, side ? 3 : 4, 5)
+    box(s.coat[1], side ? bx + bw - 4 : 13, body, 1, 6)
+    if (!side) box(s.coat[1], 18, body, 1, 6)
+    box(s.neon, side ? bx + 4 : 11, body + 3, 1, 1)
+  }
+  if (s.wear === 'puffer') for (const y of [2, 5, 8]) box(s.coat[1], bx, body + y, bw, 1)
+  if (s.back === 'bag' && !back && !side) for (const x of [11, 20]) box(s.pants[1], x, body, 1, 7) // 背帶
+  if (s.neck === 'tie' && !back) box(s.neon, side ? bx + bw - 2 : 15, body, 2, 7)
+  if (s.neck === 'chain' && !back) {
+    box(s.neon, side ? bx + bw - 4 : 12, body + 1, side ? 4 : 8, 1)
+    box(s.neon, side ? bx + bw - 2 : 15, body + 2, 2, 2)
   }
   if (side) arm(0, 14 + lean)
   else {
     arm(0, 7)
     arm(1, 22)
   }
+  if (back) behind()
 
   // ---- 頭：偏大，像掌機遊戲的角色 ----
   const hx = 8 + lean
@@ -169,89 +197,202 @@ function draw(c: Ctx, s: Style, facing: Facing, action: Action, n: number) {
   if (side) box(s.skin[1], hx, top + 9, 2, 5)
   if (!back) {
     const eyes = side ? [hx + 11] : [hx + 3, hx + 11]
-    for (const x of eyes) {
-      if (p.blink) box(LINE, x, top + 10, 2, 1)
-      else {
-        box(LINE, x, top + 8, 2, 4)
-        box('#ffffff', x, top + 8, 1, 1)
+    eyes.forEach((x, i) => {
+      const y = top + 8
+      if (p.blink || (s.eyes === 'wink' && i === eyes.length - 1)) return box(LINE, x, y + 2, 2, 1)
+      if (s.eyes === 'happy') {
+        box(s.eye, x, y + 1, 2, 1)
+        box(s.eye, x - 1, y + 2, 1, 1)
+        return box(s.eye, x + 2, y + 2, 1, 1)
       }
-    }
+      if (s.eyes === 'sleepy') {
+        box(LINE, x - 1, y + 1, 4, 1)
+        return box(s.eye, x, y + 2, 2, 2)
+      }
+      box(s.eye, x, y, 2, 4)
+      box('#ffffff', x, y, 1, 1)
+      if (s.eyes === 'lash') box(LINE, side || i ? x + 2 : x - 1, y - 1, 1, 2)
+      if (s.eyes === 'sharp') {
+        box(LINE, x, y, 2, 1)
+        box(LINE, side || i ? x + 2 : x - 1, y - 1, 1, 1)
+      }
+    })
     box('#f29a8c', side ? hx + 9 : hx + 1, top + 12, 2, 1)
     if (!side) box('#f29a8c', hx + 13, top + 12, 2, 1)
-    if (up) box('#8f3344', side ? hx + 13 : hx + 7, top + 12, 2, 2)
+    const mx = side ? hx + 13 : hx + 7
+    const red = '#8f3344'
+    if (s.mouth === 'beard') {
+      box(s.hair[1], side ? hx + 9 : hx + 3, top + 13, side ? 7 : 10, 2)
+      box(s.hair[1], side ? hx + 11 : hx + 5, top + 12, side ? 5 : 6, 1)
+    }
+    if (up || s.mouth === 'open') box(red, mx, top + 12, 2, 2)
+    else if (s.mouth === 'smile') {
+      box(red, mx, top + 13, 2, 1)
+      box(red, mx - 1, top + 12, 1, 1)
+      if (!side) box(red, mx + 2, top + 12, 1, 1)
+    } else if (s.mouth === 'cat') {
+      for (const x of side ? [mx - 1, mx + 1] : [mx - 1, mx + 2]) box(red, x, top + 13, 1, 1)
+      box(red, mx, top + 12, side ? 1 : 2, 1)
+    } else if (s.mouth === 'flat') box(red, mx, top + 13, 2, 1)
   }
 
   // ---- 頭髮 ----
   const [light, dark] = s.hair
-  box(light, hx + 1, top - 1, 14, 5)
-  box(light, hx, top + 1, 16, 4)
-  box(light, hx + 3, top - 2, 10, 2)
-  box(dark, hx + 1, top + 4, 14, 1)
-  if (back) {
-    box(light, hx, top + 2, 16, 10)
-    box(dark, hx + 1, top + 11, 14, 2)
-    box(dark, hx + 7, top + 3, 1, 8)
-  } else if (side) {
-    box(light, hx - 1, top + 2, 6, 9)
-    box(dark, hx - 1, top + 9, 5, 3)
-    box(light, hx + 5, top + 4, 8, 2)
-  } else {
-    box(light, hx, top + 3, 2, 7)
-    box(light, hx + 14, top + 3, 2, 7)
-    box(light, hx + 2, top + 4, 5, 3)
-    box(light, hx + 9, top + 4, 3, 2)
+  const hair = s.cut !== 'bald' && s.cut !== 'mohawk'
+  if (hair) {
+    box(light, hx + 1, top - 1, 14, 5)
+    box(light, hx, top + 1, 16, 4)
+    box(light, hx + 3, top - 2, 10, 2)
+    box(dark, hx + 1, top + 4, 14, 1)
+    if (back) {
+      box(light, hx, top + 2, 16, 10)
+      box(dark, hx + 1, top + 11, 14, 2)
+      box(dark, hx + 7, top + 3, 1, 8)
+    } else if (side) {
+      box(light, hx - 1, top + 2, 6, 9)
+      box(dark, hx - 1, top + 9, 5, 3)
+      box(light, hx + 5, top + 4, 8, 2)
+    } else {
+      box(light, hx, top + 3, 2, 7)
+      box(light, hx + 14, top + 3, 2, 7)
+      box(light, hx + 2, top + 4, 5, 3)
+      box(light, hx + 9, top + 4, 3, 2)
+    }
   }
   switch (s.cut) {
-    case 1: // 長髮
+    case 'long':
       if (side) box(light, hx - 2, top + 5, 5, 14)
       else for (const x of back ? [hx] : [hx - 1, hx + 14]) box(back ? light : dark, x, top + 6, back ? 16 : 3, 13)
       if (back) box(dark, hx + 1, top + 17, 14, 2)
       break
-    case 2: // 雙馬尾
+    case 'twin':
       for (const x of side ? [hx - 4] : [hx - 4, hx + 16]) {
         box(light, x, top + 4, 4, 10)
         box(dark, x + 1, top + 12, 2, 4)
         box(s.neon, x + (x < hx ? 3 : 0), top + 4, 1, 2)
       }
       break
-    case 3: // 刺刺的
+    case 'spiky':
       for (const [x, y] of [[1, -4], [5, -5], [9, -4], [13, -3]]) box(light, hx + x, top + y, 2, 4)
       break
-    case 4: // 丸子頭
+    case 'bun':
       box(light, hx + (side ? 1 : 5), top - 6, 6, 5)
       box(dark, hx + (side ? 1 : 5), top - 2, 6, 1)
       break
-    case 5: // 一撮挑染
+    case 'streak':
       box(s.neon, hx + (side ? 6 : 9), top - 1, 3, 6)
+      break
+    case 'bob':
+      if (side) box(light, hx - 1, top + 5, 6, 10)
+      else for (const x of back ? [hx - 1] : [hx - 1, hx + 14]) box(light, x, top + 4, back ? 18 : 3, 11)
+      if (back || side) box(dark, hx - 1, top + 14, back ? 18 : 6, 1)
+      break
+    case 'pony': {
+      const sway = action === 'run' ? 3 : action === 'walk' ? 1 : 0
+      if (side) {
+        box(s.neon, hx - 1, top, 2, 3)
+        box(light, hx - 5 - sway, top, 5, 5)
+        box(light, hx - 6 - sway, top + 4, 4, 9)
+        box(dark, hx - 5 - sway, top + 12, 2, 3)
+      } else {
+        box(light, hx + 5, top - 5, 6, 4)
+        box(s.neon, hx + 5, top - 2, 6, 1)
+        if (back) {
+          box(light, hx + 5, top - 1, 6, 14)
+          box(dark, hx + 6, top + 12, 4, 4)
+        }
+      }
+      break
+    }
+    case 'curly':
+      for (const [x, y] of [[-2, 1], [0, -3], [4, -5], [9, -5], [13, -3], [15, 1]]) box(light, hx + x, top + y, 4, 4)
+      for (const x of side ? [-2] : [-2, 15]) for (const y of [5, 9]) box(y === 5 ? light : dark, hx + x, top + y, 3, 4)
+      for (const [x, y] of [[2, -2], [7, -3], [12, -1]]) box(dark, hx + x, top + y, 2, 1)
+      break
+    case 'mohawk':
+      box(dark, hx + 1, top, 14, 3) // 兩側推短
+      if (side) for (let i = 0; i < 5; i++) box(i % 2 ? s.neon : light, hx + i * 3, top - 5 - (i === 2 ? 1 : 0), 3, 5)
+      else {
+        box(light, hx + 6, top - 7, 4, 8)
+        box(s.neon, hx + 7, top - 7, 2, 6)
+        if (back) box(s.neon, hx + 7, top, 2, 11)
+      }
       break
   }
 
   // ---- 配件 ----
-  if (s.gear === 0 && !back) {
-    // 發光面鏡
+  if (s.face === 'visor' && !back) {
     box(LINE, side ? hx + 7 : hx + 1, top + 7, side ? 9 : 14, 4)
     box(s.neon, side ? hx + 8 : hx + 2, top + 8, side ? 8 : 12, 2)
     box('#ffffff', side ? hx + 12 : hx + 4, top + 8, 2, 1)
   }
-  if (s.gear === 1) {
-    // 耳機
-    box(LINE, hx + 2, top - 3, 12, 1)
-    for (const x of side ? [hx + 4] : [hx - 1, hx + 15]) {
-      box(LINE, x, top + 6, side ? 4 : 2, 5)
-      box(s.neon, x + (side ? 1 : 0), top + 7, side ? 2 : 2, 3)
+  if (s.face === 'glasses' && !back) {
+    for (const x of side ? [hx + 9] : [hx + 1, hx + 9]) {
+      box(s.neon, x, top + 7, 6, 1)
+      box(s.neon, x, top + 12, 6, 1)
+      box(s.neon, x, top + 7, 1, 6)
+      box(s.neon, x + 5, top + 7, 1, 6)
     }
+    box(s.neon, side ? hx + 3 : hx + 7, top + 9, side ? 6 : 2, 1)
   }
-  if (s.gear === 2) {
-    // 圍巾，跑起來會飄
+  if (s.face === 'patch' && !back) {
+    box(LINE, hx, top + 6, 16, 1)
+    box(LINE, side ? hx + 9 : hx + 10, top + 7, 5, 5)
+    box(s.neon, side ? hx + 11 : hx + 12, top + 9, 1, 1)
+  }
+  if (s.face === 'mask' && !back) {
+    box('#f4f1fb', side ? hx + 9 : hx + 3, top + 11, side ? 7 : 10, 3)
+    box(s.neon, side ? hx + 12 : hx + 7, top + 12, 2, 1)
+  }
+  if (s.neck === 'scarf') {
+    // 跑起來會飄
     box(s.neon, hx + 2, body - 1, 12, 2)
     const tail = action === 'run' ? 7 : action === 'walk' ? 4 : 2
     if (side) box(s.neon, hx + 2 - tail, body - (action === 'run' && n % 2 ? 1 : 0), tail, 2)
     else if (back) box(s.neon, hx + 9, body, 3, 6)
   }
-  if (s.gear === 4 && !back) {
-    // 口罩
-    box('#f4f1fb', side ? hx + 9 : hx + 3, top + 11, side ? 7 : 10, 3)
-    box(s.neon, side ? hx + 12 : hx + 7, top + 12, 2, 1)
+  if (s.head === 'phones') {
+    box(LINE, hx + 2, top - 3, 12, 1)
+    for (const x of side ? [hx + 4] : [hx - 1, hx + 15]) {
+      box(LINE, x, top + 6, side ? 4 : 2, 5)
+      box(s.neon, x + (side ? 1 : 0), top + 7, 2, 3)
+    }
+  }
+  if (s.head === 'cap') {
+    box(s.coat[0], hx, top - 1, 16, 5)
+    box(s.coat[0], hx + 2, top - 3, 12, 2)
+    box(s.coat[1], hx, top + 3, 16, 1)
+    if (side) box(s.neon, hx + 13, top + 3, 7, 2)
+    else if (back) box(s.neon, hx + 5, top + 2, 6, 1)
+    else {
+      box(s.neon, hx + 1, top + 4, 14, 2)
+      box(s.neon, hx + 7, top - 1, 2, 2)
+    }
+  }
+  if (s.head === 'beanie') {
+    box(s.coat[0], hx, top, 16, 4)
+    box(s.coat[0], hx + 2, top - 3, 12, 3)
+    box(s.neon, hx - 1, top + 3, 18, 2)
+    box('#f4f1fb', hx + 6, top - 6, 4, 3)
+  }
+  if (s.head === 'ears')
+    for (const x of side ? [hx + 5] : [hx, hx + 11]) {
+      box(hair ? light : LINE, x, top - 3, 5, 3)
+      box(hair ? light : LINE, x + 1, top - 5, 3, 2)
+      if (!back) box(s.neon, x + 2, top - 3, 1, 2)
+    }
+  if (s.head === 'ribbon') {
+    const x = side ? hx + 1 : hx + 9
+    box(s.neon, x, top - 3, 3, 4)
+    box(s.neon, x + 5, top - 3, 3, 4)
+    box('#ffffff', x + 3, top - 2, 2, 2)
+  }
+  if (s.head === 'halo') {
+    const y = top - 7 + (n % 2)
+    box(s.neon, hx + 3, y, 10, 1)
+    box(s.neon, hx + 3, y + 2, 10, 1)
+    box(s.neon, hx + 2, y + 1, 1, 1)
+    box(s.neon, hx + 13, y + 1, 1, 1)
   }
 
   // 四周描一圈深色
@@ -263,16 +404,23 @@ function draw(c: Ctx, s: Style, facing: Facing, action: Action, n: number) {
 }
 
 const cache = new Map<string, HTMLCanvasElement>()
-/** 取一張圖；同一個人的同一個動作只畫一次 */
-function frame(id: string, facing: Facing, action: Action, n: number) {
-  const key = `${id}|${facing}|${action}|${n}`
+const keys = new WeakMap<Doll, string>()
+/** 長相一樣的人共用同一批圖 */
+export function keyOf(doll: Doll) {
+  let key = keys.get(doll)
+  if (!key) keys.set(doll, (key = Object.entries(doll).sort().flat().join()))
+  return key
+}
+/** 取一張圖；同一種長相的同一個動作只畫一次 */
+function frame(doll: Doll, facing: Facing, action: Action, n: number) {
+  const key = `${keyOf(doll)}|${facing}|${action}|${n}`
   let sheet = cache.get(key)
   if (!sheet) {
     if (cache.size > 3000) cache.clear()
     sheet = document.createElement('canvas')
     sheet.width = W
     sheet.height = H
-    draw(sheet.getContext('2d', { willReadFrequently: true })!, styleOf(id), facing, action, n)
+    draw(sheet.getContext('2d', { willReadFrequently: true })!, styleOf(doll), facing, action, n)
     cache.set(key, sheet)
   }
   return sheet
@@ -290,10 +438,10 @@ export function frameOf(action: Action, step: number, now: number) {
 }
 
 /** 畫一個人，原點在腳底中央；flip＝朝左 */
-export function drawSprite(c: Ctx, id: string, facing: Facing, action: Action, n: number, flip: boolean) {
+export function drawSprite(c: Ctx, doll: Doll, facing: Facing, action: Action, n: number, flip: boolean) {
   c.save()
   c.imageSmoothingEnabled = false
   if (flip) c.scale(-1, 1)
-  c.drawImage(frame(id, facing, action, n), (-W / 2) * PX, -FOOT * PX, W * PX, H * PX)
+  c.drawImage(frame(doll, facing, action, n), (-W / 2) * PX, -FOOT * PX, W * PX, H * PX)
   c.restore()
 }
