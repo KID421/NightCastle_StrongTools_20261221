@@ -66,25 +66,103 @@ const blocks =
 
 const textures = () => ({
   stone: tile(256, 3, blocks(8, 34, 62, '#6f6a6a', (r) => gray(188 + r() * 55))),
-  cobble: tile(
-    256,
-    5,
-    blocks(12, 18, 40, '#7d6d58', (r) => {
-      const n = r() * 62 - 28
-      const cool = r() < 0.22 ? 14 : 0
-      return `rgb(${206 + n - cool}, ${187 + n}, ${150 + n * 0.9 + cool})`
-    }),
-  ),
-  grass: tile(256, 8, (c, r, s) => {
-    c.fillStyle = '#8fa548'
+  /** 柏油：深色、有細碎的石子 */
+  asphalt: tile(256, 5, (c, r, s) => {
+    c.fillStyle = '#5b5a6b'
     c.fillRect(0, 0, s, s)
-    const tones = ['#7c9640', '#9cb352', '#87a045', '#a9ba5c', '#6f8b3c']
-    for (let i = 0; i < 1500; i++) {
-      c.fillStyle = tones[(r() * 5) | 0]
-      const [x, y] = [(r() * s) | 0, (r() * s) | 0]
-      c.fillRect(x, y, 2 + ((r() * 3) | 0), 2)
-      if (r() < 0.5) c.fillRect(x, y - 3, 2, 4)
+    for (let i = 0; i < 5200; i++) {
+      const n = 62 + r() * 62
+      c.fillStyle = `rgba(${n | 0}, ${n | 0}, ${(n * 1.18) | 0}, 0.55)`
+      c.fillRect((r() * s) | 0, (r() * s) | 0, 2, 2)
     }
+    c.strokeStyle = 'rgba(38, 36, 52, 0.5)'
+    c.lineWidth = 2
+    for (let i = 0; i < 4; i++) {
+      let [x, y] = [r() * s, r() * s]
+      c.beginPath()
+      c.moveTo(x, y)
+      for (let k = 0; k < 6; k++) c.lineTo((x += (r() - 0.5) * 50), (y += r() * 22))
+      c.stroke()
+    }
+  }),
+  /** 人行道：紅磚道那樣的方塊磚 */
+  pave: tile(256, 8, (c, r, s) => {
+    c.fillStyle = '#4e4b60'
+    c.fillRect(0, 0, s, s)
+    for (let y = 0; y < 16; y++)
+      for (let x = -1; x < 8; x++) {
+        const n = 118 + r() * 40
+        c.fillStyle = r() < 0.12 ? `rgb(${n + 26}, ${n - 8}, ${n + 8})` : `rgb(${n}, ${n - 4}, ${n + 18})`
+        c.fillRect(x * 32 + (y % 2) * 16 + 1, y * 16 + 1, 30, 14)
+        c.fillStyle = 'rgba(255, 255, 255, 0.12)'
+        c.fillRect(x * 32 + (y % 2) * 16 + 1, y * 16 + 1, 30, 2)
+      }
+  }),
+  /** 老公寓外牆的小磁磚 */
+  mosaic: tile(128, 14, (c, r, s) => {
+    c.fillStyle = gray(150)
+    c.fillRect(0, 0, s, s)
+    for (let y = 0; y < 16; y++)
+      for (let x = -1; x < 8; x++) {
+        c.fillStyle = gray(205 + r() * 45)
+        c.fillRect(x * 16 + (y % 2) * 8 + 1, y * 8 + 1, 14, 6)
+      }
+    // 雨水留下的痕跡
+    for (let i = 0; i < 9; i++) {
+      c.fillStyle = gray(60, 0.1)
+      c.fillRect(r() * s, 0, 3 + r() * 8, s)
+    }
+  }),
+  /** 浪板與貨櫃 */
+  metal: tile(128, 19, (c, r, s) => {
+    for (let x = 0; x < s; x += 8) {
+      c.fillStyle = gray(226)
+      c.fillRect(x, 0, 4, s)
+      c.fillStyle = gray(168)
+      c.fillRect(x + 4, 0, 3, s)
+      c.fillStyle = gray(120)
+      c.fillRect(x + 7, 0, 1, s)
+    }
+    for (let i = 0; i < 26; i++) {
+      c.fillStyle = 'rgba(120, 70, 40, 0.16)'
+      c.fillRect((r() * s) | 0, (r() * s) | 0, 3 + r() * 6, 8 + r() * 26)
+    }
+  }),
+  /** 遠方大樓的牆，以及晚上亮著的窗 */
+  city: tile(256, 27, (c, _r, s) => {
+    c.fillStyle = gray(214)
+    c.fillRect(0, 0, s, s)
+    for (let y = 0; y < 8; y++)
+      for (let x = 0; x < 8; x++) {
+        c.fillStyle = gray(120)
+        c.fillRect(x * 32 + 6, y * 32 + 7, 20, 18)
+        c.fillStyle = gray(160)
+        c.fillRect(x * 32 + 6, y * 32 + 7, 20, 4)
+      }
+  }),
+  cityLit: tile(256, 29, (c, r, s) => {
+    c.fillStyle = '#000'
+    c.fillRect(0, 0, s, s)
+    const tones = ['#ffcf7a', '#ffcf7a', '#ffe6b0', '#59e8ff', '#ff6fc0', '#9f8bff']
+    for (let y = 0; y < 8; y++)
+      for (let x = 0; x < 8; x++) {
+        if (r() < 0.6) continue
+        c.fillStyle = tones[(r() * tones.length) | 0]
+        c.globalAlpha = 0.25 + r() * 0.6
+        c.fillRect(x * 32 + 6, y * 32 + 7, 20, 18)
+      }
+  }),
+  /** 開發者大樓的窗：幾乎每層都亮著 */
+  towerLit: tile(256, 31, (c, r, s) => {
+    c.fillStyle = '#000'
+    c.fillRect(0, 0, s, s)
+    for (let y = 0; y < 8; y++)
+      for (let x = 0; x < 8; x++) {
+        if (r() < 0.12) continue
+        c.fillStyle = y % 4 === 1 ? '#7df0ff' : y % 4 === 3 ? '#ff8ad0' : '#ffd890'
+        c.globalAlpha = 0.6 + r() * 0.4
+        c.fillRect(x * 32 + 6, y * 32 + 7, 20, 18)
+      }
   }),
   shingle: tile(128, 12, (c, r, s) => {
     c.fillStyle = gray(120)
@@ -165,6 +243,14 @@ const textures = () => ({
     c.fillStyle = '#e8b83a'
     c.fillRect(6, 6, 4, 4)
   }),
+  aura: paint(64, 64, (c) => {
+    const g = c.createRadialGradient(32, 32, 0, 32, 32, 32)
+    g.addColorStop(0, 'rgba(255, 255, 255, 0.8)')
+    g.addColorStop(0.3, 'rgba(255, 255, 255, 0.28)')
+    g.addColorStop(1, 'rgba(255, 255, 255, 0)')
+    c.fillStyle = g
+    c.fillRect(0, 0, 64, 64)
+  }),
   halo: paint(64, 64, (c) => {
     const g = c.createRadialGradient(32, 32, 0, 32, 32, 32)
     g.addColorStop(0, 'rgba(255, 220, 140, 0.9)')
@@ -198,6 +284,10 @@ export function createMaterials(time: { value: number }) {
     shingle: solid(map.shingle),
     plank: solid(map.plank),
     plaster: solid(map.plaster),
+    mosaic: solid(map.mosaic),
+    metal: solid(map.metal),
+    city: new THREE.MeshLambertMaterial({ map: map.city, vertexColors: true, emissive: '#ffffff', emissiveMap: map.cityLit }),
+    tower: new THREE.MeshLambertMaterial({ map: map.city, vertexColors: true, emissive: '#ffffff', emissiveMap: map.towerLit }),
     flat: solid(),
     leaf: cut(map.leaf),
     tuft: cut(map.tuft),
@@ -213,8 +303,18 @@ export function createMaterials(time: { value: number }) {
       fog: false,
     }),
   }
-  sway(list.leaf, time)
-  return { list, map }
+  const aura = list.halo.clone()
+  aura.map = map.aura
+  const all = { ...list, /** 霓虹燈的光暈，顏色由頂點決定 */ aura }
+  sway(all.leaf, time)
+  /** 天色越暗，燈越亮 */
+  const setNight = (n: number) => {
+    all.glow.color.setScalar(0.86 + 0.24 * n)
+    all.halo.opacity = 0.25 + 0.75 * n
+    all.aura.opacity = 0.12 + 0.88 * n
+    all.city.emissiveIntensity = all.tower.emissiveIntensity = 0.04 + 0.96 * n
+  }
+  return { list: all, map, setNight }
 }
 export type Materials = ReturnType<typeof createMaterials>['list']
 export type Mat = keyof Materials
@@ -369,10 +469,10 @@ export class Kit {
       g.setAttribute('uv', new THREE.Float32BufferAttribute(k.uv, 2))
       g.setAttribute('color', new THREE.Float32BufferAttribute(k.col, 3))
       const mesh = new THREE.Mesh(g, mats[mat])
-      const lit = mat !== 'glow' && mat !== 'halo'
+      const lit = mat !== 'glow' && mat !== 'halo' && mat !== 'aura'
       mesh.castShadow = lit && mat !== 'tuft' && mat !== 'flower'
       mesh.receiveShadow = lit
-      if (mat === 'halo') mesh.renderOrder = 5
+      if (mat === 'halo' || mat === 'aura') mesh.renderOrder = 5
       scene.add(mesh)
     }
     this.buckets.clear()

@@ -47,6 +47,7 @@ const maomao: Look = {
     k.box('plaster', 0, 14, -d / 2, w, FLOOR - 14, d, WALL)
     k.box('flat', 0, FLOOR - 6, -d / 2, w + 10, 8, d + 10, GOLD)
     k.box('flat', 0, FLOOR + 2, -d / 2, w, 1, d, '#dcecf4')
+    k.box('glow', 0, FLOOR - 3, 6, w + 8, 2.5, 2, '#8fe4ff')
     doorAt(k, 0, 2, 42, 58, '#2f6f9c')
     k.box('flat', 0, 6, 7, 2, 58, 2, GOLD)
     for (const s of [-1, 1]) {
@@ -94,6 +95,8 @@ const maomao: Look = {
     deck(FLOOR + 3, w - 56, 2, -32, '#cfeeff')
     k.box('plaster', 0, FLOOR, -30 - (d - 34) / 2, w - 26, 62, d - 34, WALL)
     for (const x of [-68, 68]) windowAt(k, r, x, 98, -28, 30, 36)
+    k.box('glow', 0, FLOOR + 20, 3, w - 52, 2, 1.5, '#ff9fd8')
+    k.box('glow', 0, 168, -27, w - 62, 2, 1.5, '#8fe4ff')
     k.box('flat', 0, 145, -30 - (d - 34) / 2, w - 18, 6, d - 26, GOLD)
     icicles(145, w - 60, -26)
     // 正中央會發亮的魚
@@ -161,118 +164,96 @@ const maomao: Look = {
   snow: [270, 270, 190],
 }
 
-/** 開發大樓：台北 101 一節一節往外展開的塔身，中間是《獵人》天空競技場那樣的空中擂台 */
-const JADE = '#5fae9f'
-const DEEP = '#3f8579'
+/** 開發者大樓：一座直入雲端的圓塔，樓層一環一環往上疊，中段與塔頂各有一座圓形擂台 */
+const CYAN = '#59e8ff'
+const PINK = '#ff4fa3'
+const PANEL = '#7d84a8'
+const DEEP = '#2b2746'
 const tower: Look = {
-  ground(k, r, { w, d }, { doorAt, windowAt, lantern, bush }) {
-    k.box('stone', 0, 0, -d / 2, w + 8, 18, d + 8, '#cbbfa9')
-    k.box('plaster', 0, 16, -d / 2, w, FLOOR - 16, d, '#efe3cb')
-    k.box('flat', 0, FLOOR - 6, -d / 2, w + 12, 8, d + 12, GOLD)
-    k.box('flat', 0, FLOOR + 2, -d / 2, w, 1, d, '#cfe2d6')
-    doorAt(k, 0, 2, 50, 60, '#2c6f66')
-    k.box('flat', 0, 6, 7, 2, 60, 2, GOLD)
-    for (const s of [-1, 1]) {
-      for (const x of [58, 94]) windowAt(k, r, s * x, 30, 2, 24, 40)
-      for (const z of [-d * 0.2, -d * 0.5, -d * 0.8]) k.at((s * w) / 2, 0, z, () => windowAt(k, r, 0, 34, 0, 28, 36), (s * Math.PI) / 2)
-      // 門口的石柱
-      k.box('stone', s * 44, 0, 24, 18, 10, 18, '#d9ccb4')
-      k.cyl('stone', s * 44, 10, 24, 7, 6, 64, 10, '#efe3cb')
-      k.cyl('flat', s * 44, 70, 24, 7, 10, 7, 10, GOLD)
-      lantern(k, s * 34, 48, 9, '#c8ffe6', 0.8)
-      bush(k, r, s * (w / 2 - 16), 0, 16, 0.8, true)
-      bush(k, r, s * (w / 2 + 20), 0, -30, 1, false)
-    }
-    for (const [y, q] of [[0, 1], [4, 0.82]]) k.box('stone', 0, y, 18, 96 * q, 5, 38 * q, '#ddd0b8')
-    k.box('plaster', 0, 76, 14, 112, 6, 34, '#efe3cb')
-    k.box('plank', 0, HOME_SIGN.y - 17, HOME_SIGN.z - 4, 134, 34, 7, '#6b4430')
-  },
-  upper(k, r, { d }, { lantern }) {
+  ground(k, r, { w, d }, { doorAt, lantern, bush }) {
     const mid = -d / 2
-    /** 上下寬度不同的方形塔身，四面都有一排排亮著的窗 */
-    const block = (y: number, h: number, low: number, high: number, rows: number) => {
-      for (let side = 0; side < 4; side++)
-        k.at(0, 0, mid, () => {
-          k.quad('plaster', [-low, y, low], [low, y, low], [high, y + h, high], [-high, y + h, high], JADE, [0.82, 0.82, 1, 1])
-          const at = (u: number, v: number, out: number): [number, number, number] => {
-            const q = low + (high - low) * v
-            return [u * q, y + h * v, q + out]
-          }
-          // 樑與柱
-          for (const u of [-0.98, -0.5, 0, 0.5, 0.98]) k.quad('flat', at(u - 0.025, 0, 1), at(u + 0.025, 0, 1), at(u + 0.025, 1, 1), at(u - 0.025, 1, 1), DEEP)
-          for (let row = 0; row < rows; row++)
-            for (let i = 0; i < 4; i++) {
-              const [u0, v0] = [-0.94 + i * 0.48, (row + 0.22) / rows]
-              const v1 = (row + 0.8) / rows
-              const lit = r() < 0.72
-              k.quad(lit ? 'glow' : 'flat', at(u0, v0, 1.4), at(u0 + 0.4, v0, 1.4), at(u0 + 0.4, v1, 1.4), at(u0, v1, 1.4), lit ? (r() < 0.25 ? '#c9fff0' : '#ffd98a') : '#2f6a63', [0.85, 0.85, 1, 1])
-            }
-        }, (side * Math.PI) / 2)
-      k.box('flat', 0, y + h, mid, high * 2 + 6, 4, high * 2 + 6, GOLD)
-      k.box('shingle', 0, y + h + 4, mid, high * 2 + 2, 1.5, high * 2 + 2, '#4d8f84')
-      // 四個角的如意飾
-      for (const x of [-1, 1]) for (const z of [-1, 1]) k.cyl('flat', x * (high + 2), y + h + 5, mid + z * (high + 2), 4, 1, 9, 6, '#ffe39a')
+    // 圓形的底座，正面是往前伸的大廳入口
+    k.cyl('stone', 0, 0, mid, 132, 130, 14, 28, '#8f8ba6')
+    k.cyl('tower', 0, 14, mid, 126, 122, FLOOR - 14, 28, PANEL)
+    k.cyl('glow', 0, 30, mid, 126.5, 126.5, 2, 28, PINK)
+    k.cyl('flat', 0, FLOOR - 6, mid, 130, 130, 8, 28, DEEP)
+    k.cyl('glow', 0, FLOOR - 3, mid, 131, 131, 2.5, 28, CYAN)
+    k.box('metal', 0, 0, -26, 128, 76, 56, '#6d7294')
+    k.box('flat', 0, 76, -14, 142, 7, 84, DEEP)
+    doorAt(k, 0, 2, 56, 62, '#4f5a86')
+    k.quad('glow', [-26, 8, 9], [26, 8, 9], [26, 66, 9], [-26, 66, 9], '#a8f4ff', [0.6, 0.6, 1, 1])
+    k.box('flat', 0, 6, 9.6, 2, 62, 1, DEEP)
+    for (const s of [-1, 1]) {
+      k.cyl('metal', s * 50, 0, 20, 8, 7, 78, 12, '#8a90b0')
+      for (const y of [16, 40, 62]) k.cyl('glow', s * 50, y, 20, 8.6, 8.6, 2, 12, s < 0 ? PINK : CYAN)
+      lantern(k, s * 36, 48, 10, '#c8fff6', 0.8)
+      bush(k, r, s * (w / 2 - 44), 0, 8, 0.9, true)
+      bush(k, r, s * (w / 2 - 14), 0, -34, 1, false)
+      // 通往門口的光軌
+      k.box('glow', s * 34, 0.4, 58, 3, 1, 78, s < 0 ? PINK : CYAN)
     }
-    // 底部往內收的塔座，正面有一枚古錢
-    block(FLOOR, 92, 84, 60, 3)
-    k.at(0, FLOOR + 48, mid + 74, () => {
-      k.cyl('flat', 0, 0, 0, 21, 21, 5, 22, GOLD)
-      k.cyl('flat', 0, 5, 0, 16, 16, 1, 22, '#c98f2c')
-      k.box('flat', 0, 5, 0, 13, 3, 13, GOLD)
-      k.box('flat', 0, 7, 0, 7, 2, 7, DEEP)
-    }, Math.PI / 2 - 0.25, 'x')
-    // 往外展開的竹節
-    let y = FLOOR + 97
-    for (let i = 0; i < 5; i++, y += 59) block(y, 54, 55, 65, 2)
-    // 天空競技場：圓形擂台、柱子與旗子
-    const ring = y
-    k.cyl('stone', 0, ring, mid, 58, 104, 20, 24, '#d8c8a6')
-    k.cyl('stone', 0, ring + 20, mid, 108, 108, 8, 24, '#efe0bd')
-    k.cyl('flat', 0, ring + 28, mid, 98, 98, 1, 24, '#d99a62')
-    k.cyl('flat', 0, ring + 28, mid, 109, 109, 3, 24, GOLD)
-    for (let i = 0; i < 16; i++) {
-      const a = ((i + 0.5) / 16) * Math.PI * 2
-      const [x, z] = [Math.sin(a) * 102, mid + Math.cos(a) * 102]
-      k.cyl('stone', x, ring + 31, z, 4, 3.4, 26, 7, '#f3e6c8')
-      if (i % 2) k.cyl('glow', x, ring + 57, z, 3, 5, 8, 7, '#ffb347')
-      else {
-        k.box('flat', x, ring + 57, z, 1.6, 26, 1.6, '#6b4430')
-        k.tri('flat', [x, ring + 68, z], [x + 19, ring + 74, z], [x, ring + 82, z], i % 4 ? '#e2475a' : '#6a5ae0')
-      }
-    }
-    // 擂台上方的塔身越來越細
-    block(ring + 29, 48, 41, 49, 2)
-    block(ring + 82, 45, 34, 41, 2)
-    block(ring + 132, 40, 26, 32, 2)
-    const top = ring + 177
-    k.cyl('flat', 0, top, mid, 24, 18, 12, 12, JADE)
-    k.cyl('flat', 0, top + 12, mid, 15, 10, 14, 12, GOLD)
-    k.cyl('flat', 0, top + 26, mid, 6, 1.4, 74, 8, '#e9d9a6')
-    for (const [q, h] of [[9, 34], [7, 50], [5, 66]]) k.cyl('flat', 0, top + h, mid, q, q, 3, 10, GOLD)
-    // 外牆電梯的軌道
-    for (const x of [-9, 9]) k.box('flat', x, FLOOR, 2, 2.5, ring - FLOOR + 4, 2.5, GOLD)
-    for (let q = FLOOR + 30; q < ring; q += 59) k.box('flat', 0, q, -14, 20, 3, 34, DEEP)
-    for (const s of [-1, 1]) lantern(k, s * 70, FLOOR + 3, -12, '#c8ffe6', 1)
+    k.box('flat', 0, HOME_SIGN.y - 17, HOME_SIGN.z - 4, 134, 34, 7, DEEP)
   },
-  residents: [
-    { code: 'penguin', x: -62, y: 507, z: -36, size: 0.5, turn: 0.4 },
-    { code: 'kitty', x: 62, y: 507, z: -36, size: 0.5, turn: -0.4 },
-  ],
+  upper(k, _r, { d }) {
+    const mid = -d / 2
+    /** 一環：上下兩道光，中間是窗 */
+    const ring = (y: number, h: number, low: number, high: number, neon: string) => {
+      k.cyl('tower', 0, y, mid, low, high, h, 24, PANEL)
+      k.cyl('flat', 0, y + h, mid, high + 5, high + 5, 6, 24, DEEP)
+      k.cyl('glow', 0, y + h + 2, mid, high + 5.8, high + 5.8, 2, 24, neon)
+    }
+    /** 往外伸的圓形擂台 */
+    const arena = (y: number, r0: number, neon: string) => {
+      k.cyl('metal', 0, y, mid, r0 * 0.62, r0, 26, 28, '#6d7294')
+      k.cyl('flat', 0, y + 26, mid, r0 + 4, r0 + 4, 8, 28, DEEP)
+      k.cyl('glow', 0, y + 28, mid, r0 + 5, r0 + 5, 3, 28, neon)
+      k.cyl('stone', 0, y + 34, mid, r0 - 4, r0 - 4, 2, 28, '#a7a2c0')
+      for (let i = 0; i < 16; i++) {
+        const a = ((i + 0.5) / 16) * Math.PI * 2
+        const [x, z] = [Math.sin(a) * (r0 - 2), mid + Math.cos(a) * (r0 - 2)]
+        k.box('metal', x, y + 34, z, 4, 20, 4, '#8a90b0')
+        k.box('glow', x, y + 54, z, 5, 5, 5, i % 2 ? '#ffe45c' : neon)
+      }
+      k.card('aura', 0, y + 34, mid + r0, r0 * 2.6, neon, 0, undefined, 0.22)
+    }
+    let y = FLOOR + 3
+    for (let i = 0; i < 5; i++, y += 58) ring(y, 52, 104 - i * 5, 101 - i * 5, i % 2 ? PINK : CYAN)
+    arena(y, 128, '#ffb347')
+    y += 36
+    for (let i = 0; i < 4; i++, y += 54) ring(y, 48, 74 - i * 5, 71 - i * 5, i % 2 ? CYAN : PINK)
+    arena(y, 96, PINK)
+    y += 36
+    // 塔頂的圓頂競技場
+    const dome = [[62, 0], [59, 18], [48, 36], [28, 50], [0, 56]]
+    dome.slice(0, -1).forEach(([a, p], i) => k.cyl(i % 2 ? 'glow' : 'metal', 0, y + p, mid, a, dome[i + 1][0], dome[i + 1][1] - p, 20, i % 2 ? '#6fd8f0' : '#8a90b0'))
+    k.cyl('metal', 0, y + 50, mid, 7, 1.5, 84, 8, '#c9cfe6')
+    for (const q of [66, 82, 98]) k.cyl('glow', 0, y + q, mid, 9, 9, 2.5, 10, q % 4 ? CYAN : PINK)
+    // 正面的電梯軌道
+    for (const x of [-11, 11]) k.box('glow', x, FLOOR, mid + 108, 2, 296, 2, CYAN)
+    // 直立的大招牌
+    for (const [s, neon] of [[-1, PINK], [1, CYAN]] as const) k.box('glow', s * 40, FLOOR + 12, mid + 102, 4, 250, 2, neon)
+  },
+  residents: [],
   moving(upper) {
-    const box = new THREE.Group()
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(17, 24, 13), new THREE.MeshBasicMaterial({ color: '#d5fff2' }))
-    const lid = new THREE.Mesh(new THREE.BoxGeometry(20, 4, 16), new THREE.MeshLambertMaterial({ color: GOLD }))
-    lid.position.y = 14
-    box.add(cab, lid)
-    box.position.z = 8
-    const beacon = new THREE.Mesh(new THREE.SphereGeometry(5, 12, 8), new THREE.MeshBasicMaterial({ color: '#ff6a5a' }))
-    beacon.position.set(0, 758, -100)
-    upper.add(box, beacon)
+    const mid = -homes.tower.d / 2
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(19, 26, 13), new THREE.MeshBasicMaterial({ color: '#d5fff2' }))
+    cab.position.z = mid + 114
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(6, 12, 8), new THREE.MeshBasicMaterial({ color: '#ff6a5a' }))
+    beacon.position.set(0, 812, mid)
+    // 繞著塔轉的光環
+    const halos = [260, 560].map((y, i) => {
+      const m = new THREE.Mesh(new THREE.TorusGeometry(i ? 92 : 122, 1.6, 5, 48, 4.6), new THREE.MeshBasicMaterial({ color: i ? '#ff8fd0' : '#8ff0ff' }))
+      m.position.set(0, y, mid)
+      m.rotation.x = Math.PI / 2
+      return m
+    })
+    upper.add(cab, beacon, ...halos)
     return (now) => {
       // 上去停一下、下來停一下
       const t = (Math.sin(now / 3200) * 1.3 + 1) / 2
-      box.position.y = 104 + Math.min(1, Math.max(0, t)) * 342
+      cab.position.y = 104 + Math.min(1, Math.max(0, t)) * 262
       beacon.scale.setScalar(0.8 + Math.max(0, Math.sin(now / 420)) * 0.7)
+      halos.forEach((m, i) => (m.rotation.z = (now / 2600) * (i ? -1 : 1)))
     }
   },
 }

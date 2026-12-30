@@ -1,9 +1,11 @@
 import * as THREE from 'three'
 import { Kit, paint, rng, type Mat, type Materials } from './streetKit'
-import { ROOM, roomX } from './streetWorld'
+import { LOBBY, ROOM, roomX } from './streetWorld'
 
 /** 開發大樓裡的房間：格局固定，牆面、地板與海報依照樓層主人的設定 */
 
+/** lobby 是一樓大廳專用，不能選 */
+export type RoomTheme = ThemeKey | 'lobby'
 export type ThemeKey = 'wood' | 'neon' | 'ocean' | 'forest' | 'candy' | 'space'
 
 export interface RoomView {
@@ -11,7 +13,7 @@ export interface RoomView {
   name: string
   owner: string
   ownerName: string
-  theme: ThemeKey
+  theme: RoomTheme
   props: string[]
   /** image 是可以直接讀取的網址 */
   games: { title: string; image: string | null }[]
@@ -34,6 +36,8 @@ interface Theme {
   extra: (k: Kit, r: () => number) => void
 }
 
+/** 大廳的出口 */
+export const EXIT = 245
 const { w: W, back: BACK, front: FRONT, h: H } = ROOM
 const FONT = '"Noto Sans TC", "Microsoft JhengHei", sans-serif'
 
@@ -46,7 +50,39 @@ const dots = (k: Kit, r: () => number, count: number, colors: string[], size: nu
   }
 }
 
-const themes: Record<ThemeKey, Theme> = {
+const themes: Record<RoomTheme, Theme> = {
+  lobby: {
+    wall: '#3a3562', wallMat: 'metal', trim: '#59e8ff', floor: '#6a6690', floorMat: 'stone', rug: ['#1f1a3a', '#59e8ff'], sign: '#7df3ff',
+    extra(k) {
+      for (const [y, c] of [[14, '#ff4fa3'], [H - 12, '#59e8ff']] as const) k.box('glow', 0, y, BACK + 2, W - 10, 2.5, 2, c)
+      // 樓層的光柱，像一座縮小的塔
+      for (const x of [-60, 120]) {
+        k.box('flat', x, 10, BACK + 3, 34, 138, 5, '#1b1533')
+        for (let i = 0; i < 12; i++) k.box('glow', x, 16 + i * 11, BACK + 6, 24, 6, 1.5, i % 3 ? '#59e8ff' : '#ff4fa3')
+      }
+      // 大樓的立體投影
+      k.cyl('metal', 30, 0, BACK + 34, 36, 30, 12, 20, '#8d86b5')
+      k.cyl('glow', 30, 12, BACK + 34, 26, 26, 1, 20, '#59e8ff')
+      for (let i = 0; i < 9; i++) {
+        const wide = 17 - i * 1.1
+        k.cyl('glow', 30, 20 + i * 10, BACK + 34, wide, wide - 0.6, 5, 16, i % 3 ? '#4fc9e6' : '#ff6fb8')
+      }
+      for (const y of [58, 104]) k.cyl('glow', 30, y, BACK + 34, 25, 25, 2.5, 20, '#ffd76a')
+      k.cyl('glow', 30, 108, BACK + 34, 7, 0, 16, 10, '#59e8ff')
+      // 服務台
+      for (const x of [-140, 156]) {
+        k.box('metal', x, 0, BACK + 24, 74, 34, 26, '#7a74a6')
+        k.box('glow', x, 26, BACK + 37.5, 66, 2.5, 1, '#ff4fa3')
+        k.box('flat', x, 34, BACK + 24, 80, 4, 32, '#2a2548')
+        k.box('glow', x - 16, 40, BACK + 20, 26, 18, 1.5, '#59e8ff')
+      }
+      // 出口
+      k.box('flat', EXIT, 0, BACK + 2, 84, 106, 6, '#1b1533')
+      k.quad('glow', [EXIT - 34, 3, BACK + 6], [EXIT + 34, 3, BACK + 6], [EXIT + 34, 92, BACK + 6], [EXIT - 34, 92, BACK + 6], '#ffcf8a', [0.7, 0.7, 1, 1])
+      k.box('flat', EXIT, 3, BACK + 7, 2.5, 89, 1, '#1b1533')
+      for (const s of [-1, 1]) k.box('glow', EXIT + s * 42, 0, BACK + 6, 3, 106, 2, '#ff4fa3')
+    },
+  },
   wood: {
     wall: '#e9d2a6', wallMat: 'plaster', trim: '#8a5a3a', floor: '#c98f5a', floorMat: 'plank', rug: ['#b8485a', '#f0d6a0'], sign: '#ffe3a3',
     extra(k) {
@@ -164,8 +200,8 @@ export function buildRoom(scene: THREE.Scene, mats: Materials, view: RoomView) {
 
   // 地板與外緣
   k.quad(t.floorMat, [-W / 2, 0, FRONT], [W / 2, 0, FRONT], [W / 2, 0, BACK], [-W / 2, 0, BACK], t.floor)
-  k.box('stone', 0, -40, mid, W + 16, 39.5, depth + 16, '#cbbfa9')
-  k.box('flat', 0, -4, FRONT + 8, W + 20, 6, 4, '#efc562')
+  k.box('stone', 0, -40, mid, W + 16, 39.5, depth + 16, '#6f6a8c')
+  k.box('flat', 0, -4, FRONT + 8, W + 20, 6, 4, t.trim)
   if (t.grass)
     for (let i = 0; i < 260; i++) k.card('tuft', (r() - 0.5) * (W - 20), 5, BACK + 14 + r() * (depth - 22), 9 + r() * 8, ['#8fb04c', '#a5c45c', '#7c9c42'][(r() * 3) | 0], 0, [0, 0.95, 0.3])
   // 後牆，兩側只有矮牆，才不會擋住光線
@@ -178,22 +214,25 @@ export function buildRoom(scene: THREE.Scene, mats: Materials, view: RoomView) {
   }
   t.extra(k, r)
 
-  // 電梯
+  // 傳送門與地上的傳送台：每一層都有，選要去的樓層
   k.at(ROOM.lift, 0, BACK, () => {
-    k.box('flat', 0, 0, 3, 82, 104, 6, '#efc562')
-    k.box('flat', 0, 0, 5, 70, 96, 6, '#3f5a66')
-    for (const s of [-1, 1]) k.box('flat', s * 16.5, 2, 7, 31, 92, 5, '#c3d0d6')
-    k.box('flat', 0, 2, 9.7, 1.5, 92, 1, '#5d6f78')
-    k.box('glow', 0, 108, 5, 34, 13, 4, '#ffcf6a')
-    k.box('flat', 50, 44, 3, 8, 16, 4, '#efc562')
-    k.box('glow', 50, 53, 5.5, 4, 4, 1, '#7dffb0')
+    k.box('flat', 0, 0, 3, 86, 108, 6, '#1b1533')
+    k.quad('glow', [-34, 3, 7], [34, 3, 7], [34, 98, 7], [-34, 98, 7], '#4fd8f5', [0.35, 0.35, 1, 1])
+    for (let i = 0; i < 5; i++) k.box('glow', 0, 14 + i * 18, 7.5, 62 - i * 9, 2, 1, i % 2 ? '#ffffff' : '#b7f6ff')
+    for (const s of [-1, 1]) k.box('glow', s * 42, 0, 6, 3, 108, 2, '#59e8ff')
+    k.box('glow', 0, 108, 6, 87, 3, 2, '#ff4fa3')
+    k.cyl('glow', 0, 0.3, 46, 40, 40, 1.2, 28, '#59e8ff')
+    k.cyl('flat', 0, 0.6, 46, 36, 36, 1.4, 28, '#1f1a3a')
+    k.cyl('glow', 0, 0.9, 46, 22, 22, 1.5, 28, '#ff4fa3')
+    k.cyl('flat', 0, 1.2, 46, 19, 19, 1.6, 28, '#1f1a3a')
   })
   // 地毯
   k.cyl('flat', 30, 0.2, 8, 108, 108, 0.8, 32, t.rug[1])
   k.cyl('flat', 30, 0.8, 8, 100, 100, 0.8, 32, t.rug[0])
   k.cyl('flat', 30, 1.5, 8, 62, 62, 0.4, 32, t.rug[1])
   k.cyl('flat', 30, 1.9, 8, 57, 57, 0.4, 32, t.rug[0])
-  const games = view.games.length ? view.games : [{ title: '遊戲準備中', image: null }]
+  const lobby = view.floor === LOBBY
+  const games = lobby ? [] : view.games.length ? view.games : [{ title: '遊戲準備中', image: null }]
   const slots = ROOM.posters.slice(0, games.length)
   for (const x of slots) {
     k.box('flat', x, 38, BACK + 4, 128, 92, 6, '#efc562')
@@ -224,7 +263,7 @@ export function buildRoom(scene: THREE.Scene, mats: Materials, view: RoomView) {
     own.push({ map, mat, geo })
     return mat
   }
-  picture(plate(view.name, `${view.floor} 樓・${view.ownerName}`, t.sign), 30, 167, BACK + 12, 244, 46)
+  picture(plate(view.name, lobby ? '左邊傳送到各樓層　右邊回到街上' : `${view.floor} 樓・${view.ownerName}`, t.sign), 30, 167, BACK + 12, 244, 46)
   let gone = false
   games.forEach((g, i) => {
     const mat = picture(poster(g.title, null, HUES[i % 3]), slots[i], 84, BACK + 9, 118, 82)

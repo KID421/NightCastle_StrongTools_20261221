@@ -37,10 +37,10 @@ export const audienceNames: Record<SpotAudience, string> = {
   off: '先收起來（只有管理員看得到）',
 }
 export const zoneNames: Record<Zone, string> = {
-  plaza: '噴水池（主街南邊最西側）',
-  harbor: '河邊棧橋',
-  park: '旋轉木馬',
-  guild: '舞台帳篷',
+  plaza: '進城後第一區',
+  harbor: '第二區（貓貓大樓西側）',
+  park: '第三區（貓貓大樓東側）',
+  guild: '第四區（市集前）',
   maomao: '貓貓大樓（第一個是大門的介紹）',
 }
 

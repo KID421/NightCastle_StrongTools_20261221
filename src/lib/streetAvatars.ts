@@ -30,8 +30,9 @@ export const MAX_MODEL_MB = 4
 export const MAX_TRIANGLES = 60_000
 const IMAGE_SIDE = 384
 
-const SHOW = 'nc_street_avatars'
-const readShow = () => localStorage.getItem(SHOW) !== 'off'
+/** 街道翻修後預設大家都是像素角色，要看自訂角色再打開 */
+const SHOW = 'nc_street_custom'
+const readShow = () => localStorage.getItem(SHOW) === 'on'
 
 const problem = (e: { code?: string; message: string }) => new Error(e.code === 'PGRST202' ? '請先執行 0070 的 SQL' : e.message)
 
@@ -54,13 +55,17 @@ export function useStreetAvatars(me: string) {
     timer.current = setTimeout(() => void reload(), 500 + Math.random() * 1500)
   }, [reload])
 
-  const used = useMemo(() => list.filter((a) => !a.blocked && (showAll || a.user_id === me)), [list, showAll, me])
+  const used = useMemo(() => list.filter((a) => !a.blocked && showAll), [list, showAll])
   const urls = useSignedUrls(useMemo(() => used.map((a) => a.path), [used]), AVATAR_BUCKET)
   const specs = useMemo(
     () => new Map<string, AvatarSpec>(used.flatMap((a) => (urls[a.path] ? [[a.user_id, { kind: a.kind, path: a.path, url: urls[a.path], size: a.size, turn: a.turn }] as const] : []))),
     [used, urls],
   )
 
+  const setShowAll = useCallback((on: boolean) => {
+    setShow(on)
+    localStorage.setItem(SHOW, on ? 'on' : 'off')
+  }, [])
   const save = useCallback(
     async (next: { kind: '2d' | '3d'; file: Blob | null; size: number; turn: number }, old: StreetAvatar | undefined) => {
       let path = old?.path
@@ -75,9 +80,10 @@ export function useStreetAvatars(me: string) {
         throw problem(error)
       }
       if (next.file && old) void supabase.storage.from(AVATAR_BUCKET).remove([old.path])
+      setShowAll(true) // 剛換好的角色要看得到
       await reload()
     },
-    [me, reload],
+    [me, reload, setShowAll],
   )
   const remove = useCallback(
     async (old: StreetAvatar) => {
@@ -96,10 +102,6 @@ export function useStreetAvatars(me: string) {
     },
     [reload],
   )
-  const setShowAll = useCallback((on: boolean) => {
-    setShow(on)
-    localStorage.setItem(SHOW, on ? 'on' : 'off')
-  }, [])
   return { list, mine: list.find((a) => a.user_id === me), specs, missing, changed, save, remove, block, showAll, setShowAll }
 }
 

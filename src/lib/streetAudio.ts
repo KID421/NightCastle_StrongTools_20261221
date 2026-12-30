@@ -1,8 +1,9 @@
 /** 夜城街道的背景音樂與音效：全部由程式合成，沒有音檔，也沒有授權問題 */
-import { RIVER } from './streetWorld'
+import { floorAt, RIVER } from './streetWorld'
+import { skyAt } from './streetClock'
 import { mixer, silence } from './sounds'
 
-export type Sfx = 'stone' | 'wood' | 'grass' | 'jump' | 'land' | 'star' | 'eat' | 'chat' | 'open' | 'emote' | 'bell' | 'leaf' | 'meow' | 'arcade' | 'gong' | 'penguin'
+export type Sfx = 'stone' | 'wood' | 'metal' | 'jump' | 'land' | 'star' | 'eat' | 'chat' | 'open' | 'emote' | 'bell' | 'leaf' | 'meow' | 'arcade' | 'gong' | 'penguin'
 
 // ---------- 音量 ----------
 export type Track = 'music' | 'sfx'
@@ -27,25 +28,25 @@ export function setQuiet(on: boolean) {
 }
 
 // ---------- 曲子 ----------
-const BPM = 92
+const BPM = 104
 const BEAT = 60 / BPM
-/** 和弦：低音與三個音（MIDI 音高），每個小節一個 */
+/** 和弦：低音與三個音（MIDI 音高），每個小節一個。小調的合成器夜曲 */
 const chords = [
-  [43, 59, 62, 66], [40, 59, 62, 67], [36, 55, 60, 64], [38, 57, 60, 66],
-  [43, 59, 62, 67], [35, 57, 62, 66], [36, 55, 59, 64], [38, 57, 62, 66],
-  [40, 55, 59, 64], [35, 54, 59, 62], [36, 55, 60, 64], [43, 55, 59, 62],
-  [45, 57, 60, 64], [35, 57, 62, 66], [36, 55, 59, 64], [38, 57, 60, 66],
+  [45, 57, 60, 64], [41, 57, 60, 65], [48, 55, 60, 64], [43, 55, 59, 62],
+  [45, 57, 60, 64], [41, 57, 60, 65], [50, 57, 62, 65], [40, 56, 59, 64],
+  [41, 57, 60, 65], [43, 55, 59, 62], [45, 57, 60, 64], [45, 55, 60, 64],
+  [41, 57, 60, 65], [43, 55, 59, 62], [40, 56, 59, 64], [40, 56, 59, 62],
 ]
 /** 旋律：每小節 [第幾拍, 音高, 幾拍長] */
 const tune: [number, number, number][][] = [
-  [[0, 74, 1], [1, 71, 0.5], [1.5, 74, 0.5], [2, 79, 1.5]], [[0, 78, 0.5], [0.5, 76, 0.5], [1, 71, 2]],
-  [[0, 72, 1], [1, 76, 0.5], [1.5, 79, 0.5], [2, 76, 1.5]], [[0, 74, 1.5], [2, 69, 0.5], [2.5, 71, 0.5], [3, 72, 0.5]],
-  [[0, 71, 1], [1, 74, 0.5], [1.5, 79, 0.5], [2, 83, 1.5]], [[0, 81, 0.5], [0.5, 78, 0.5], [1, 74, 2]],
-  [[0, 76, 0.5], [0.5, 79, 0.5], [1, 76, 0.5], [1.5, 74, 0.5], [2, 71, 1.5]], [[0, 69, 2.5]],
-  [[0, 76, 1.5], [1.5, 79, 0.5], [2, 83, 1.5]], [[0, 81, 0.5], [0.5, 78, 0.5], [1, 74, 1], [2.5, 71, 0.5]],
-  [[0, 72, 1], [1, 76, 1], [2, 79, 1.5]], [[0, 78, 0.5], [0.5, 74, 0.5], [1, 71, 2]],
-  [[0, 72, 0.5], [0.5, 76, 0.5], [1, 81, 1.5], [3, 79, 0.5]], [[0, 78, 1], [1, 74, 0.5], [1.5, 71, 1.5]],
-  [[0, 72, 0.5], [0.5, 74, 0.5], [1, 76, 1], [2, 74, 1], [3, 71, 0.5]], [[0, 69, 1], [1, 66, 0.5], [1.5, 69, 0.5], [2, 74, 1.5]],
+  [[0, 76, 1.5], [1.5, 72, 0.5], [2, 69, 1.5]], [[0.5, 72, 0.5], [1, 77, 1], [2, 76, 1.5]],
+  [[0, 72, 1], [1.5, 67, 0.5], [2, 72, 0.5], [2.5, 74, 1]], [[0, 74, 2.5], [3, 71, 0.5]],
+  [[0, 76, 1.5], [1.5, 79, 0.5], [2, 81, 1.5]], [[0, 77, 0.5], [0.5, 76, 0.5], [1, 72, 2]],
+  [[0, 74, 1], [1, 77, 1], [2, 81, 1.5]], [[0, 80, 1.5], [2, 76, 1.5]],
+  [[0, 81, 1], [1, 84, 0.5], [1.5, 81, 0.5], [2, 77, 1.5]], [[0, 79, 1], [1, 74, 1], [2, 71, 1.5]],
+  [[0, 72, 0.5], [0.5, 76, 0.5], [1, 81, 2]], [[0, 79, 0.5], [0.5, 76, 0.5], [1, 72, 2]],
+  [[0, 77, 1.5], [1.5, 76, 0.5], [2, 72, 1.5]], [[0, 74, 1], [1, 79, 1], [2, 83, 1.5]],
+  [[0, 80, 2], [2.5, 76, 0.5], [3, 74, 0.5]], [[0, 71, 1], [1, 68, 1], [2, 64, 1.5]],
 ]
 const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12)
 
@@ -88,7 +89,25 @@ function hiss(c: Ctx, out: AudioNode, buf: AudioBuffer, at: number, long: number
   s.stop(at + long + 0.05)
 }
 
-/** 排好一個小節：撥弦旋律、和弦分解、低音與輕輕的節奏。第二輪旋律休息，只留伴奏 */
+/** 鋸齒波低音：濾掉刺耳的高音 */
+function bassline(c: Ctx, out: AudioNode, at: number, freq: number, long: number, gain: number) {
+  const o = c.createOscillator()
+  const f = c.createBiquadFilter()
+  const g = c.createGain()
+  o.type = 'sawtooth'
+  o.frequency.value = freq
+  f.type = 'lowpass'
+  f.Q.value = 6
+  f.frequency.setValueAtTime(720, at)
+  f.frequency.exponentialRampToValueAtTime(180, at + long)
+  g.gain.setValueAtTime(gain, at)
+  g.gain.exponentialRampToValueAtTime(0.0001, at + long)
+  o.connect(f).connect(g).connect(out)
+  o.start(at)
+  o.stop(at + long + 0.05)
+}
+
+/** 排好一個小節：合成器旋律、和弦墊底、八分音符低音與電子鼓。第二輪旋律休息，只留伴奏 */
 export function playBar(c: Ctx, out: AudioNode, buf: AudioBuffer, bar: number, at: number) {
   const i = bar % chords.length
   const round = Math.floor(bar / chords.length) % 3
@@ -96,17 +115,19 @@ export function playBar(c: Ctx, out: AudioNode, buf: AudioBuffer, bar: number, a
   if (round !== 1 || i >= 8)
     for (const [beat, pitch, long] of tune[i]) {
       const t = at + beat * BEAT
-      note(c, out, t, hz(pitch), long * BEAT + 0.9, 0.12, 'triangle')
-      note(c, out, t, hz(pitch + 12), 0.5, 0.03, 'sine')
+      note(c, out, t, hz(pitch), long * BEAT + 0.6, 0.085, 'triangle', 0.02)
+      note(c, out, t, hz(pitch) * 1.006, long * BEAT + 0.4, 0.016, 'sawtooth', 0.03)
     }
   // 和弦墊底，慢慢進來
   for (const p of tones) note(c, out, at, hz(p), BEAT * 4.6, 0.026, 'triangle', 0.5)
-  const order = [0, 1, 2, 1, 2, 1, 0, 1]
-  order.forEach((n, k) => note(c, out, at + k * BEAT * 0.5 + 0.012, hz(tones[n] + 12), 0.65, k % 2 ? 0.026 : 0.036, 'sine'))
-  note(c, out, at, hz(bass), BEAT * 1.9, 0.17, 'sine', 0.02)
-  note(c, out, at + BEAT * 2.5, hz(bass + (i % 2 ? 7 : 12)), BEAT * 1.2, 0.09, 'sine', 0.02)
-  for (let k = 0; k < 4; k++) hiss(c, out, buf, at + (k + 0.5) * BEAT, 0.07, 0.02, 7200, 0.8, 'highpass')
-  for (const k of [1, 3]) hiss(c, out, buf, at + k * BEAT, 0.11, 0.05, 1500, 1.4)
+  // 十六分音符的琶音
+  for (let n = 0; n < 16; n++) note(c, out, at + n * BEAT * 0.25, hz(tones[[0, 1, 2, 1][n % 4]] + (n % 8 > 3 ? 24 : 12)), 0.16, n % 4 ? 0.011 : 0.018, 'square')
+  for (let n = 0; n < 8; n++) bassline(c, out, at + n * BEAT * 0.5, hz(bass - 12 + (n % 4 === 3 ? 12 : 0)), BEAT * 0.45, 0.11)
+  for (let n = 0; n < 4; n++) {
+    note(c, out, at + n * BEAT, 58, 0.18, 0.2, 'sine')
+    hiss(c, out, buf, at + (n + 0.5) * BEAT, 0.05, 0.022, 8200, 0.8, 'highpass')
+  }
+  for (const n of [1, 3]) hiss(c, out, buf, at + n * BEAT, 0.15, 0.06, 1900, 0.9)
 }
 export const BAR = BEAT * 4
 
@@ -119,8 +140,9 @@ export function playSfx(c: Ctx, out: AudioNode, buf: AudioBuffer, kind: Sfx, at:
     case 'wood':
       hiss(c, out, buf, at, 0.05, 0.11, 700 * vary, 2)
       return note(c, out, at, 190 * vary, 0.1, 0.17, 'triangle')
-    case 'grass':
-      return hiss(c, out, buf, at, 0.11, 0.13, 3200 * vary, 0.7)
+    case 'metal':
+      hiss(c, out, buf, at, 0.05, 0.1, 2400 * vary, 2.4)
+      return note(c, out, at, 310 * vary, 0.16, 0.07, 'triangle')
     case 'jump': {
       const o = c.createOscillator()
       const g = c.createGain()
@@ -268,9 +290,11 @@ export function createStreetAudio(): StreetAudio {
     }
     if (now < bird) return
     bird = now + 7 + Math.random() * 13
-    const top = 2300 + Math.random() * 900
-    const n = 2 + Math.floor(Math.random() * 3)
-    for (let i = 0; i < n; i++) note(c, sfx, now + 0.1 + i * 0.13, top * (1 + (i % 2) * 0.12), 0.1, 0.03, 'sine', 0.02)
+    // 白天有鳥叫，晚上是蟲鳴
+    const night = skyAt().night > 0.5
+    const top = (night ? 4100 : 2300) + Math.random() * 900
+    const n = night ? 9 : 2 + Math.floor(Math.random() * 3)
+    for (let i = 0; i < n; i++) note(c, sfx, now + 0.1 + i * (night ? 0.055 : 0.13), top * (1 + (i % 2) * (night ? 0.02 : 0.12)), night ? 0.04 : 0.1, night ? 0.012 : 0.03, 'sine', night ? 0.008 : 0.02)
   }
   const timer = setInterval(plan, 200)
   let last = 0
@@ -282,11 +306,10 @@ export function createStreetAudio(): StreetAudio {
       if (c.state !== 'running' || document.hidden) return
       playSfx(c, sfx, buf, kind, c.currentTime)
     },
-    at(x) {
+    at(x, z) {
       if (c.currentTime - last < 0.2) return
       last = c.currentTime
-      const away = Math.max(0, Math.abs(x - (RIVER.x0 + RIVER.x1) / 2) - 100)
-      const v = Math.round(Math.max(0, 1 - away / 620) ** 2 * 50) / 50
+      const v = floorAt(x) === null ? Math.round(Math.max(0, 1 - (RIVER.z - z) / 420) ** 2 * 50) / 50 : 0
       if (v === heard) return
       heard = v
       river.gain.setTargetAtTime(v * 0.2, c.currentTime, 0.3)
