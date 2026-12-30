@@ -181,29 +181,35 @@ export default function MealTab({ project, onProjectSaved }: { project: Project;
           <ul className="meal-people">
             {[...stats.ordered, ...stats.missing].map((p) => (
               <li key={p.reg.id}>
-                <div>
-                  <strong>{p.reg.name}</strong>
-                  <small className="muted">
-                    {p.lines.map((l) => `${itemLabel(l.item)} × ${l.qty}${l.plan ? '（報名方案）' : ''}`).join('、')}
-                    {!p.ordered && (p.lines.length ? '・還沒點餐' : '還沒點餐')}
-                  </small>
-                  {p.short > 0 && <small className="warn-text">餐點低消還差 {twd(p.short)}</small>}
-                  {p.note && <small>備註：{p.note}</small>}
-                </div>
-                {p.lines.length > 0 && (
-                  <div className="meal-due">
-                    <strong>實付 {twd(p.due)}</strong>
-                    {p.credit > 0 && (
-                      <small className="muted">
-                        原價 {twd(p.total)}，折抵 {twd(p.used)}
-                        {p.full > 0 && `，酒水等 ${twd(p.full)} 不折抵`}
-                      </small>
-                    )}
-                  </div>
-                )}
+                <strong className="meal-who">{p.reg.name}</strong>
+                {p.lines.length > 0 && <strong className="meal-due">實付 {twd(p.due)}</strong>}
                 <button className="icon-btn" aria-label={`修改 ${p.reg.name} 的點餐`} disabled={!items.length} onClick={() => setOrdering(p.reg)}>
                   <Pencil size={15} />
                 </button>
+                <div className="meal-detail">
+                  <small className="muted">
+                    {p.lines.map((l, n) => (
+                      <span key={l.item.id}>
+                        {itemLabel(l.item)} × {l.qty}
+                        {l.plan && '（報名方案）'}
+                        {n < p.lines.length - 1 && '、'}
+                      </span>
+                    ))}
+                    {!p.ordered && <span>{p.lines.length > 0 && '・'}還沒點餐</span>}
+                  </small>
+                  {p.credit > 0 && p.lines.length > 0 && (
+                    <small className="muted">
+                      <span>原價 {twd(p.total)}，</span>
+                      <span>
+                        折抵 {twd(p.used)}
+                        {p.full > 0 && '，'}
+                      </span>
+                      {p.full > 0 && <span>酒水等 {twd(p.full)} 不折抵</span>}
+                    </small>
+                  )}
+                  {p.short > 0 && <small className="warn-text">餐點低消還差 {twd(p.short)}</small>}
+                  {p.note && <small>備註：{p.note}</small>}
+                </div>
               </li>
             ))}
           </ul>

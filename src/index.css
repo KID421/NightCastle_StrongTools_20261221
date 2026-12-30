@@ -2410,11 +2410,14 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 .meal-lines li > span:last-child { flex: none; display: inline-flex; align-items: center; gap: 0.4rem; font-variant-numeric: tabular-nums; }
 .meal-lines li.off > span { color: var(--faint); }
 .meal-people { list-style: none; margin: 0; padding: 0; }
-.meal-people li { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+.meal-people li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0 0.75rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
 .meal-people li:last-child { border-bottom: 0; }
-.meal-people li > div { display: flex; flex-direction: column; min-width: 0; }
-.meal-people li > div:first-child { flex: 1; }
-.meal-people .meal-due { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+.meal-who { overflow-wrap: anywhere; }
+.meal-people .meal-due { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.meal-people .icon-btn { grid-column: 3; }
+.meal-detail { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 0.15rem; overflow-wrap: anywhere; }
+/* 一個品項盡量不拆成兩行 */
+.meal-detail span { display: inline-block; }
 .meal-mine > strong { display: flex; align-items: center; gap: 0.4rem; }
 .meal-sum { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
 .meal-sum dl { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 0.1rem 1rem; margin: 0; }
