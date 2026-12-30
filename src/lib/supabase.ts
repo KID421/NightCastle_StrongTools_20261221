@@ -180,6 +180,8 @@ export interface Project {
   meal_deadline?: string | null
   meal_note?: string | null
   meal_offset?: boolean
+  /** 每人餐點低消，只提醒（0090） */
+  meal_min?: number | null
   /** @ 與 #（0016） */
   tags?: string[]
   mentions?: string[]

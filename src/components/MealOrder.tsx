@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Minus, Plus, UtensilsCrossed } from 'lucide-react'
 import { formatDateTime, twd } from '../lib/date'
-import { itemLabel, loadMealMenu, menuSections, orderTotal, placeMealOrder, type MealMenu } from '../lib/meals'
+import { itemLabel, loadMealMenu, mealBill, menuSections, orderTotal, placeMealOrder, type MealMenu } from '../lib/meals'
 import { useUI } from '../lib/ui'
 import Drawer from './Drawer'
 
@@ -22,7 +22,6 @@ export default function MealOrder({ token, paid }: { token: string; paid: number
   const lines = menu.items.filter((i) => menu.order[i.id])
   if (!menu.open && !lines.length && !menu.updated_at) return null
   const own = lines.some((i) => menu.order[i.id] > (menu.plan?.includes(i.id) ? 1 : 0))
-  const total = orderTotal(menu.items, menu.order)
   return (
     <section className="reg-info meal-mine">
       <strong>
@@ -41,9 +40,10 @@ export default function MealOrder({ token, paid }: { token: string; paid: number
             ))}
           </ul>
           {menu.order_note && <span className="muted">備註：{menu.order_note}</span>}
-          <MealSum total={total} credit={menu.credit} paid={paid} />
+          <MealSum menu={menu} order={menu.order} paid={paid} />
         </>
       )}
+      {!lines.length && Boolean(menu.minimum) && <span className="warn-text small-text">每人餐點低消 {twd(menu.minimum!)}，不含酒水</span>}
       <span className="muted small-text">
         {menu.open
           ? menu.deadline
@@ -73,8 +73,13 @@ export default function MealOrder({ token, paid }: { token: string; paid: number
 }
 
 /** 餐費明細：原價、報名費折抵、實際要付。paid 是已經付的報名費，不能折抵時用來說明 */
-function MealSum({ total, credit, paid }: { total: number; credit: number; paid: number }) {
-  const used = Math.min(credit, total)
+function MealSum({ menu, order, paid }: { menu: MealMenu; order: Record<string, number>; paid: number }) {
+  const { credit } = menu
+  const { total, full, used, due, short } = mealBill(
+    menu.items.filter((i) => order[i.id]).map((item) => ({ item, qty: order[item.id] })),
+    credit,
+    menu.minimum,
+  )
   return (
     <div className="meal-sum">
       <dl>
@@ -87,13 +92,21 @@ function MealSum({ total, credit, paid }: { total: number; credit: number; paid:
           </>
         )}
         <dt className="due">實際要付</dt>
-        <dd className="due">{twd(total - used)}</dd>
+        <dd className="due">{twd(due)}</dd>
       </dl>
-      {credit > used && <small className="muted">報名費還可以折抵 {twd(credit - used)}</small>}
-      {!credit && paid > 0 && <small className="muted">這場活動的報名費不折抵消費</small>}
+      {credit > 0 && full > 0 && <small className="muted">酒水等 {twd(full)} 不能用報名費折抵</small>}
+      {short > 0 && (
+        <small className="warn-text">
+          餐點低消 {twd(menu.minimum!)}（不含酒水），還差 {twd(short)}
+        </small>
+      )}
+      {!short && credit > used && <small className="muted">報名費還可以折抵餐點 {twd(credit - used)}</small>}
+      {!credit && paid > 0 && <small className="muted">這場活動的報名費不折抵餐費</small>}
     </div>
   )
 }
+
+const NoOffset = () => <small className="tag">報名費不折抵</small>
 
 /** 菜單與數量。報名者自己點，或夥伴在活動專案幫忙修改 */
 export function MealDrawer({
@@ -134,6 +147,7 @@ export function MealDrawer({
   const total = menu ? orderTotal(menu.items, order) : 0
   const dirty = Boolean(menu && (note.trim() !== menu.order_note || menu.items.some((i) => (order[i.id] ?? 0) !== (menu.order[i.id] ?? 0))))
   const planned = menu?.plan?.length ?? 0
+  const planItems = menu?.items.filter((i) => menu.plan?.includes(i.id)) ?? []
   const own = count - planned
   const had = Boolean(menu && Object.values(menu.order).reduce((s, n) => s + n, 0) > planned)
 
@@ -191,7 +205,7 @@ export function MealDrawer({
           <div className="meal-foot">
             {error && <p className="error">{error}</p>}
             <div>
-              <MealSum total={total} credit={menu.credit} paid={paid} />
+              <MealSum menu={menu} order={order} paid={paid} />
               <button disabled={busy || !dirty} onClick={send}>
                 {busy ? '送出中…' : own ? `送出（${count} 份）` : had ? '清空點餐' : '送出點餐'}
               </button>
@@ -206,11 +220,11 @@ export function MealDrawer({
           {menu.note && <p className="meal-note">{menu.note}</p>}
           {planned > 0 && (
             <section className="meal-section">
-              <h3>報名時選的方案</h3>
+              <h3>
+                報名時選的方案 {menu.credit > 0 && planItems.every((i) => i.offsettable === false) && <NoOffset />}
+              </h3>
               <ul className="meal-lines">
-                {menu.items
-                  .filter((i) => least(i.id))
-                  .map((i) => (
+                {planItems.map((i) => (
                     <li key={i.id}>
                       <span>
                         {itemLabel(i)} {i.note && <small className="tag">{i.note}</small>}
@@ -224,7 +238,9 @@ export function MealDrawer({
           {menu.items.length === 0 && <div className="empty-state small">菜單還沒有餐點</div>}
           {menuSections(menu.items.filter((i) => i.available || (menu.order[i.id] ?? 0) > least(i.id))).map((s) => (
             <section key={s.category} className="meal-section">
-              <h3>{s.category}</h3>
+              <h3>
+                {s.category} {menu.credit > 0 && s.dishes.every((d) => d.options.every((i) => i.offsettable === false)) && <NoOffset />}
+              </h3>
               {s.dishes.map((d) => (
                 <div key={d.name} className="meal-dish">
                   <div className="meal-name">
