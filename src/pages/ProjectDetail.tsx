@@ -27,6 +27,7 @@ import {
 } from '../lib/supabase'
 import { projectDates, statusOf } from '../lib/projects'
 import { nameOf, useMembers } from '../lib/members'
+import { regCountNote, useRegCounts } from '../lib/regCount'
 import { useFinance } from '../lib/finance'
 import { useRealtime } from '../lib/realtime'
 import { colorHex } from '../lib/colors'
@@ -39,6 +40,7 @@ import TxnDrawer from '../components/TxnDrawer'
 import RegistrationTab from './project/RegistrationTab'
 import InviteTab from './project/InviteTab'
 import { AvatarStack } from '../components/MemberPicker'
+import RegMeter from '../components/RegMeter'
 import EmojiPicker from '../components/EmojiPicker'
 import MentionText from '../components/MentionText'
 import { projectLeads, todoOwners } from '../lib/todo'
@@ -64,6 +66,7 @@ export default function ProjectDetail() {
   const { toast, confirm } = useUI()
   const members = useMembers()
   const fin = useFinance()
+  const reg = useRegCounts(id).get(id)
   const isAdmin = profile?.role === 'admin'
   const [params, setParams] = useSearchParams()
   const tabParam = params.get('tab')
@@ -376,6 +379,17 @@ export default function ProjectDetail() {
       {tab === 'overview' && (
         <>
           <div className="stats">
+            {reg && (
+              <div className="stat reg-stat">
+                <small>報名人數</small>
+                <strong>
+                  {reg.joined}
+                  {reg.capacity ? ` / ${reg.capacity}` : ''} 人
+                </strong>
+                <RegMeter count={reg} />
+                <span className="muted">{regCountNote(reg)}</span>
+              </div>
+            )}
             <div className="stat">
               <small>預算使用</small>
               <strong className={used > 1 ? 'neg' : ''}>{project.budget ? `${Math.round(used * 100)}%` : '—'}</strong>
