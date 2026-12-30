@@ -126,7 +126,7 @@ export default function StreetAvatarDialog({
               ) : draft ? (
                 (image ?? stored) && <img src={(image ?? stored)!} alt="角色預覽" style={{ height: `${size * 58}%` }} />
               ) : (
-                <p className="muted small-text">還沒有自訂角色，現在用的是頭像加斗篷。</p>
+                <p className="muted small-text">還沒有自訂角色，現在用的是像素角色。</p>
               )}
             </div>
             <button type="button" className={draft ? 'ghost' : ''} disabled={busy} onClick={() => input.current?.click()}>

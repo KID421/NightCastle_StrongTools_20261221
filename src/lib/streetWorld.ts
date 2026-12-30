@@ -1,21 +1,23 @@
 /** 夜城街道的地圖：東西放在哪裡、哪裡能走、地面多高（不含 React、連線與繪圖） */
 
-import { BOARD, GATE, HOME_KEYS, homes, TENT, zones, ZONE_KEYS } from './streetZones'
+import { BOARD, CITY_GATE, GATE, HOME_KEYS, homes, MARKET, zones, ZONE_KEYS } from './streetZones'
 
 /** x 往東、z 往鏡頭方向（南）、y 往上，單位大約是角色身高的 1/62 */
 export const WORLD_W = 4800
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
-export const EDGE = { x0: 20, x1: WORLD_W - 20, z0: -625, z1: 530 }
+export const EDGE = { x0: 20, x1: WORLD_W - 20, z0: -610, z1: 372 }
 
 /**
  * 開發大樓裡的房間：和街道在同一個世界，一層一間，排在很遠的東邊，所以不同樓層的人自然看不到彼此。
  * 除了 x0、gap，其他都是和房間中心的相對位置
  */
 export const ROOM = { x0: 12000, gap: 2000, w: 640, back: -170, front: 140, h: 200, lift: -245, posters: [30, -110, 170], kiosk: { x: 268, z: -96 }, npc: { x: -160, z: -40 }, props: [{ x: -272, z: 66 }, { x: 272, z: 60 }] }
+/** 一樓大廳 */
+export const LOBBY = 1
 const TOP_FLOOR = 101
 export const roomX = (floor: number) => ROOM.x0 + floor * ROOM.gap
 /** 這個位置是開發大樓的幾樓；null＝在街上 */
-export const floorAt = (x: number) => (x < ROOM.x0 - ROOM.gap / 2 ? null : clamp(Math.round((x - ROOM.x0) / ROOM.gap), 2, TOP_FLOOR))
+export const floorAt = (x: number) => (x < ROOM.x0 - ROOM.gap / 2 ? null : clamp(Math.round((x - ROOM.x0) / ROOM.gap), LOBBY, TOP_FLOOR))
 /** 把位置限制在街上或房間裡 */
 export function inside(x: number, z: number) {
   const floor = floorAt(x)
@@ -33,74 +35,54 @@ export interface Box {
   top: number
 }
 
-export const RIVER = { x0: 1560, x1: 1800, y: -38 }
-export const bridges = [
-  { z0: -90, z1: 106 },
-  { z0: -472, z1: -380 },
-]
-const ARCH = 26
-/** 港口伸到河面上的木棧橋 */
-export const dock = { x0: RIVER.x0, x1: 1662, z0: 392, z1: 446 }
-/** 停在棧橋旁的船 */
-export const BOAT = { x: 1712, z: 420 }
+/** 南邊是河，隔著欄杆，不能下水 */
+export const RIVER = { z: 400, y: -30 }
 
-/** 北邊的高台與東邊的山丘 */
-export const TERRACE = { x0: 2080, x1: 3300, z: -340, h: 110 }
-export const HILL = { x: 4330, h: 120 }
+/** 後巷中段的二樓平台（天橋），兩頭與中間有樓梯 */
+export const TERRACE = { x0: 1590, x1: 2790, z: -430, h: 74 }
 /** 樓梯：沿著 axis 從 from 走到 to，高度由 0 升到 h */
 export const stairs = [
-  { axis: 'z' as const, from: -180, to: -340, lo: 2400, hi: 2600, h: TERRACE.h },
-  { axis: 'x' as const, from: 1950, to: 2080, lo: -475, hi: -378, h: TERRACE.h },
-  { axis: 'x' as const, from: 3430, to: 3300, lo: -475, hi: -378, h: TERRACE.h },
-  { axis: 'x' as const, from: 4180, to: 4330, lo: -62, hi: 92, h: HILL.h },
+  { axis: 'x' as const, from: 1460, to: 1590, lo: -560, hi: -470, h: TERRACE.h },
+  { axis: 'x' as const, from: 2920, to: 2790, lo: -560, hi: -470, h: TERRACE.h },
+  { axis: 'z' as const, from: -316, to: -430, lo: 2262, hi: 2340, h: TERRACE.h },
 ]
 
-export type HouseKind = 'castle' | 'hall' | 'diner' | 'barn' | 'banquet' | 'observatory' | 'cottage'
-export interface House {
-  kind: HouseKind
+/** 入口的城牆，正面掛著夜城 LOGO */
+export const WALL = { x0: -760, x1: CITY_GATE.x - 37, z: -150, d: 60, h: 270, logo: 400 }
+
+export type ShopKind = 'shop' | 'temple' | 'mall' | 'diner'
+/** 街北的店面：一樓騎樓，樓上是住家與招牌。走到後面時樓上會收起來 */
+export interface Shop {
+  kind: ShopKind
   x: number
   /** 正面（朝南）的位置 */
   z: number
   w: number
   d: number
   h: number
-  y?: number
-  roof: string
   wall: string
-  /** 屋脊朝南，正面看得到三角牆 */
-  gable?: boolean
-  label?: string
-  color?: string
+  neon: string
+  /** 一樓的橫招牌、樓上的直招牌 */
+  name: string
+  signs: string[]
 }
-
-const NORTH = -132
-const BACK = -492
-export const houses: House[] = [
-  { kind: 'castle', x: 165, z: NORTH, w: 210, d: 120, h: 170, roof: '#5b4bb0', wall: '#b9b2c4', label: '夜城大門', color: '#c9b8ff' },
-  { kind: 'hall', x: 735, z: NORTH, w: 200, d: 150, h: 112, roof: '#2f8f8c', wall: '#f3e3c3', label: '夜城廣場', color: '#a8e4ff', gable: true },
-  { kind: 'diner', x: 1330, z: NORTH, w: 210, d: 145, h: 104, roof: '#c4502f', wall: '#f0d8b0', label: '深夜食堂', color: '#ffc27a' },
-  { kind: 'barn', x: 2800, z: NORTH, w: 210, d: 150, h: 100, roof: '#5f6f9c', wall: '#b5653f', label: '器材倉庫', color: '#ffe08a', gable: true },
-  { kind: 'banquet', x: 3520, z: NORTH, w: 270, d: 165, h: 124, roof: '#b8405a', wall: '#f6e2c6', label: '尾牙會場', color: '#ffb3c4' },
-  { kind: 'observatory', x: 4540, z: NORTH, w: 230, d: 150, h: 96, y: HILL.h, roof: '#4a6fb5', wall: '#eadfce', label: '觀星台', color: '#b8ecff' },
-  // 沒有招牌的民宅
-  { kind: 'cottage', x: 3225, z: NORTH - 8, w: 136, d: 120, h: 84, roof: '#6c58a8', wall: '#f0dfbe', gable: true },
-  { kind: 'cottage', x: 300, z: BACK, w: 150, d: 120, h: 84, roof: '#3d7f9c', wall: '#ecd9b4', gable: true },
-  { kind: 'cottage', x: 560, z: BACK - 14, w: 160, d: 120, h: 92, roof: '#c4502f', wall: '#f3e3c3' },
-  { kind: 'cottage', x: 1010, z: BACK, w: 150, d: 120, h: 88, roof: '#2f8f8c', wall: '#f0dfbe' },
-  { kind: 'cottage', x: 1260, z: BACK - 10, w: 146, d: 120, h: 84, roof: '#8a4f9e', wall: '#ecd9b4', gable: true },
-  { kind: 'cottage', x: 2270, z: BACK, w: 150, d: 120, h: 84, y: TERRACE.h, roof: '#b5482f', wall: '#f3e3c3' },
-  { kind: 'cottage', x: 2870, z: BACK, w: 160, d: 120, h: 88, y: TERRACE.h, roof: '#2f7f9c', wall: '#ecd9b4', gable: true },
-  { kind: 'cottage', x: 3120, z: BACK - 12, w: 146, d: 120, h: 84, y: TERRACE.h, roof: '#c4702f', wall: '#f0dfbe' },
-  { kind: 'cottage', x: 3640, z: BACK, w: 156, d: 120, h: 88, roof: '#3b8f62', wall: '#f3e3c3' },
-  { kind: 'cottage', x: 3930, z: BACK - 8, w: 146, d: 120, h: 84, roof: '#b8405a', wall: '#ecd9b4', gable: true },
+const FRONT = -132
+export const shops: Shop[] = [
+  { kind: 'shop', x: 1012, z: FRONT, w: 134, d: 130, h: 214, wall: '#8d86a8', neon: '#ff4fa3', name: '夜貓早餐店', signs: ['蛋餅', '豆漿'] },
+  { kind: 'mall', x: 1180, z: FRONT, w: 178, d: 146, h: 262, wall: '#5f6a8c', neon: '#59e8ff', name: '夜城超商', signs: ['24H', '電玩大樓'] },
+  { kind: 'shop', x: 1444, z: FRONT, w: 176, d: 136, h: 196, wall: '#a88f86', neon: '#ffb347', name: '珍珠奶茶', signs: ['手搖', '半糖少冰'] },
+  { kind: 'temple', x: 1645, z: FRONT, w: 196, d: 150, h: 104, wall: '#b3493f', neon: '#ffd45e', name: '夜城宮', signs: [] },
+  { kind: 'diner', x: 1903, z: FRONT, w: 160, d: 140, h: 226, wall: '#7c8799', neon: '#ff6a4a', name: '深夜食堂', signs: ['滷肉飯', '牛肉麵'] },
+  { kind: 'mall', x: 2424, z: FRONT, w: 164, d: 146, h: 278, wall: '#6d5f92', neon: '#ff4fa3', name: '夾娃娃機', signs: ['KTV', '唱到天亮'] },
+  { kind: 'shop', x: 2604, z: FRONT, w: 174, d: 134, h: 206, wall: '#8f9a92', neon: '#7dff9a', name: '電子零件行', signs: ['維修', '義體改裝'] },
+  { kind: 'diner', x: 2836, z: FRONT, w: 164, d: 140, h: 236, wall: '#93809c', neon: '#59e8ff', name: '鹽酥雞', signs: ['九層塔', '宵夜'] },
+  { kind: 'mall', x: 3020, z: FRONT, w: 182, d: 150, h: 288, wall: '#556b86', neon: '#b08bff', name: '遊戲開發學院', signs: ['招生中', '像素教室'] },
+  { kind: 'shop', x: 3205, z: FRONT, w: 164, d: 130, h: 200, wall: '#a5908a', neon: '#ffe45c', name: '古早味便當', signs: ['排骨', '雞腿'] },
+  { kind: 'mall', x: 4110, z: FRONT, w: 168, d: 146, h: 252, wall: '#64708f', neon: '#7df3ff', name: '夜城電影院', signs: ['首映', '午夜場'] },
 ]
-export const WINDMILL = { x: 2640, z: -560, y: TERRACE.h, r: 44 }
-
-/** 廣場中心 */
-export const PLAZA = { x: 735, z: 14, r: 150 }
 
 // 烤香腸攤，每攤兩根
-export const grills = [540, 1900, 3120, 3980].map((x) => ({ x, z: -112 }))
+export const grills = [690, 1444, 2836, 4110].map((x) => ({ x, z: -96 }))
 export const snacks = grills.flatMap((g) => [
   { x: g.x - 22, y: 50, z: g.z + 10 },
   { x: g.x + 22, y: 50, z: g.z + 10 },
@@ -109,68 +91,111 @@ export const snacks = grills.flatMap((g) => [
 /** 木箱堆：可以跳上去 */
 export const CRATE = 38
 export const crates = [
-  { x: 1470, z: -176, n: 2 },
-  { x: 1511, z: -168, n: 1 },
-  { x: 2310, z: -170, n: 2 },
-  { x: 2351, z: -162, n: 1 },
-  { x: 3345, z: -172, n: 2 },
-  { x: 3345, z: -131, n: 1 },
-  { x: 1500, z: 196, n: 1 },
-  // 港口的貨箱
-  { x: 1500, z: 492, n: 2 },
-  { x: 1460, z: 486, n: 1 },
-  { x: 2935, z: -150, n: 1 },
+  { x: 1306, z: -196, n: 1 },
+  { x: 1306, z: -236, n: 2 },
+  { x: 2708, z: -226, n: 1 },
+  { x: 2708, z: -266, n: 2 },
+  { x: 3950, z: -262, n: 2 },
+  { x: 3911, z: -262, n: 1 },
+  { x: 760, z: 330, n: 1 },
+  { x: 799, z: 330, n: 2 },
 ]
+
+/** 躲貓貓用的東西：都夠高，站在北邊（後面）時從街上看不到人 */
+export type CoverKind = 'container' | 'vending' | 'truck' | 'dumpster' | 'planter' | 'booth' | 'billboard' | 'cargo'
+export interface Cover {
+  kind: CoverKind
+  x: number
+  z: number
+  w: number
+  d: number
+  h: number
+  color: string
+  y?: number
+}
+export const covers: Cover[] = [
+  // 城門外與河邊
+  { kind: 'truck', x: 170, z: 250, w: 150, d: 58, h: 84, color: '#3f7fd0' },
+  { kind: 'container', x: 640, z: 262, w: 130, d: 52, h: 76, color: '#d0584a' },
+  { kind: 'vending', x: 1440, z: 238, w: 92, d: 28, h: 84, color: '#59e8ff' },
+  { kind: 'billboard', x: 1960, z: 250, w: 150, d: 22, h: 98, color: '#ff4fa3' },
+  { kind: 'planter', x: 2130, z: 312, w: 110, d: 40, h: 74, color: '#5f8f6a' },
+  { kind: 'booth', x: 2310, z: 246, w: 54, d: 46, h: 96, color: '#7dff9a' },
+  { kind: 'vending', x: 2810, z: 238, w: 92, d: 28, h: 84, color: '#ffb347' },
+  { kind: 'truck', x: 4180, z: 250, w: 150, d: 58, h: 84, color: '#e0a23a' },
+  { kind: 'planter', x: 4560, z: 270, w: 130, d: 40, h: 74, color: '#5f8f6a' },
+  // 後巷
+  { kind: 'dumpster', x: 985, z: -345, w: 84, d: 44, h: 66, color: '#3f8a6a' },
+  { kind: 'container', x: 1130, z: -455, w: 140, d: 54, h: 78, color: '#4a86c8' },
+  { kind: 'cargo', x: 1330, z: -400, w: 88, d: 70, h: 92, color: '#8f7a5c' },
+  { kind: 'container', x: 1260, z: -560, w: 130, d: 54, h: 78, color: '#c8843a' },
+  { kind: 'dumpster', x: 1760, z: -356, w: 84, d: 44, h: 66, color: '#5a6fa8' },
+  { kind: 'cargo', x: 2050, z: -366, w: 100, d: 56, h: 90, color: '#7a6a8c' },
+  { kind: 'container', x: 1860, z: -520, w: 130, d: 52, h: 78, color: '#8a5fc0', y: TERRACE.h },
+  { kind: 'booth', x: 2160, z: -540, w: 54, d: 46, h: 96, color: '#ff4fa3', y: TERRACE.h },
+  { kind: 'container', x: 2520, z: -515, w: 130, d: 52, h: 78, color: '#3f9a8c', y: TERRACE.h },
+  { kind: 'dumpster', x: 2560, z: -362, w: 84, d: 44, h: 66, color: '#a85a5a' },
+  { kind: 'cargo', x: 3060, z: -380, w: 100, d: 70, h: 92, color: '#6a7a8c' },
+  { kind: 'container', x: 3190, z: -540, w: 140, d: 54, h: 78, color: '#d0584a' },
+  { kind: 'vending', x: 3300, z: -400, w: 92, d: 28, h: 84, color: '#ff4fa3' },
+  // 市集後面與大樓旁
+  { kind: 'container', x: 3560, z: -420, w: 140, d: 54, h: 78, color: '#4a86c8' },
+  { kind: 'cargo', x: 3800, z: -500, w: 100, d: 70, h: 92, color: '#8f7a5c' },
+  { kind: 'dumpster', x: 4030, z: -350, w: 84, d: 44, h: 66, color: '#3f8a6a' },
+  { kind: 'container', x: 4180, z: -500, w: 140, d: 54, h: 78, color: '#c8843a' },
+  { kind: 'cargo', x: 4660, z: -300, w: 90, d: 70, h: 92, color: '#7a6a8c' },
+]
+
+/** 市集預留的攤位 [x, z]，先只有地上的框 */
+export const pads: [number, number][] = [
+  [3400, -190], [3520, -190], [3640, -190], [3400, 215], [3520, 215], [3640, 215], [3760, 215], [3880, 215],
+]
+export const PAD = { w: 100, d: 74 }
+
 export const benches = [
-  { x: 560, z: 214 },
-  { x: 920, z: 214 },
-  { x: 1420, z: 214 },
-  { x: 2060, z: 214 },
-  { x: 2720, z: 214 },
-  { x: 3420, z: 214 },
-  { x: 4060, z: 214 },
-  { x: 2760, z: -374, y: TERRACE.h },
-  { x: 4700, z: -110, y: HILL.h },
+  { x: 330, z: 330 },
+  { x: 500, z: 330 },
+  { x: 1444, z: 334 },
+  { x: 2400, z: 334 },
+  { x: 2810, z: 334 },
+  { x: 4330, z: 334 },
+  { x: 2050, z: -590, y: TERRACE.h },
 ]
 /** 路燈 [x, z]，高度跟著地面 */
 export const lamps: [number, number][] = [
-  [380, 128], [600, -114], [860, 128], [1190, -114], [1300, 128], [1530, -112], [1530, 130], [1832, -112], [1832, 130],
-  [2020, -114], [2300, 128], [2384, -170], [2616, -170], [2700, 128], [3080, 128], [3370, -114], [3860, 128],
-  [4165, -78], [4165, 108], [4400, 128], [4690, -114],
-  [600, 440], [870, 440], [1040, 330], [1540, 300], [1542, 474], [2500, 440], [2700, 440], [3390, 455], [3620, 430],
-  [420, -366], [900, -366], [1400, -366], [1880, -366], [2480, -366], [3020, -366], [3500, -366], [3800, -366],
+  [90, 132], [330, 132], [560, 132], [790, 132], [1000, 132], [1300, 132], [1580, 132], [1860, 132], [2130, 132], [2420, 132], [2700, 132], [2930, 132], [3230, 132], [4060, 132], [4230, 132], [4580, 132], [4740, -60],
+  [1000, -420], [1420, -330], [1700, -500], [2000, -500], [2330, -520], [2660, -500], [3000, -480], [3400, -480], [3680, -480], [4060, -480],
 ]
-/** 樹 [x, z, 大小] */
+/** 行道樹 [x, z, 大小] */
 export const trees: [number, number, number][] = [
-  [330, -190, 1], [505, -262, 1.1], [1496, -258, 1.2], [1530, -560, 1.1],
-  [1860, -250, 1.1], [1980, -200, 1.25], [1840, -560, 1.1], [2010, -580, 1.2], [2670, -260, 0.95], [2975, -230, 1.15], [3060, -270, 1],
-  [3800, -240, 1.2], [3890, -290, 1.05], [4180, -215, 1.2], [4120, -560, 1.2], [4280, -300, 1.15], [4270, -480, 1.1],
-  // 南邊各區之間；靠近南牆，才不會擋住路邊的裝飾
-  [70, 440, 1.1], [190, 505, 1], [330, 480, 1.1], [1006, 478, 0.9], [1880, 440, 1.1], [1960, 505, 1.05], [2120, 450, 1.1], [2215, 510, 1],
-  [2960, 490, 1.1], [3065, 445, 1.1], [3170, 505, 1.05], [3850, 445, 1.1], [3960, 510, 1.1], [4110, 450, 1.1], [4240, 500, 1],
-  [4450, 445, 1.1], [4590, 505, 1.1], [4730, 450, 1.05],
-  [4385, -400, 1.1], [4730, -330, 1.2], [4560, -470, 1.25], [60, -400, 1.2], [140, -570, 1.1], [420, -590, 1], [780, -590, 1.15],
-  [1130, -600, 1.05], [1400, -590, 1.15], [2480, -600, 1.05], [2990, -600, 1.05], [3500, -590, 1.15], [3790, -590, 1.1],
+  [240, 334, 0.9], [420, 334, 1], [880, 326, 0.9], [2040, 206, 0.8], [2220, 206, 0.8], [4240, 206, 0.9], [4640, 330, 1], [4720, 200, 0.9], [4690, -420, 1.1],
+]
+/** 停在路邊的機車 [x, z, 顏色] */
+export const scooters: [number, number, string][] = [
+  [950, 212, '#ff4fa3'], [984, 212, '#59e8ff'], [1960, -92, '#ffe45c'], [2700, 212, '#7dff9a'], [2734, 212, '#ff9d3c'], [3270, -92, '#b08bff'], [4010, 212, '#59e8ff'],
 ]
 
-/** 巨大香腸的位置，以及鐵叉離地多高 */
+/** 捷運高架：在後巷再後面 */
+export const RAIL = { z: -690, y: 96 }
+
+/** 巨大香腸的位置，以及鐵叉離地多高。資料庫（0039）不讓人把裝飾擺在這附近，改位置要一起改 */
 export const GIANT = { x: 3745, z: -78 }
 export const GIANT_BAR = 62
 
 /** 星星 [x, 高度, z] */
 export const stars = [
-  [450, 30, 80],
-  [1470, CRATE * 2 + 32, -176],
-  [860, 30, -424],
-  [1340, 30, -424],
-  [1680, 62, 6],
-  [1680, 62, -426],
-  [2500, 140, -424],
-  [2310, CRATE * 2 + 32, -170],
-  [3000, 140, -424],
-  [3345, CRATE * 2 + 32, -172],
-  [3850, 30, -424],
-  [4700, 150, 40],
+  [60, 30, -40],
+  [799, CRATE * 2 + 32, 330],
+  [1130, 30, -520],
+  [1306, CRATE * 2 + 32, -236],
+  [1760, 30, -300],
+  [1960, 104, -580],
+  [2130, 30, 350],
+  [2700, 104, -580],
+  [2708, CRATE * 2 + 32, -266],
+  [3560, 30, -490],
+  [3950, CRATE * 2 + 32, -262],
+  [4700, 30, -500],
 ]
 
 const box = (x: number, z: number, w: number, d: number, top: number): Box => ({
@@ -181,21 +206,26 @@ const box = (x: number, z: number, w: number, d: number, top: number): Box => ({
   top,
 })
 export const solids: Box[] = [
-  ...houses.map((h) => box(h.x, h.z - h.d / 2, h.w, h.d, (h.y ?? 0) + h.h + 60)),
+  ...shops.map((h) => box(h.x, h.z - h.d / 2, h.w, h.d, h.h + 60)),
   ...HOME_KEYS.map((k) => box(homes[k].x, homes[k].z - homes[k].d / 2, homes[k].w, homes[k].d, homes[k].h)),
-  box(WINDMILL.x, WINDMILL.z, WINDMILL.r * 2, WINDMILL.r * 2, WINDMILL.y + 190),
+  // 城牆與大門的柱子；城牆後面不開放
+  { x0: WALL.x0, x1: WALL.x1, z0: -800, z1: WALL.z, top: WALL.h },
+  box(CITY_GATE.x, CITY_GATE.north, CITY_GATE.w, 70, CITY_GATE.top),
+  box(CITY_GATE.x, CITY_GATE.south, CITY_GATE.w, 46, CITY_GATE.top),
   ...grills.map((g) => box(g.x, g.z, 108, 40, 160)),
   ...crates.map((c) => box(c.x, c.z, CRATE, CRATE, CRATE * c.n)),
+  ...covers.map((c) => box(c.x, c.z, c.w, c.d, (c.y ?? 0) + c.h)),
   ...benches.map((b) => box(b.x, b.z, 62, 18, (b.y ?? 0) + 20)),
-  ...trees.map(([x, z]) => box(x, z, 18, 16, ground(x, z) + 150)),
-  box(GIANT.x, GIANT.z, 190, 20, 60),
-  // 南邊各區的牌樓柱子與中央的東西
-  ...ZONE_KEYS.flatMap((k) => [-1, 1].map((s) => box(zones[k].x + s * GATE.half, GATE.z, 14, 14, GATE.top))),
-  box(zones.plaza.x, zones.plaza.z, 84, 60, 34),
-  box(zones.park.x, zones.park.z, 130, 96, 120),
-  box(TENT.x, TENT.z, 190, 60, 130),
-  box(TENT.x, TENT.z + 48, 150, 34, 16),
+  ...trees.map(([x, z]) => box(x, z, 18, 16, 150)),
+  ...scooters.map(([x, z]) => box(x, z, 18, 46, 30)),
+  // 各區招牌的柱子
+  ...ZONE_KEYS.flatMap((k) => [-1, 1].map((s) => box(zones[k].x + s * GATE.half, GATE.z, 10, 10, GATE.top))),
 ]
+/** 巨大香腸的烤架，有活動時才擋路 */
+const roast: Box[] = []
+export function setRoast(on: boolean) {
+  roast.splice(0, roast.length, ...(on ? [box(GIANT.x, GIANT.z, 190, 20, 60)] : []))
+}
 
 /** 佈告欄：依照資料庫的內容擺放，隨時會變 */
 const boards: Box[] = []
@@ -209,26 +239,19 @@ export function setFurniture(list: { x: number; z: number; w: number; d: number;
 export function setBoards(list: { x: number; z: number }[]) {
   boards.splice(0, boards.length, ...list.map((b) => box(b.x, b.z, BOARD.w, 14, BOARD.y + BOARD.h + 20)))
 }
-const everything = [solids, boards, things, furniture]
+const everything = [solids, boards, things, furniture, roast]
 export const allSolids = () => everything
 
-/** 地形高度，不含房子與箱子。水面不能走，回傳無限高 */
+/** 地形高度，不含房子與箱子 */
 export function ground(x: number, z: number): number {
   if (floorAt(x) !== null) return 0
-  if (x > RIVER.x0 && x < RIVER.x1) {
-    if (x < dock.x1 && z >= dock.z0 && z <= dock.z1) return 0
-    if (!bridges.some((b) => z >= b.z0 && z <= b.z1)) return Infinity
-    return Math.sin(((x - RIVER.x0) / (RIVER.x1 - RIVER.x0)) * Math.PI) * ARCH
-  }
   for (const s of stairs) {
     const [along, side] = s.axis === 'x' ? [x, z] : [z, x]
     if (side < s.lo || side > s.hi) continue
     const p = (along - s.from) / (s.to - s.from)
     if (p >= 0 && p <= 1) return p * s.h
   }
-  if (x >= HILL.x) return HILL.h
-  if (x >= TERRACE.x0 && x <= TERRACE.x1 && z <= TERRACE.z) return TERRACE.h
-  return 0
+  return x >= TERRACE.x0 && x <= TERRACE.x1 && z <= TERRACE.z ? TERRACE.h : 0
 }
 
 const CLIMB = 18 // 這麼高以內可以直接走上去
@@ -259,19 +282,11 @@ export function standing(x: number, y: number, z: number): number {
 }
 
 /** 踩到什麼：決定腳步聲 */
-export type Surface = 'stone' | 'wood' | 'grass'
+export type Surface = 'stone' | 'wood' | 'metal'
 export function surface(x: number, z: number): Surface {
   if (floorAt(x) !== null) return 'wood'
-  if (x > RIVER.x0 && x < RIVER.x1) return 'wood'
-  if (Math.abs(z - 8) < 104 || Math.abs(z + 425) < 42) return 'stone'
-  if (stairs.some((s) => (s.axis === 'x' ? x : z) > Math.min(s.from, s.to) && (s.axis === 'x' ? x : z) < Math.max(s.from, s.to) && (s.axis === 'x' ? z : x) > s.lo && (s.axis === 'x' ? z : x) < s.hi)) return 'stone'
-  if (ZONE_KEYS.some((k) => inYard(k, x, z) || (z > 0 && z < zones[k].z && Math.abs(x - zones[k].x) < 42))) return 'stone'
-  return 'grass'
+  return ground(x, z) > 0 ? 'metal' : 'stone'
 }
-/** 南邊各區鋪了石板的範圍 */
-export const YARD = { rx: 235, rz: 122 }
-export const inYard = (k: (typeof ZONE_KEYS)[number], x: number, z: number, more = 0) =>
-  ((x - zones[k].x) / (YARD.rx + more)) ** 2 + ((z - zones[k].z) / (YARD.rz + more)) ** 2 < 1
 
 /** 走一步；撞到牆時沿著牆滑 */
 export function walk(p: { x: number; y: number; z: number }, dx: number, dz: number) {
@@ -283,13 +298,13 @@ export function walk(p: { x: number; y: number; z: number }, dx: number, dz: num
 }
 
 /** 成員的裝飾排在南側路邊（資料庫只記東西向的位置） */
-export const DECOR_Z = 156
-/** 替每個裝飾找位置：不擋河、南邊各區的入口與山丘的邊，也不和別人的疊在一起 */
+export const DECOR_Z = 164
+/** 替每個裝飾找位置：不擋大門、樓層大樓的門口與路燈，也不和別人的疊在一起 */
 export function placeDecors<T extends { x: number }>(list: T[]) {
   const no = [
-    [RIVER.x0 - 45, RIVER.x1 + 45],
-    [HILL.x - 45, HILL.x + 45],
-    ...ZONE_KEYS.map((k) => [zones[k].x - 75, zones[k].x + 75]),
+    [CITY_GATE.x - 75, CITY_GATE.x + 75],
+    [MARKET.x0 + 40, MARKET.x1 - 40],
+    [homes.tower.x - 90, homes.tower.x + 90],
   ]
   let last = -Infinity
   return [...list]
@@ -301,7 +316,7 @@ export function placeDecors<T extends { x: number }>(list: T[]) {
       x = Math.max(x, last + DECOR_GAP)
       for (const [a, b] of no) if (x > a && x < b) x = b
       last = x
-      return { decor, x, y: ground(x, DECOR_Z), z: DECOR_Z }
+      return { decor, x, y: 0, z: DECOR_Z }
     })
     .filter((d) => d.x <= WORLD_W - 40)
 }

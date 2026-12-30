@@ -37,7 +37,7 @@ export const themeNames: Record<ThemeKey, string> = {
   candy: '糖果屋',
   space: '太空站',
 }
-export const npcLooks: Record<string, string> = { host: '你的分身（用你的頭像）', helper: '香腸', penguin: '企鵝', kitty: '貓咪' }
+export const npcLooks: Record<string, string> = { host: '你的分身（你的像素角色）', helper: '香腸', penguin: '企鵝', kitty: '貓咪' }
 export const propNames: Record<string, string> = { '': '不放', lantern: '燈籠', plant: '發財樹', cat: '招財貓', arcade: '遊戲機台', statue: '香腸銅像' }
 
 const problem = (e: { code?: string; message: string }) => new Error(e.code === 'PGRST202' ? '請先執行 0069 的 SQL' : e.message)

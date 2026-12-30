@@ -135,7 +135,7 @@ export default function StreetMenu({
             </button>
           )}
           <label className="chip">
-            <input type="checkbox" checked={showAvatars} onChange={(e) => onShowAvatars(e.target.checked)} /> 顯示其他人的自訂角色
+            <input type="checkbox" checked={showAvatars} onChange={(e) => onShowAvatars(e.target.checked)} /> 顯示自訂角色（關閉時大家都是像素角色）
           </label>
         </div>,
       )}
@@ -174,8 +174,8 @@ export default function StreetMenu({
         '怎麼玩',
         <p className="muted small-text">
           {touch
-            ? '左邊搖桿走路，右邊按鈕跳躍；下面可以切換表情和語音，左右滑動看更多。走近小腸腸、佈告欄、大樓門口（開發大樓可以搭電梯）、路邊的裝飾或巨大香腸，會出現可以按的按鈕。'
-            : '方向鍵或 W A S D 走路，空白鍵跳躍，E 和小腸腸聊天、查看佈告欄與大樓、在開發大樓搭電梯、翻香腸或和動物、裝飾互動，Enter 聊天，1–5 做表情，Z X C… 播語音。連續按語音會累積連擊。'}
+            ? '左邊搖桿走路，右邊按鈕跳躍，旁邊的「跑」可以切換跑步；下面可以切換表情和語音，左右滑動看更多。走近小腸腸、佈告欄、大樓門口（開發者大樓裡每層都有傳送台）、路邊的裝飾或巨大香腸，會出現可以按的按鈕。'
+            : '方向鍵或 W A S D 走路，按住 Shift 跑步，空白鍵跳躍，E 和小腸腸聊天、查看佈告欄與大樓、進出開發者大樓、選擇傳送樓層、翻香腸或和動物、裝飾互動，Enter 聊天，1–5 做表情，Z X C… 播語音。連續按語音會累積連擊。'}
         </p>,
       )}
       {admin &&

@@ -1681,6 +1681,9 @@ a.site-card:hover { transform: translateY(-3px); border-color: var(--line-2); }
 .jump-btn { width: 92px; height: 78px; flex: none; flex-direction: column; gap: 0; padding: 0; border-radius: 24px; touch-action: none; font-weight: 700; background: rgba(139, 123, 255, 0.35); border: 2px solid rgba(255, 255, 255, 0.28); }
 .jump-btn:hover { background: rgba(139, 123, 255, 0.35); }
 .jump-btn:active { background: rgba(139, 123, 255, 0.7); transform: scale(0.95); }
+.run-btn { width: 60px; height: 60px; flex: none; flex-direction: column; gap: 0; padding: 0; border-radius: 20px; touch-action: none; font-size: 0.8rem; font-weight: 700; color: #fff; background: rgba(20, 14, 42, 0.5); border: 2px solid rgba(255, 255, 255, 0.28); }
+.run-btn:hover { background: rgba(20, 14, 42, 0.5); }
+.run-btn.on, .run-btn.on:hover { color: #0a0820; background: #59e8ff; border-color: #d9fbff; }
 html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior: none; }
 /* 直拿：順時針轉 90 度，畫面的左邊＝手機的上緣 */
 .hud { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; padding: calc(0.6rem + var(--pad-t)) calc(1rem + var(--pad-r)) calc(0.8rem + var(--pad-b)) calc(1rem + var(--pad-l)); }
@@ -2096,7 +2099,7 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 #videos .site-works-head h2 { margin: 0; }
 
 /* ---------- 夜城街道（整頁） ---------- */
-.street-page { position: fixed; inset: 0; background: #e6c98c; overflow: hidden; }
+.street-page { position: fixed; inset: 0; background: #12102a; overflow: hidden; }
 .street-page.loading { display: grid; place-items: center; background: var(--bg); color: var(--muted); }
 .street-stage { position: absolute; inset: 0; --pad-l: env(safe-area-inset-left); --pad-r: env(safe-area-inset-right); --pad-t: env(safe-area-inset-top); --pad-b: env(safe-area-inset-bottom); }
 .touch .street-stage { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }

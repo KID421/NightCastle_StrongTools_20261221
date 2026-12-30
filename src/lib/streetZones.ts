@@ -1,4 +1,4 @@
-/** Discord 頻道的佈告欄放在哪裡（不含繪圖）：主街南邊的四個區，以及個人大樓。招牌與頻道名稱都來自資料庫（0061、0065） */
+/** Discord 頻道的佈告欄放在哪裡（不含繪圖）：進城後的佈告欄大道分成四區，加上個人大樓。招牌與頻道名稱都來自資料庫（0061、0065） */
 
 export type Yard = 'plaza' | 'harbor' | 'park' | 'guild'
 export type HomeKey = 'maomao' | 'tower'
@@ -13,12 +13,20 @@ export interface ZoneSpot {
   name: string
 }
 
-/** 每區的中心、入口與可以放佈告欄的位置；位置依序使用 */
+/** 每區的中心與可以放佈告欄的位置；位置依序使用：先放街北三座，再放河邊三座 */
+const NORTH = -92
+const SOUTH = 262
+const area = (x: number, color: string) => ({
+  x,
+  z: 8,
+  color,
+  slots: [[x, NORTH], [x - 120, NORTH], [x + 120, NORTH], [x, SOUTH], [x - 120, SOUTH], [x + 120, SOUTH]] as [number, number][],
+})
 export const zones: Record<Yard, { x: number; z: number; color: string; slots: [number, number][] }> = {
-  plaza: { x: 735, z: 400, color: '#a8e4ff', slots: [[630, 318], [840, 318], [545, 372], [925, 372], [590, 480], [880, 480]] },
-  harbor: { x: 1290, z: 400, color: '#ffd38a', slots: [[1165, 318], [1415, 318], [1085, 388], [1490, 352], [1190, 484], [1385, 484]] },
-  park: { x: 2600, z: 405, color: '#ffb3d1', slots: [[2478, 318], [2722, 318], [2400, 385], [2800, 385], [2455, 485], [2745, 485]] },
-  guild: { x: 3500, z: 400, color: '#c9b8ff', slots: [[3415, 340], [3330, 425], [3560, 462], [3445, 484], [3672, 484], [3280, 500]] },
+  plaza: area(1180, '#59e8ff'),
+  harbor: area(1700, '#ffb347'),
+  park: area(2560, '#ff6fb5'),
+  guild: area(3060, '#b08bff'),
 }
 export const ZONE_KEYS = Object.keys(zones) as Yard[]
 
@@ -48,34 +56,35 @@ export interface Home {
 }
 export const homes: Record<HomeKey, Home> = {
   maomao: {
-    x: 990, z: -132, w: 250, d: 165, h: 250, label: '貓貓大樓', color: '#bfeaff', icon: '🐧',
-    slots: [[990, -132], [902, -106], [1078, -106]],
+    x: 2130, z: -132, w: 250, d: 165, h: 250, label: '貓貓大樓', color: '#bfeaff', icon: '🐧',
+    slots: [[2130, -132], [2042, -106], [2218, -106]],
     view: { lift: 74, zoom: 1 },
     behind: 260,
     pets: [
-      { id: 'home-maomao-penguin', code: 'penguin', label: '企鵝管家', x: 946, z: -80 },
-      { id: 'home-maomao-kitty', code: 'kitty', label: '看門貓咪', x: 1034, z: -80 },
+      { id: 'home-maomao-penguin', code: 'penguin', label: '企鵝管家', x: 2086, z: -80 },
+      { id: 'home-maomao-kitty', code: 'kitty', label: '看門貓咪', x: 2174, z: -80 },
     ],
   },
   tower: {
-    x: 2150, z: -132, w: 224, d: 200, h: 760, label: '夜城開發大樓', color: '#a9f0dc', icon: '🗼',
+    x: 4400, z: -132, w: 280, d: 260, h: 860, label: '夜城開發者大樓', color: '#7df3ff', icon: '🗼',
     slots: [],
-    view: { lift: 368, zoom: 1.95 },
+    view: { lift: 400, zoom: 2.05 },
     behind: 620,
     pets: [],
   },
 }
 /** 住在街上的小腸腸：走近可以和工具人 AI 聊天 */
-export const HELPER = { id: 'street-helper', code: 'helper', label: '小腸腸', x: 646, z: -72 }
+export const HELPER = { id: 'street-helper', code: 'helper', label: '小腸腸', x: 560, z: -62 }
 export const HOME_KEYS = Object.keys(homes) as HomeKey[]
 const isHome = (zone: Zone): zone is Exclude<Zone, Yard> => Object.hasOwn(homes, zone)
 export const zoneInfo = (zone: Zone): { color: string; slots: [number, number][] } => (isHome(zone) ? homes[zone] : zones[zone])
 
-/** 公會的舞台帳篷，偏東邊才不會擋住入口 */
-export const TENT = { x: 3645, z: 322 }
-
-/** 入口牌樓：橫在主街往南的小路上 */
-export const GATE = { z: 272, half: 62, top: 82 }
+/** 各區的霓虹招牌：架在街北的佈告欄後面 */
+export const GATE = { z: -112, half: 160, top: 112 }
+/** 進城的大門：橫跨街道，從底下走過去 */
+export const CITY_GATE = { x: 905, w: 74, north: -122, south: 158, top: 168 }
+/** 市集：先空著，之後擺攤 */
+export const MARKET = { x0: 3310, x1: 3990, z0: -300, z1: 330 }
 export const BOARD = { w: 78, h: 58, y: 24 }
 
 export interface Placed<T extends ZoneSpot = ZoneSpot> {

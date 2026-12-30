@@ -6,8 +6,9 @@ import type { AvatarSpec } from './streetAvatars'
 import { buildTown } from './streetTown'
 import type { Board } from './streetYards'
 import { HOME_KEYS, homes } from './streetZones'
+import { INDOOR, skyAt, type Sky } from './streetClock'
 import type { RoomView } from './streetRoom'
-import { EDGE, floorAt, GIANT, GIANT_BAR, roomX, snacks, stars, WORLD_W } from './streetWorld'
+import { EDGE, floorAt, GIANT, GIANT_BAR, roomX, snacks, stars, WALL, WORLD_W } from './streetWorld'
 
 /** 夜城街道的 3D 畫面：鏡頭、光線、霧，以及立在街上的紙片人。不知道連線與遊戲規則 */
 
@@ -16,10 +17,7 @@ const SEEN = 520 // 鏡頭中心大約看得到這麼高的範圍
 const DIST = SEEN / 2 / Math.tan((FOV / 2) * (Math.PI / 180))
 /** 立牌是直的，斜著看會變矮，先拉高補回來 */
 export const STRETCH = 1 / Math.cos(PITCH)
-const HAZE = '#f0d592'
-const SUN = new THREE.Vector3(-650, 600, 215)
-/** 立牌很薄，照太陽算出來的影子只剩一條線，所以自己把剪影斜鋪在地上：每高 1 單位往東、往北多少 */
-const CAST = { x: 0.62, z: -0.5 }
+const SKY_GAP = 5000 // 天色多久更新一次
 
 /** 立牌：內容用 2D 畫布畫，像素感放大 */
 export interface Card {
@@ -64,6 +62,8 @@ export interface Scene3D {
   resize: (w: number, h: number) => void
   /** me＝自己站的位置，走到大樓後面時大樓會收起樓上 */
   render: (now: number, dt: number, me: { x: number; z: number }) => void
+  /** 現在的天色，疊在上層的光線用 */
+  sky: () => Sky
   destroy: () => void
 }
 
@@ -73,14 +73,15 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color(HAZE)
-  const fog = new THREE.Fog(HAZE, DIST * 0.95, DIST * 1.85)
+  scene.background = new THREE.Color()
+  const fog = new THREE.Fog('#000', DIST * 0.95, DIST * 1.85)
   scene.fog = fog
   const camera = new THREE.PerspectiveCamera(FOV, 1, 60, 3200)
   camera.rotation.x = -PITCH
 
-  scene.add(new THREE.HemisphereLight('#ffeccb', '#7d8272', 1.6))
-  const sun = new THREE.DirectionalLight('#ffd798', 4.1)
+  const dome = new THREE.HemisphereLight()
+  scene.add(dome)
+  const sun = new THREE.DirectionalLight()
   sun.castShadow = true
   sun.shadow.mapSize.setScalar(phone ? 1024 : 2048)
   Object.assign(sun.shadow.camera, { left: -950, right: 950, top: 800, bottom: -800, near: 100, far: 2600 })
@@ -100,22 +101,22 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
   const time = { value: 0 }
   const town = buildTown(scene, time, fog)
 
-  // 炊煙
-  const puff = paint(32, 32, (c) => {
-    const g = c.createRadialGradient(16, 16, 2, 16, 16, 16)
-    g.addColorStop(0, 'rgba(255, 246, 226, 0.8)')
-    g.addColorStop(1, 'rgba(255, 246, 226, 0)')
-    c.fillStyle = g
-    c.fillRect(0, 0, 32, 32)
-  })
-  const PUFFS = 5
-  const smoke = town.smoke.flatMap((s, i) =>
-    Array.from({ length: calm ? 0 : PUFFS }, (_, n) => {
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, transparent: true, depthWrite: false }))
-      scene.add(sprite)
-      return { sprite, s, phase: n / PUFFS + i * 0.37 }
-    }),
-  )
+  // 天色：每隔幾秒看一次時間；進大樓時換成室內的燈
+  let air: Sky = INDOOR
+  let skyFrom = -Infinity
+  let indoor = false
+  const paintSky = (s: Sky) => {
+    air = s
+    ;(scene.background as THREE.Color).set(s.haze)
+    fog.color.set(s.haze)
+    dome.color.set(s.skyLight)
+    dome.groundColor.set(s.groundLight)
+    dome.intensity = s.ambient
+    sun.color.set(s.sun)
+    sun.intensity = s.power
+    for (const m of cards) (m.material as THREE.MeshBasicMaterial).color.set(s.tint)
+    town.setSky(s)
+  }
 
   // 星星
   const shape = new THREE.Shape()
@@ -203,6 +204,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
     if (level === ratios.length - 1) sun.castShadow = false
   }
 
+  const from = new THREE.Vector3()
   const at = new THREE.Vector3(400, 0, 0)
   let zoom = 1 // 鏡頭拉遠幾倍；走到高塔前面才看得到塔頂
   const v = new THREE.Vector3()
@@ -212,9 +214,10 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
     // 影子的範圍跟著走，對齊格子才不會閃
     const snap = 8
     sun.target.position.set(Math.round(at.x / snap) * snap, at.y, Math.round((at.z - 170) / snap) * snap)
-    sun.position.copy(sun.target.position).addScaledVector(SUN, 1.5)
+    sun.position.copy(sun.target.position).addScaledVector(from.set(...air.from), 1.5)
   }
 
+  const sky = () => air
   /** 下載過的角色模型；同一個人換房間不用重抓 */
   const templates = new Map<string, Promise<{ make: typeof import('./avatarModel'); t: Template }>>()
   let clearRoom = () => {}
@@ -235,8 +238,18 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
         lift = Math.max(lift, h.view.lift * near)
         far = Math.max(far, 1 + (h.view.zoom - 1) * near)
       }
+      // 城牆前面也抬高一點，看得到整個 LOGO
+      if (floor === null && x < WALL.x1) {
+        const near = Math.min(1, Math.max(0, (WALL.logo + 420 - x) / 200)) * Math.min(1, Math.max(0, (300 - z) / 130))
+        lift = Math.max(lift, 34 * near)
+        far = Math.max(far, 1 + 0.1 * near)
+      }
+      if ((floor !== null) !== indoor) {
+        indoor = floor !== null
+        skyFrom = -Infinity
+      }
       if (floor !== null) v.set(roomX(floor) + Math.min(80, Math.max(-80, x - roomX(floor))), y * 0.4 + 26, Math.min(50, Math.max(-60, z)) - 66)
-      else v.set(Math.min(WORLD_W - half, Math.max(half, x)), y + lift, Math.min(EDGE.z1 - 105, Math.max(-520, z)) - 85)
+      else v.set(Math.min(WORLD_W - half, Math.max(half, x)), y + lift, Math.min(EDGE.z1 - 90, Math.max(-520, z)) - 85)
       at.lerp(v, ease)
       zoom += (far - zoom) * ease
       fog.near = DIST * zoom * 0.95
@@ -264,7 +277,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
       map.generateMipmaps = false
       map.minFilter = THREE.LinearFilter
       const geo = new THREE.PlaneGeometry(w, h).translate(0, foot - h / 2, 0).scale(1, STRETCH, 1)
-      const mat = new THREE.MeshBasicMaterial({ map, alphaTest: 0.4, color: '#fff4e2' })
+      const mat = new THREE.MeshBasicMaterial({ map, alphaTest: 0.4, color: air.tint })
       const mesh = new THREE.Mesh(geo, mat)
       scene.add(mesh)
       cards.add(mesh)
@@ -272,11 +285,12 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
       const flat = geo.clone()
       const pos = flat.getAttribute('position')
       for (let i = 0; i < pos.count; i++) {
-        const up = pos.getY(i) / STRETCH
-        pos.setXYZ(i, pos.getX(i) + up * CAST.x, 0, up * CAST.z)
+        pos.setXYZ(i, pos.getX(i), 0, pos.getY(i) / STRETCH)
       }
       const dark = { transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }
-      const cast = new THREE.Mesh(flat, new THREE.MeshBasicMaterial({ map, color: '#1d1030', opacity: 0.52, ...dark }))
+      const cast = new THREE.Mesh(flat, new THREE.MeshBasicMaterial({ map, color: '#120a28', opacity: air.cast.alpha, ...dark }))
+      cast.matrixAutoUpdate = false
+      cast.frustumCulled = false
       const spot = new THREE.Mesh(
         new THREE.PlaneGeometry(w * 0.52, w * 0.27).rotateX(-Math.PI / 2),
         new THREE.MeshBasicMaterial({ map: blob, color: '#1d1030', opacity: 0.75, ...dark }),
@@ -320,10 +334,13 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
         },
         place(x, y, z, floor = y) {
           mesh.position.set(x, y, z)
-          const air = Math.max(0, y - floor)
-          cast.position.set(x + air * CAST.x, floor + 1.2, z + air * CAST.z)
+          const high = Math.max(0, y - floor)
+          // 照光的方向把剪影斜鋪在地上：每高 1 單位往東 q.x、往南 q.z
+          const q = sky().cast
+          cast.material.opacity = q.alpha
+          cast.matrix.set(1, 0, q.x, x + high * q.x, 0, 1, 0, floor + 1.2, 0, 0, q.z, z + high * q.z, 0, 0, 0, 1)
           spot.position.set(x, floor + 1.5, z + 1)
-          spot.scale.setScalar(1 / (1 + air / 90))
+          spot.scale.setScalar(1 / (1 + high / 90))
         },
         show(visible) {
           mesh.visible = cast.visible = spot.visible = visible
@@ -375,6 +392,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
         },
       }
     },
+    sky,
     star: (i, visible) => (starMeshes[i].visible = visible),
     snack: (i, visible) => (snackMeshes[i].visible = visible),
     giant(g) {
@@ -412,21 +430,14 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
     },
     render(now, dt, me) {
       watch(dt)
-      town.moveHomes(calm ? 0 : now, calm ? 0 : Math.min(dt, 0.1), me)
+      if (now - skyFrom > SKY_GAP) {
+        skyFrom = now
+        paintSky(indoor ? INDOOR : skyAt())
+      }
+      town.move(calm ? 0 : now, calm ? 0 : Math.min(dt, 0.1), me)
       // 透視會讓畫面兩側的立牌往外倒，轉回來站直
       for (const m of cards) m.rotation.z = Math.max(-0.5, Math.min(0.5, ((m.position.x - at.x) / (DIST * zoom)) * Math.sin(PITCH)))
       time.value = calm ? 0 : now / 1000
-      if (!calm) {
-        town.blades.rotation.z = -now / 2600
-        town.carousel.rotation.y = now / 3400
-      }
-      for (const { sprite, s, phase } of smoke) {
-        const t = (now / 5200 + phase) % 1
-        sprite.visible = Math.abs(s.x - at.x) < 1100
-        sprite.position.set(s.x + t * 34 + Math.sin(t * 6 + phase * 9) * 5, s.y + t * 95, s.z)
-        sprite.scale.setScalar(12 + t * 40)
-        sprite.material.opacity = 0.5 * Math.min(1, t * 6) * (1 - t)
-      }
       starMeshes.forEach((m, i) => {
         m.rotation.y = calm ? 0.3 : now / 700 + i
         m.position.y = stars[i][1] + (calm ? 0 : Math.sin(now / 350 + i) * 4)

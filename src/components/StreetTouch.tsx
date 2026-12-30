@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { ArrowBigUp, AudioLines, LogOut, Maximize, Menu, MessageCircle, Minimize, Smile, Star, Users, Volume2, VolumeX } from 'lucide-react'
+import { ArrowBigUp, AudioLines, ChevronsRight, LogOut, Maximize, Menu, MessageCircle, Minimize, Smile, Star, Users, Volume2, VolumeX } from 'lucide-react'
 import { EMOTES, STAR_TOTAL, type Dir } from '../lib/street'
 import type { StreetSound } from '../lib/sounds'
 import { isQuiet, setQuiet } from '../lib/streetAudio'
@@ -73,6 +73,16 @@ export function JumpButton({ onJump }: { onJump: () => void }) {
     <button className="jump-btn" aria-label="跳" onPointerDown={onJump}>
       <ArrowBigUp size={30} />
       跳
+    </button>
+  )
+}
+
+/** 切換走路與跑步，按一次就一直維持 */
+export function RunButton({ on, onRun }: { on: boolean; onRun: () => void }) {
+  return (
+    <button className={`run-btn ${on ? 'on' : ''}`} aria-label="跑步" aria-pressed={on} onPointerDown={onRun}>
+      <ChevronsRight size={22} />
+      跑
     </button>
   )
 }
@@ -165,6 +175,8 @@ export function StreetHud({
   sounds,
   onDir,
   onJump,
+  running,
+  onRun,
   onEmote,
   onPlay,
 }: {
@@ -173,6 +185,8 @@ export function StreetHud({
   sounds: StreetSound[]
   onDir: (dir: Dir, dz: Dir) => void
   onJump: () => void
+  running: boolean
+  onRun: () => void
   onEmote: (i: number) => void
   onPlay: (s: StreetSound) => void
 }) {
@@ -219,6 +233,7 @@ export function StreetHud({
                 ))}
           </div>
         </div>
+        <RunButton on={running} onRun={onRun} />
         <JumpButton onJump={onJump} />
       </div>
     </div>

@@ -31,6 +31,8 @@ import StreetTagBar from '../components/StreetTagBar'
 import StreetSpotForm from '../components/StreetSpotForm'
 import UpdateBanner from '../components/UpdateBanner'
 import { HudTop, StreetHud, useMedia } from '../components/StreetTouch'
+import type { RoomView } from '../lib/streetRoom'
+import { LOBBY } from '../lib/streetWorld'
 import { createStreet, parseMove, COMBO_MS, EMOTES, FEAST_COMBO, STAR_TOTAL, type Decor, type Dir, type Person, type Place, type Street as Game } from '../lib/street'
 
 const PetChat = lazy(() => import('../components/pet/PetChat'))
@@ -52,6 +54,10 @@ const keyMap: Record<string, Way | 'jump'> = {
   KeyS: 'down',
   Space: 'jump',
 }
+
+/** 開發者大樓的一樓大廳，不屬於任何人 */
+const lobby: RoomView = { floor: LOBBY, name: '一樓大廳', owner: '', ownerName: '', theme: 'lobby', props: [], games: [], links: 0, npc: null }
+const RUN_KEEP = 'nc_street_run' // 手機的跑步開關，記住上次的選擇
 
 const POKE_GAP = 900 // 和裝飾互動，最多多久一次
 const SOUND_GAP = 250 // 連打時最多每 0.25 秒送一次，合併期間按的次數
@@ -104,13 +110,14 @@ export default function Street() {
   const avatars = useStreetAvatars(me)
   const [dressing, setDressing] = useState(false) // 開著「我的街道角色」
   const { floors, missing: noFloors, changed: floorsChanged, call: callFloor } = useStreetFloors()
-  const [atPlace, setAtPlace] = useState<Place | null>(null) // 站在電梯、海報或連結架前面
-  const [level, setLevel] = useState<number | null>(null) // 在開發大樓幾樓；null＝在街上
-  const [lift, setLift] = useState<Map<number, number> | null>(null) // 開著電梯；內容是每層有幾個人
+  const [atPlace, setAtPlace] = useState<Place | null>(null) // 站在大門、傳送台、海報或連結架前面
+  const [level, setLevel] = useState<number | null>(null) // 在開發者大樓幾樓；null＝在街上
+  const [lift, setLift] = useState<Map<number, number> | null>(null) // 開著傳送台；內容是每層有幾個人
   const [touring, setTouring] = useState<{ game: number | null } | null>(null) // 打開這一層的介紹
   const [decorating, setDecorating] = useState<{ floor: Floor | null; owner: string } | null>(null)
   const floor = floors.find((f) => f.floor === level)
-  const room = useRoomView(floor)
+  const ownRoom = useRoomView(floor)
+  const room = level === LOBBY ? lobby : ownRoom
   const [menu, setMenu] = useState(false)
   const [chatting, setChatting] = useState(false)
   const [unread, setUnread] = useState(0)
@@ -322,7 +329,7 @@ export default function Street() {
     void reloadLooks()
     void channel.current?.send({ type: 'broadcast', event: 'look', payload: {} })
   }
-  // 搭電梯換樓層、這一層的內容更新、或主人退租時回到街上
+  // 傳送換樓層、這一層的內容更新、或主人退租時回到街上
   const inRoom = useRef<number | null>(null)
   useEffect(() => {
     const g = game.current
@@ -455,9 +462,12 @@ export default function Street() {
     if (!atPlace) return
     stop.current()
     audio.current?.play('open')
-    if (atPlace.kind !== 'lift') setTouring({ game: atPlace.kind === 'game' ? atPlace.index : null })
-    else if (tag && isPlaying(tag) && tag.players.some((p) => p.id === me)) toast('鬼抓人進行中，不能躲進大樓', 'info')
-    else if (noFloors) toast('大樓還沒開放，請管理員先執行 0069 的 SQL', 'info')
+    if (atPlace.kind === 'game' || atPlace.kind === 'links') setTouring({ game: atPlace.kind === 'game' ? atPlace.index : null })
+    else if (atPlace.kind === 'exit') setLevel(null)
+    else if (atPlace.kind === 'door') {
+      if (tag && isPlaying(tag) && tag.players.some((p) => p.id === me)) toast('鬼抓人進行中，不能躲進大樓', 'info')
+      else setLevel(LOBBY)
+    } else if (noFloors) toast('樓上還沒開放，請管理員先執行 0069 的 SQL', 'info')
     else setLift(game.current?.crowdByFloor() ?? new Map())
   }
   const use = () => (near ? game.current?.roast() : atPlace ? visit() : spot ? look() : poke())
@@ -479,19 +489,22 @@ export default function Street() {
         e.preventDefault()
         if (key !== 'jump') act.current.press(key, true)
         else if (!e.repeat) game.current?.jump()
-      } else if (e.code === 'KeyE') {
+      } else if (e.key === 'Shift') game.current?.setRun(true)
+      else if (e.code === 'KeyE') {
         if (!e.repeat) act.current.use()
       } else if (e.key === 'Enter' && !e.repeat && !(e.target as HTMLElement).closest?.('button, a')) {
         e.preventDefault()
         act.current.openChat(true)
-      } else if (!e.repeat && /^[1-5]$/.test(e.key)) act.current.emote(Number(e.key) - 1)
+      } else if (!e.repeat && /^(Digit|Numpad)[1-5]$/.test(e.code)) act.current.emote(Number(e.code.slice(-1)) - 1)
     }
     const onUp = (e: KeyboardEvent) => {
       const key = keyMap[e.code]
       if (key && key !== 'jump') act.current.press(key, false)
+      if (e.key === 'Shift') game.current?.setRun(false)
     }
     // 切走視窗時停下來，不然角色會一直走
     const halt = () => {
+      if (!matchMedia('(pointer: coarse)').matches) game.current?.setRun(false)
       if (!Object.values(held.current).some(Boolean)) return
       for (const key of ['left', 'right', 'up', 'down'] as const) act.current.press(key, false)
       game.current?.sync()
@@ -519,10 +532,16 @@ export default function Street() {
     game.current?.setDir(dir, dz)
   }
   const jump = () => game.current?.jump()
+  const [running, setRunning] = useState(() => localStorage.getItem(RUN_KEEP) === 'on')
+  const toggleRun = () => {
+    localStorage.setItem(RUN_KEEP, running ? 'off' : 'on')
+    setRunning(!running)
+  }
 
   // 手機直拿時把畫面轉 90 度，所以鎖定直向也能玩；平板和筆電不轉
   const touch = useMedia('(pointer: coarse)')
   const phone = useMedia('(pointer: coarse) and (max-width: 640px), (pointer: coarse) and (max-height: 500px)')
+  useEffect(() => game.current?.setRun(touch && running), [touch, running])
   const portrait = useMedia('(orientation: portrait)')
   const rotated = phone && portrait
   useEffect(() => {
@@ -537,7 +556,11 @@ export default function Street() {
     stop.current()
     setMenu(true)
   }
-  const placeVerb = atPlace?.kind === 'lift' ? '🛗 搭電梯' : atPlace?.kind === 'links' ? '🔗 看連結' : `🎮 看${(atPlace && floor?.games[atPlace.index]?.title) || '海報'}`
+  const placeVerb = !atPlace
+    ? ''
+    : atPlace.kind === 'game'
+      ? `🎮 看${floor?.games[atPlace.index]?.title || '海報'}`
+      : { door: '🚪 進入開發者大樓', exit: '🚪 回到街上', lift: '🌀 選擇樓層', links: '🔗 看連結' }[atPlace.kind]
   const open = spots.find((s) => s.id === reading)
   const [noteClosed, setNoteClosed] = useState(false)
 
@@ -572,7 +595,7 @@ export default function Street() {
         <canvas ref={stage} className="street-canvas street-3d" aria-hidden="true" />
         <canvas ref={canvas} className="street-canvas" role="img" aria-label="夜城街道遊戲畫面" />
         {touch ? (
-          <StreetHud rotated={rotated} top={top} sounds={active ?? []} onDir={steer} onJump={jump} onEmote={emote} onPlay={shout} />
+          <StreetHud rotated={rotated} top={top} sounds={active ?? []} onDir={steer} onJump={jump} running={running} onRun={toggleRun} onEmote={emote} onPlay={shout} />
         ) : (
           <div className="hud">
             {top}
@@ -719,7 +742,7 @@ export default function Street() {
               onGo={(f) => {
                 setLift(null)
                 audio.current?.play('bell')
-                setLevel(f?.floor ?? null)
+                setLevel(f)
               }}
               onEdit={
                 staff
