@@ -5,6 +5,9 @@ import './index.css'
 import App from './App'
 import { AuthProvider } from './auth/AuthProvider'
 import { UIProvider } from './lib/ui'
+import { openSharedLink } from './lib/share'
+
+openSharedLink()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -14,6 +14,8 @@ import { useAuth } from '../../auth/AuthProvider'
 import { discordAccountName } from '../../lib/discord'
 import EventPhotos from '../../components/EventPhotos'
 import EventPlace from '../../components/EventPlace'
+import ShareButton from '../../components/ShareButton'
+import { shareEventUrl, shareText } from '../../lib/share'
 
 interface PublicTicket {
   id: string
@@ -264,6 +266,7 @@ export default function PublicEvent() {
             </span>
           )}
         </div>
+        <ShareButton className="ghost share-open" title={ev.name} text={shareText(ev)} url={shareEventUrl(slug)} />
       </div>
 
       <div className="public-body">
