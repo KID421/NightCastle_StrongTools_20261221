@@ -353,6 +353,36 @@ function temple(k: Kit, h: Shop, sign: Sign) {
 }
 
 // ---------- 城牆與大門 ----------
+/** 夜城名片的青色與桃紅，只用在入口的招牌與 LOGO */
+const CARD_CYAN = '#23faff'
+const CARD_PINK = '#ff2f9e'
+/** 「夜」「城」：名片上的平行四邊形招牌（形狀同 assets/card 的 pink.svg、cyan.svg） */
+function gateSign(word: string, color: string, flip: boolean) {
+  return paint(456, 384, (c) => {
+    c.translate(32, 32)
+    c.scale(3, 3)
+    c.beginPath()
+    for (const [x, y] of [[3, 3], [114, 3], [128, 102], [17, 102]]) c.lineTo(flip ? 131 - x : x, y)
+    c.closePath()
+    c.fillStyle = 'rgba(9, 22, 44, 0.92)'
+    c.fill()
+    c.strokeStyle = color
+    c.lineWidth = 5
+    c.lineJoin = 'round'
+    c.shadowColor = color
+    c.shadowBlur = 30
+    c.stroke()
+    c.stroke()
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.font = `900 74px ${FONT}`
+    c.fillStyle = color
+    c.fillText(word, 65, 56)
+    c.fillStyle = '#fff'
+    c.shadowBlur = 12
+    c.fillText(word, 65, 56)
+  })
+}
 function cityWall(k: Kit, lights: Light[]) {
   const { x0, x1, z, d, h } = WALL
   k.box('stone', (x0 + x1) / 2, 0, z - d / 2, x1 - x0, h, d, '#6d6890')
@@ -762,22 +792,26 @@ export function buildTown(scene: THREE.Scene, time: { value: number }, fog: THRE
 
   cityWall(k, lights)
   cityGate(k, sign, lights)
-  for (const [word, x, color] of [['夜', WALL.logo - 215, PINK], ['城', WALL.logo + 215, CYAN]] as const) {
-    k.box('flat', x, 78, WALL.z + 4, 136, 136, 8, DARK)
-    sign(word, color, x, 146, WALL.z + 8.8, 128, 128)
+  for (const [word, x, color] of [['夜', WALL.logo - 215, CARD_PINK], ['城', WALL.logo + 215, CARD_CYAN]] as const) {
+    plane(gateSign(word, color, color === CARD_CYAN), 190, 160, scene, { transparent: true, depthWrite: false }).position.set(x, 146, WALL.z + 14)
+    lights.push({ x, z: WALL.z + 43, color, size: 142 })
   }
-  // LOGO：白色線條外面加上青色的光
+  // LOGO：和名片一樣，深色盾牌、白色線條，外面加上青色的光
   const logo = document.createElement('canvas')
   logo.width = 560
   logo.height = 784
   const logoMap = new THREE.CanvasTexture(logo)
   logoMap.colorSpace = THREE.SRGBColorSpace
   logoMap.anisotropy = 4
-  plane(logoMap, 186, 260, scene, { transparent: true }).position.set(WALL.logo, 141, WALL.z + 10.6)
+  plane(logoMap, 186, 260, scene, { transparent: true, depthWrite: false }).position.set(WALL.logo, 141, WALL.z + 14)
   const img = new Image()
   img.onload = () => {
     const c = logo.getContext('2d')!
-    c.shadowColor = CYAN
+    c.fillStyle = '#000e1c'
+    c.beginPath()
+    for (const [x, y] of [[0.02, 0.085], [0.26, 0.075], [0.5, 0.01], [0.74, 0.075], [0.98, 0.085], [0.98, 0.68], [0.93, 0.75], [0.5, 0.985], [0.07, 0.75], [0.02, 0.68]]) c.lineTo(30 + x * 500, 42 + y * 700)
+    c.fill()
+    c.shadowColor = CARD_CYAN
     c.shadowBlur = 26
     c.drawImage(img, 30, 42, 500, 700)
     c.drawImage(img, 30, 42, 500, 700)
