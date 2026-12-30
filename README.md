@@ -179,7 +179,7 @@
 - **舊版街道**：v0.91.0 以前的小鎮完整保留在 Git 標籤 `street-classic`，不占網站空間。要找回來：`git checkout street-classic -- src/lib/street*.ts src/pages/Street.tsx src/components/Street*.tsx`，再刪掉新版才有的 `streetClock.ts`、`streetSprites.ts`；也可以只看某個檔案 `git show street-classic:src/lib/streetTown.ts`
 - **夜城街道聊天**：電腦按 Enter、手機按聊天按鈕，說的話出現在頭上與左下角；發言經過資料庫檢查（身分、禁聲、100 字、10 秒 5 則）再廣播，內容只留 24 小時；自己和管理員可以收回
 - **夜城街道裝飾互動**：夜幣商店的五種裝飾是 3D 模型（`src/lib/streetDecor.ts`），走近按 E 互動，街上的人看到同一個結果；新增種類要一起改 `streetDecorInfo.ts` 並補 `public/decor/` 預覽圖
-- **街道紙娃娃**：在街道選單按「編輯像素角色」換髮型、眼睛、嘴巴、衣服、配件與顏色，可以隨機搭配或還原，儲存後街上的人都看得到（SQL 0089）。部件清單在 `src/lib/streetDoll.ts`、畫法在 `streetSprites.ts`，加新部件不用改資料庫
+- **街道紙娃娃**：在街道選單按「編輯像素角色」換髮型、眼睛、嘴巴、衣服、配件與顏色，可以隨機搭配或還原，儲存後街上的人都看得到（SQL 0089）。部件清單在 `src/lib/streetDoll.ts`、圖檔在 `src/assets/street-doll/`（每個部件一張 512×132 的 PNG，用固定的代表色畫，由 `streetArt.ts` 換色疊圖；換掉同名檔案就會換造型），讀不到圖檔時改用 `streetSprites.ts` 的程式畫法。加新部件不用改資料庫
 - **自訂街道角色**：預設大家都是像素角色，在街道選單打開「顯示自訂角色」才看得到；在街道選單上傳去背圖片（2D）或 GLB 模型（3D）當自己的角色，管理員可以停用（SQL 0070）
 - **開發者大樓的樓層**：從大門進一樓大廳，每層入口的傳送門可以選樓層；夥伴與管理員各認領一層，自訂風格、招牌、遊戲海報、連結與 NPC（SQL 0069）
 - **街道鬼抓人**：管理員在街道選單開局並指派鬼，參加的人名字會隱藏，被抓到也變成鬼；勝負由資料庫判斷（SQL 0068）

@@ -1,4 +1,5 @@
-/** 街上的像素角色：長相由紙娃娃（streetDoll.ts）決定，動作有待機、走路、跑步、跳躍。全部用程式一格一格畫，沒有外部素材 */
+/** 街上的像素角色：長相由紙娃娃（streetDoll.ts）決定，動作有待機、走路、跑步、跳躍。平常用圖檔（streetArt.ts）；圖檔還沒讀好或讀不到時，用這裡的程式畫 */
+import { artReady, drawArt, loadArt } from './streetArt'
 import { darker, INK as LINE, type Doll } from './streetDoll'
 
 type Ctx = CanvasRenderingContext2D
@@ -12,7 +13,7 @@ const FOOT = 41
 export const PX = 2
 /** 頭的中心（離腳底多高）與半徑，帽子和角用；整個人多高 */
 export const HEAD = { y: -47, r: 15 }
-export const TALL = 68
+export const TALL = 74
 
 /** 每個動作幾張圖、一張停多久（毫秒）；走路和跑步依走過的距離換圖 */
 const FRAMES: Record<Action, number> = { idle: 4, walk: 4, run: 6, jump: 1, fall: 1 }
@@ -394,8 +395,10 @@ function draw(c: Ctx, s: Style, facing: Facing, action: Action, n: number) {
     box(s.neon, hx + 2, y + 1, 1, 1)
     box(s.neon, hx + 13, y + 1, 1, 1)
   }
+}
 
-  // 四周描一圈深色
+/** 四周描一圈深色 */
+function outline(c: Ctx) {
   const img = c.getImageData(0, 0, W, H)
   const solid = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && img.data[(y * W + x) * 4 + 3] > 0
   c.fillStyle = LINE
@@ -403,13 +406,16 @@ function draw(c: Ctx, s: Style, facing: Facing, action: Action, n: number) {
     for (let x = 0; x < W; x++) if (!solid(x, y) && (solid(x + 1, y) || solid(x - 1, y) || solid(x, y + 1) || solid(x, y - 1))) c.fillRect(x, y, 1, 1)
 }
 
+void loadArt()
+
 const cache = new Map<string, HTMLCanvasElement>()
 const keys = new WeakMap<Doll, string>()
 /** 長相一樣的人共用同一批圖 */
 export function keyOf(doll: Doll) {
+  // 圖檔讀好後代碼會變，畫面才會重畫
   let key = keys.get(doll)
   if (!key) keys.set(doll, (key = Object.entries(doll).sort().flat().join()))
-  return key
+  return artReady() ? `art|${key}` : key
 }
 /** 取一張圖；同一種長相的同一個動作只畫一次 */
 function frame(doll: Doll, facing: Facing, action: Action, n: number) {
@@ -420,7 +426,12 @@ function frame(doll: Doll, facing: Facing, action: Action, n: number) {
     sheet = document.createElement('canvas')
     sheet.width = W
     sheet.height = H
-    draw(sheet.getContext('2d', { willReadFrequently: true })!, styleOf(doll), facing, action, n)
+    const c = sheet.getContext('2d', { willReadFrequently: true })!
+    // 睡著的人固定用閉眼那一格，剛好在半空中時不能超過那個動作的格數
+    const at = Math.min(n, FRAMES[action] - 1)
+    if (artReady()) drawArt(c, doll, facing, action, at)
+    else draw(c, styleOf(doll), facing, action, at)
+    outline(c)
     cache.set(key, sheet)
   }
   return sheet
