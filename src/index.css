@@ -2385,3 +2385,17 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 .meal-foot p { margin: 0 0 0.5rem; }
 .meal-foot > div:last-child { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .meal-foot > div:last-child > button { flex: none; }
+
+/* 分享活動 */
+.public-hero .share-open { align-self: flex-start; }
+.site-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.project-hero-acts { display: flex; flex-wrap: wrap; gap: 0.5rem; flex: none; }
+.modal.share-dialog { max-height: 86dvh; overflow-y: auto; }
+.share-dialog h3 { margin: 0; }
+.share-dialog > button { justify-content: center; }
+.share-text { margin: 0; white-space: pre-line; overflow-wrap: anywhere; color: var(--muted); font-size: 0.9rem; }
+.share-targets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+.share-copy { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
+.share-targets .button-like, .share-copy button { justify-content: center; padding-inline: 0.4rem; }
+.share-qr { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
+.share-qr img { width: 160px; height: 160px; border-radius: 10px; }

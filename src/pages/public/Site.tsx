@@ -27,6 +27,8 @@ import BlockView, { useSiteUrls } from './SiteBlocks'
 import { Cover, year, PostCard, UpdateList, type SiteData, type SiteDiscord, type SiteEvent, type SitePost } from './SiteCards'
 import EventPhotos from '../../components/EventPhotos'
 import EventPlace from '../../components/EventPlace'
+import ShareButton from '../../components/ShareButton'
+import { shareSiteEventUrl, shareText } from '../../lib/share'
 
 /** 官網共用外框：品牌、導覽、夥伴登入、頁尾 */
 export function SiteShell({
@@ -240,11 +242,14 @@ export function SiteEventPage() {
           <EventPlace location={p.location} url={p.location_url} size={15} />
         </div>
         {p.summary && <p className="site-lead">{p.summary}</p>}
-        {p.reg_slug && (
-          <Link className="site-btn" to={`/e/${p.reg_slug}`}>
-            <Ticket size={16} /> 立即報名
-          </Link>
-        )}
+        <div className="site-actions">
+          {p.reg_slug && (
+            <Link className="site-btn" to={`/e/${p.reg_slug}`}>
+              <Ticket size={16} /> 立即報名
+            </Link>
+          )}
+          <ShareButton className="ghost" title={p.name} text={shareText(p)} url={shareSiteEventUrl(id)} />
+        </div>
         {p.jam_theme && (
           <div className="site-jam-theme">
             <Gamepad2 size={16} /> 本屆主題：<strong>{p.jam_theme}</strong>

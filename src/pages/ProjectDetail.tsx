@@ -47,6 +47,8 @@ import MentionText from '../components/MentionText'
 import { projectLeads, todoOwners } from '../lib/todo'
 import EventDialog, { draftFromEvent, newDraft, type EventDraft } from '../components/EventDialog'
 import EventPlace from '../components/EventPlace'
+import ShareButton from '../components/ShareButton'
+import { shareEventUrl, shareText } from '../lib/share'
 
 // 編輯器比較大，進到日誌分頁才載入
 const PostsTab = lazy(() => import('./project/PostsTab'))
@@ -235,9 +237,14 @@ export default function ProjectDetail() {
           </div>
           {project.description && <MentionText className="project-desc" text={project.description} members={members} />}
         </div>
-        <button className="ghost" onClick={() => setEditingProject(true)}>
-          <Pencil size={15} /> 編輯
-        </button>
+        <div className="project-hero-acts">
+          {project.reg_enabled && project.reg_slug && (
+            <ShareButton title={project.name} text={shareText(project)} url={shareEventUrl(project.reg_slug)} />
+          )}
+          <button className="ghost" onClick={() => setEditingProject(true)}>
+            <Pencil size={15} /> 編輯
+          </button>
+        </div>
       </div>
 
       <div className="tabs" role="tablist">
