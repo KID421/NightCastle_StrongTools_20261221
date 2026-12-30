@@ -114,8 +114,8 @@ export default function StreetAvatarDialog({
 
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
-      <div className="modal spot-form avatar-form" role="dialog" aria-label="我的街道角色" onMouseDown={(e) => e.stopPropagation()}>
-        <h2>我的街道角色</h2>
+      <div className="modal spot-form avatar-form" role="dialog" aria-label="上傳自己的角色" onMouseDown={(e) => e.stopPropagation()}>
+        <h2>上傳自己的角色</h2>
         {mine?.blocked ? (
           <p className="error">你的自訂角色被管理員停用了，有問題請找管理員。</p>
         ) : (

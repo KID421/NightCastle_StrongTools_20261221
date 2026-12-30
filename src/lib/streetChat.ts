@@ -15,13 +15,13 @@ export const CHAT_MAX = 100
 const KEEP = 60
 
 /** ready：undefined＝讀取中，false＝還沒執行 0060 */
-export function useStreetChat(userId: string, onLine: (line: ChatLine) => void, onGone: (line: ChatLine) => void, onTag: (game: unknown) => void, onFloor: () => void, onAvatar: () => void) {
+export function useStreetChat(userId: string, onLine: (line: ChatLine) => void, onGone: (line: ChatLine) => void, onTag: (game: unknown) => void, onFloor: () => void, onAvatar: () => void, onDoll: () => void) {
   const [lines, setLines] = useState<ChatLine[]>([])
   const [ready, setReady] = useState<boolean>()
   const seen = useRef(new Map<number, ChatLine>())
-  const call = useRef({ onLine, onGone, onTag, onFloor, onAvatar })
+  const call = useRef({ onLine, onGone, onTag, onFloor, onAvatar, onDoll })
   useEffect(() => {
-    call.current = { onLine, onGone, onTag, onFloor, onAvatar }
+    call.current = { onLine, onGone, onTag, onFloor, onAvatar, onDoll }
   })
 
   /** 自己送出的會從回傳值和廣播各來一次，只算一次 */
@@ -68,6 +68,8 @@ export function useStreetChat(userId: string, onLine: (line: ChatLine) => void, 
           .on('broadcast', { event: 'tag' }, ({ payload }) => call.current.onTag(payload))
           // 有人改了開發大樓的樓層（0069）
           .on('broadcast', { event: 'floor' }, () => call.current.onFloor())
+          // 有人換了像素角色的造型（0089）
+          .on('broadcast', { event: 'doll' }, () => call.current.onDoll())
           // 有人換了自訂角色（0070）
           .on('broadcast', { event: 'avatar' }, () => call.current.onAvatar())
           .on('broadcast', { event: 'unsay' }, ({ payload }) => drop(Number(payload?.id))),

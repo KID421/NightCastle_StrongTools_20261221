@@ -19,6 +19,7 @@ import { useStreetChat, type ChatLine } from '../lib/streetChat'
 import { isPlaying, useStreetTag } from '../lib/streetTag'
 import { useStreetSpots, type StreetSpot } from '../lib/streetSpots'
 import { useStreetAvatars } from '../lib/streetAvatars'
+import { useStreetDolls } from '../lib/streetDolls'
 import { useRoomView, useStreetFloors, type Floor } from '../lib/streetFloors'
 import { HELPER } from '../lib/streetZones'
 import '../components/pet/pet.css'
@@ -37,6 +38,7 @@ import { createStreet, parseMove, COMBO_MS, EMOTES, FEAST_COMBO, STAR_TOTAL, typ
 
 const PetChat = lazy(() => import('../components/pet/PetChat'))
 const StreetAvatarDialog = lazy(() => import('../components/StreetAvatarDialog'))
+const StreetDollDialog = lazy(() => import('../components/StreetDollDialog'))
 const StreetLift = lazy(() => import('../components/StreetLift'))
 const StreetFloorPanel = lazy(() => import('../components/StreetFloorPanel'))
 const StreetFloorForm = lazy(() => import('../components/StreetFloorForm'))
@@ -108,6 +110,8 @@ export default function Street() {
   const [editing, setEditing] = useState<StreetSpot | 'new' | null>(null)
   const [helping, setHelping] = useState(false) // 正在和小腸腸聊天
   const avatars = useStreetAvatars(me)
+  const dolls = useStreetDolls(me)
+  const [styling, setStyling] = useState(false) // 開著「編輯像素角色」
   const [dressing, setDressing] = useState(false) // 開著「我的街道角色」
   const { floors, missing: noFloors, changed: floorsChanged, call: callFloor } = useStreetFloors()
   const [atPlace, setAtPlace] = useState<Place | null>(null) // 站在大門、傳送台、海報或連結架前面
@@ -302,7 +306,7 @@ export default function Street() {
     [me, muted],
   )
   const unheard = useCallback((l: ChatLine) => game.current?.say(l.user_id, ''), [])
-  const chat = useStreetChat(me, heard, unheard, takeTag, floorsChanged, avatars.changed)
+  const chat = useStreetChat(me, heard, unheard, takeTag, floorsChanged, avatars.changed, dolls.changed)
   const lines = useMemo(() => {
     const hide = new Set(mutes.map((m) => m.user_id))
     return chat.lines.filter((l) => l.user_id === me || !hide.has(l.user_id))
@@ -341,6 +345,7 @@ export default function Street() {
     g.enter(room)
     if (level !== null && !room) setLevel(null)
   }, [room, level])
+  useEffect(() => game.current?.setDolls(dolls.list), [dolls.list])
   useEffect(() => game.current?.setAvatars(avatars.specs), [avatars.specs])
   const hasDecor = looks.some((l) => l.user_id === me && l.decor)
 
@@ -645,10 +650,10 @@ export default function Street() {
               <TriangleAlert size={15} /> 這個瀏覽器沒辦法顯示 3D 畫面。請更新瀏覽器，或在瀏覽器設定裡開啟「硬體加速」後重新整理。
             </p>
           )}
-          {admin && (soundError || chat.ready === false || spotError || noTag || noFloors || avatars.missing) && (
+          {admin && (soundError || chat.ready === false || spotError || noTag || noFloors || avatars.missing || dolls.missing) && (
             <p className="street-note">
               <TriangleAlert size={15} />
-              {[soundError && '語音（0031）', chat.ready === false && '聊天（0060）', spotError && '佈告欄（0061）', noTag && '鬼抓人（0068）', noFloors && '大樓樓層（0069）', avatars.missing && '自訂角色（0070）'].filter(Boolean).join('、')}
+              {[soundError && '語音（0031）', chat.ready === false && '聊天（0060）', spotError && '佈告欄（0061）', noTag && '鬼抓人（0068）', noFloors && '大樓樓層（0069）', avatars.missing && '自訂角色（0070）', dolls.missing && '編輯像素角色（0089）'].filter(Boolean).join('、')}
               還沒開啟，請先執行括號裡的 SQL。
             </p>
           )}
@@ -714,6 +719,14 @@ export default function Street() {
                     void tagDo('open', { p_minutes: minutes })
                   }
                 : undefined
+            }
+            onDoll={
+              dolls.missing
+                ? undefined
+                : () => {
+                    setMenu(false)
+                    setStyling(true)
+                  }
             }
             onAvatar={
               avatars.missing
@@ -815,6 +828,22 @@ export default function Street() {
             onClose={() => setHelping(false)}
             onThinking={(on) => on && game.current?.tell('讓我想想……')}
             onAnswer={(text) => game.current?.tell(plain(text))}
+          />
+        </Suspense>
+      )}
+      {styling && (
+        <Suspense fallback={null}>
+          <StreetDollDialog
+            me={me}
+            mine={dolls.list.get(me)}
+            // 正在顯示上傳的角色時，街上看不到像素角色
+            covered={avatars.specs.has(me)}
+            onSave={async (doll) => {
+              await dolls.save(doll)
+              setStyling(false)
+              toast(doll ? '換上新造型了' : '換回原本的長相了')
+            }}
+            onClose={() => setStyling(false)}
           />
         </Suspense>
       )}
