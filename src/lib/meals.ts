@@ -12,7 +12,7 @@ export interface MenuItem {
   note: string
   /** false＝停止點餐，已經點的保留 */
   available: boolean
-  /** 算不算餐點：報名費能折抵、計入低消（0090）；酒水是 false。還沒執行 SQL 時沒有這個欄位，視為可以 */
+  /** 算不算餐點：報名費能折抵、計入低消（0090）；暢飲方案是 false。還沒執行 SQL 時沒有這個欄位，視為可以 */
   offsettable?: boolean
 }
 
@@ -31,7 +31,7 @@ export interface MealMenu {
   note: string | null
   /** 已付的報名費可以折抵的金額 */
   credit: number
-  /** 每人餐點低消，酒水不算（0090） */
+  /** 每人低消，暢飲方案不算（0090、0091） */
   minimum?: number | null
   items: MenuItem[]
   /** 品項 ID → 數量 */
@@ -129,7 +129,7 @@ export const menuSections = <T extends MenuItem>(items: T[]) =>
 export const orderTotal = (items: MenuItem[], order: Record<string, number>) =>
   items.reduce((s, i) => s + i.price * (order[i.id] ?? 0), 0)
 
-/** 報名費折抵：只抵可折抵的餐點，酒水全額付 */
+/** 報名費折抵：只抵可折抵的餐點，暢飲方案全額付 */
 export function mealBill(lines: { item: MenuItem; qty: number }[], credit: number, minimum?: number | null) {
   const sum = (list: typeof lines) => list.reduce((s, l) => s + l.item.price * l.qty, 0)
   const total = sum(lines)
@@ -155,7 +155,7 @@ export interface MealPerson {
   credit: number
   /** 實際折抵多少 */
   used: number
-  /** 酒水等不能折抵的金額 */
+  /** 暢飲方案等不能折抵的金額 */
   full: number
   /** 餐點離低消還差多少 */
   short: number
@@ -210,7 +210,7 @@ export const peopleText = (title: string, stats: ReturnType<typeof mealStats>) =
     `${title} 每人餐費`,
     ...stats.billed.flatMap((p) => [
       '',
-      `${p.reg.name}：${p.credit ? `原價 ${twd(p.total)}，報名費折抵 ${twd(p.used)}${p.full ? `（酒水等 ${twd(p.full)} 不折抵）` : ''}，` : ''}實際要付 ${twd(p.due)}${p.short ? `，餐點低消還差 ${twd(p.short)}` : ''}`,
+      `${p.reg.name}：${p.credit ? `原價 ${twd(p.total)}，報名費折抵 ${twd(p.used)}${p.full ? `（暢飲方案 ${twd(p.full)} 不折抵）` : ''}，` : ''}實際要付 ${twd(p.due)}${p.short ? `，低消還差 ${twd(p.short)}` : ''}`,
       ...p.lines.map((l) => `・${itemLabel(l.item)} × ${l.qty}${l.plan ? '（報名方案）' : ''}`),
     ]),
     '',
