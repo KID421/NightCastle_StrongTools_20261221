@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { Kit, type Materials } from './streetKit'
+import { CYAN, Kit, PINK, type Materials } from './streetKit'
 import type { DecorModel } from './streetDecor'
 import { HOME_SIGN } from './streetYards'
 import { HOME_KEYS, homes, type Home, type HomeKey } from './streetZones'
@@ -165,10 +165,8 @@ const maomao: Look = {
 }
 
 /** 開發者大樓：一座直入雲端的圓塔，樓層一環一環往上疊，中段與塔頂各有一座圓形擂台 */
-const CYAN = '#59e8ff'
-const PINK = '#ff4fa3'
-const PANEL = '#7d84a8'
-const DEEP = '#2b2746'
+const PANEL = '#64809a'
+const DEEP = '#0f2638'
 const tower: Look = {
   ground(k, r, { w, d }, { doorAt, lantern, bush }) {
     const mid = -d / 2

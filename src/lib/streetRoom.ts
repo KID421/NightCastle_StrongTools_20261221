@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { Kit, paint, rng, type Mat, type Materials } from './streetKit'
+import { CYAN, DARK, Kit, NAVY, paint, PINK, rng, type Mat, type Materials } from './streetKit'
 import { LOBBY, ROOM, roomX } from './streetWorld'
 
 /** 開發大樓裡的房間：格局固定，牆面、地板與海報依照樓層主人的設定 */
@@ -52,35 +52,35 @@ const dots = (k: Kit, r: () => number, count: number, colors: string[], size: nu
 
 const themes: Record<RoomTheme, Theme> = {
   lobby: {
-    wall: '#3a3562', wallMat: 'metal', trim: '#59e8ff', floor: '#6a6690', floorMat: 'stone', rug: ['#1f1a3a', '#59e8ff'], sign: '#7df3ff',
+    wall: '#1d3c52', wallMat: 'metal', trim: CYAN, floor: '#4d6a80', floorMat: 'stone', rug: [NAVY, CYAN], sign: '#7df3ff',
     extra(k) {
-      for (const [y, c] of [[14, '#ff4fa3'], [H - 12, '#59e8ff']] as const) k.box('glow', 0, y, BACK + 2, W - 10, 2.5, 2, c)
+      for (const [y, c] of [[14, PINK], [H - 12, CYAN]] as const) k.box('glow', 0, y, BACK + 2, W - 10, 2.5, 2, c)
       // 樓層的光柱，像一座縮小的塔
       for (const x of [-60, 120]) {
-        k.box('flat', x, 10, BACK + 3, 34, 138, 5, '#1b1533')
-        for (let i = 0; i < 12; i++) k.box('glow', x, 16 + i * 11, BACK + 6, 24, 6, 1.5, i % 3 ? '#59e8ff' : '#ff4fa3')
+        k.box('flat', x, 10, BACK + 3, 34, 138, 5, NAVY)
+        for (let i = 0; i < 12; i++) k.box('glow', x, 16 + i * 11, BACK + 6, 24, 6, 1.5, i % 3 ? CYAN : PINK)
       }
       // 大樓的立體投影
-      k.cyl('metal', 30, 0, BACK + 34, 36, 30, 12, 20, '#8d86b5')
-      k.cyl('glow', 30, 12, BACK + 34, 26, 26, 1, 20, '#59e8ff')
+      k.cyl('metal', 30, 0, BACK + 34, 36, 30, 12, 20, '#7390a6')
+      k.cyl('glow', 30, 12, BACK + 34, 26, 26, 1, 20, CYAN)
       for (let i = 0; i < 9; i++) {
         const wide = 17 - i * 1.1
         k.cyl('glow', 30, 20 + i * 10, BACK + 34, wide, wide - 0.6, 5, 16, i % 3 ? '#4fc9e6' : '#ff6fb8')
       }
       for (const y of [58, 104]) k.cyl('glow', 30, y, BACK + 34, 25, 25, 2.5, 20, '#ffd76a')
-      k.cyl('glow', 30, 108, BACK + 34, 7, 0, 16, 10, '#59e8ff')
+      k.cyl('glow', 30, 108, BACK + 34, 7, 0, 16, 10, CYAN)
       // 服務台
       for (const x of [-140, 156]) {
-        k.box('metal', x, 0, BACK + 24, 74, 34, 26, '#7a74a6')
-        k.box('glow', x, 26, BACK + 37.5, 66, 2.5, 1, '#ff4fa3')
-        k.box('flat', x, 34, BACK + 24, 80, 4, 32, '#2a2548')
-        k.box('glow', x - 16, 40, BACK + 20, 26, 18, 1.5, '#59e8ff')
+        k.box('metal', x, 0, BACK + 24, 74, 34, 26, '#5a7890')
+        k.box('glow', x, 26, BACK + 37.5, 66, 2.5, 1, PINK)
+        k.box('flat', x, 34, BACK + 24, 80, 4, 32, DARK)
+        k.box('glow', x - 16, 40, BACK + 20, 26, 18, 1.5, CYAN)
       }
       // 出口
-      k.box('flat', EXIT, 0, BACK + 2, 84, 106, 6, '#1b1533')
+      k.box('flat', EXIT, 0, BACK + 2, 84, 106, 6, NAVY)
       k.quad('glow', [EXIT - 34, 3, BACK + 6], [EXIT + 34, 3, BACK + 6], [EXIT + 34, 92, BACK + 6], [EXIT - 34, 92, BACK + 6], '#ffcf8a', [0.7, 0.7, 1, 1])
-      k.box('flat', EXIT, 3, BACK + 7, 2.5, 89, 1, '#1b1533')
-      for (const s of [-1, 1]) k.box('glow', EXIT + s * 42, 0, BACK + 6, 3, 106, 2, '#ff4fa3')
+      k.box('flat', EXIT, 3, BACK + 7, 2.5, 89, 1, NAVY)
+      for (const s of [-1, 1]) k.box('glow', EXIT + s * 42, 0, BACK + 6, 3, 106, 2, PINK)
     },
   },
   wood: {
@@ -91,11 +91,11 @@ const themes: Record<RoomTheme, Theme> = {
     },
   },
   neon: {
-    wall: '#2b2848', wallMat: 'plaster', trim: '#46406e', floor: '#4a4670', floorMat: 'stone', rug: ['#22203c', '#ff4fa3'], sign: '#7df3ff',
+    wall: '#14303f', wallMat: 'plaster', trim: '#2b5468', floor: '#35566a', floorMat: 'stone', rug: [NAVY, PINK], sign: '#7df3ff',
     extra(k, r) {
-      for (const [y, c] of [[22, '#ff4fa3'], [28, '#59e8ff'], [H - 10, '#a06bff']] as const) k.box('glow', 0, y, BACK + 2, W - 10, 2.5, 2, c)
+      for (const [y, c] of [[22, PINK], [28, CYAN], [H - 10, '#a06bff']] as const) k.box('glow', 0, y, BACK + 2, W - 10, 2.5, 2, c)
       // 一排伺服器機櫃的燈
-      for (let i = 0; i < 90; i++) k.box('glow', -W / 2 + 14 + (i % 45) * 14, 5 + Math.floor(i / 45) * 7, BACK + 2, 5, 2.5, 1.5, ['#59e8ff', '#7dff9a', '#ff4fa3', '#3a3660'][(r() * 4) | 0])
+      for (let i = 0; i < 90; i++) k.box('glow', -W / 2 + 14 + (i % 45) * 14, 5 + Math.floor(i / 45) * 7, BACK + 2, 5, 2.5, 1.5, [CYAN, '#7dff9a', PINK, '#1f4254'][(r() * 4) | 0])
     },
   },
   ocean: {
@@ -216,14 +216,14 @@ export function buildRoom(scene: THREE.Scene, mats: Materials, view: RoomView) {
 
   // 傳送門與地上的傳送台：每一層都有，選要去的樓層
   k.at(ROOM.lift, 0, BACK, () => {
-    k.box('flat', 0, 0, 3, 86, 108, 6, '#1b1533')
+    k.box('flat', 0, 0, 3, 86, 108, 6, NAVY)
     k.quad('glow', [-34, 3, 7], [34, 3, 7], [34, 98, 7], [-34, 98, 7], '#4fd8f5', [0.35, 0.35, 1, 1])
     for (let i = 0; i < 5; i++) k.box('glow', 0, 14 + i * 18, 7.5, 62 - i * 9, 2, 1, i % 2 ? '#ffffff' : '#b7f6ff')
-    for (const s of [-1, 1]) k.box('glow', s * 42, 0, 6, 3, 108, 2, '#59e8ff')
-    k.box('glow', 0, 108, 6, 87, 3, 2, '#ff4fa3')
-    k.cyl('glow', 0, 0.3, 46, 40, 40, 1.2, 28, '#59e8ff')
+    for (const s of [-1, 1]) k.box('glow', s * 42, 0, 6, 3, 108, 2, CYAN)
+    k.box('glow', 0, 108, 6, 87, 3, 2, PINK)
+    k.cyl('glow', 0, 0.3, 46, 40, 40, 1.2, 28, CYAN)
     k.cyl('flat', 0, 0.6, 46, 36, 36, 1.4, 28, '#1f1a3a')
-    k.cyl('glow', 0, 0.9, 46, 22, 22, 1.5, 28, '#ff4fa3')
+    k.cyl('glow', 0, 0.9, 46, 22, 22, 1.5, 28, PINK)
     k.cyl('flat', 0, 1.2, 46, 19, 19, 1.6, 28, '#1f1a3a')
   })
   // 地毯

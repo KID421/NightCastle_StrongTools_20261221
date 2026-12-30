@@ -68,14 +68,14 @@ export interface Shop {
 }
 const FRONT = -132
 export const shops: Shop[] = [
-  { kind: 'shop', x: 1012, z: FRONT, w: 134, d: 130, h: 214, wall: '#8d86a8', neon: '#ff4fa3', name: '夜貓早餐店', signs: ['蛋餅', '豆漿'] },
-  { kind: 'mall', x: 1180, z: FRONT, w: 178, d: 146, h: 262, wall: '#5f6a8c', neon: '#59e8ff', name: '夜城超商', signs: ['24H', '電玩大樓'] },
+  { kind: 'shop', x: 1012, z: FRONT, w: 134, d: 130, h: 214, wall: '#8d86a8', neon: '#ff2f9e', name: '夜貓早餐店', signs: ['蛋餅', '豆漿'] },
+  { kind: 'mall', x: 1180, z: FRONT, w: 178, d: 146, h: 262, wall: '#5f6a8c', neon: '#23faff', name: '夜城超商', signs: ['24H', '電玩大樓'] },
   { kind: 'shop', x: 1444, z: FRONT, w: 176, d: 136, h: 196, wall: '#a88f86', neon: '#ffb347', name: '珍珠奶茶', signs: ['手搖', '半糖少冰'] },
   { kind: 'temple', x: 1645, z: FRONT, w: 196, d: 150, h: 104, wall: '#b3493f', neon: '#ffd45e', name: '夜城宮', signs: [] },
   { kind: 'diner', x: 1903, z: FRONT, w: 160, d: 140, h: 226, wall: '#7c8799', neon: '#ff6a4a', name: '深夜食堂', signs: ['滷肉飯', '牛肉麵'] },
-  { kind: 'mall', x: 2424, z: FRONT, w: 164, d: 146, h: 278, wall: '#6d5f92', neon: '#ff4fa3', name: '夾娃娃機', signs: ['KTV', '唱到天亮'] },
+  { kind: 'mall', x: 2424, z: FRONT, w: 164, d: 146, h: 278, wall: '#6d5f92', neon: '#ff2f9e', name: '夾娃娃機', signs: ['KTV', '唱到天亮'] },
   { kind: 'shop', x: 2604, z: FRONT, w: 174, d: 134, h: 206, wall: '#8f9a92', neon: '#7dff9a', name: '電子零件行', signs: ['維修', '義體改裝'] },
-  { kind: 'diner', x: 2836, z: FRONT, w: 164, d: 140, h: 236, wall: '#93809c', neon: '#59e8ff', name: '鹽酥雞', signs: ['九層塔', '宵夜'] },
+  { kind: 'diner', x: 2836, z: FRONT, w: 164, d: 140, h: 236, wall: '#93809c', neon: '#23faff', name: '鹽酥雞', signs: ['九層塔', '宵夜'] },
   { kind: 'mall', x: 3020, z: FRONT, w: 182, d: 150, h: 288, wall: '#556b86', neon: '#b08bff', name: '遊戲開發學院', signs: ['招生中', '像素教室'] },
   { kind: 'shop', x: 3205, z: FRONT, w: 164, d: 130, h: 200, wall: '#a5908a', neon: '#ffe45c', name: '古早味便當', signs: ['排骨', '雞腿'] },
   { kind: 'mall', x: 4110, z: FRONT, w: 168, d: 146, h: 252, wall: '#64708f', neon: '#7df3ff', name: '夜城電影院', signs: ['首映', '午夜場'] },
@@ -117,8 +117,8 @@ export const covers: Cover[] = [
   // 城門外與河邊
   { kind: 'truck', x: 170, z: 250, w: 150, d: 58, h: 84, color: '#3f7fd0' },
   { kind: 'container', x: 640, z: 262, w: 130, d: 52, h: 76, color: '#d0584a' },
-  { kind: 'vending', x: 1440, z: 238, w: 92, d: 28, h: 84, color: '#59e8ff' },
-  { kind: 'billboard', x: 1960, z: 250, w: 150, d: 22, h: 98, color: '#ff4fa3' },
+  { kind: 'vending', x: 1440, z: 238, w: 92, d: 28, h: 84, color: '#23faff' },
+  { kind: 'billboard', x: 1960, z: 250, w: 150, d: 22, h: 98, color: '#ff2f9e' },
   { kind: 'planter', x: 2130, z: 312, w: 110, d: 40, h: 74, color: '#5f8f6a' },
   { kind: 'booth', x: 2310, z: 246, w: 54, d: 46, h: 96, color: '#7dff9a' },
   { kind: 'vending', x: 2810, z: 238, w: 92, d: 28, h: 84, color: '#ffb347' },
@@ -132,12 +132,12 @@ export const covers: Cover[] = [
   { kind: 'dumpster', x: 1760, z: -356, w: 84, d: 44, h: 66, color: '#5a6fa8' },
   { kind: 'cargo', x: 2050, z: -366, w: 100, d: 56, h: 90, color: '#7a6a8c' },
   { kind: 'container', x: 1860, z: -520, w: 130, d: 52, h: 78, color: '#8a5fc0', y: TERRACE.h },
-  { kind: 'booth', x: 2160, z: -540, w: 54, d: 46, h: 96, color: '#ff4fa3', y: TERRACE.h },
+  { kind: 'booth', x: 2160, z: -540, w: 54, d: 46, h: 96, color: '#ff2f9e', y: TERRACE.h },
   { kind: 'container', x: 2520, z: -515, w: 130, d: 52, h: 78, color: '#3f9a8c', y: TERRACE.h },
   { kind: 'dumpster', x: 2560, z: -362, w: 84, d: 44, h: 66, color: '#a85a5a' },
   { kind: 'cargo', x: 3060, z: -380, w: 100, d: 70, h: 92, color: '#6a7a8c' },
   { kind: 'container', x: 3190, z: -540, w: 140, d: 54, h: 78, color: '#d0584a' },
-  { kind: 'vending', x: 3300, z: -400, w: 92, d: 28, h: 84, color: '#ff4fa3' },
+  { kind: 'vending', x: 3300, z: -400, w: 92, d: 28, h: 84, color: '#ff2f9e' },
   // 市集後面與大樓旁
   { kind: 'container', x: 3560, z: -420, w: 140, d: 54, h: 78, color: '#4a86c8' },
   { kind: 'cargo', x: 3800, z: -500, w: 100, d: 70, h: 92, color: '#8f7a5c' },
@@ -172,7 +172,7 @@ export const trees: [number, number, number][] = [
 ]
 /** 停在路邊的機車 [x, z, 顏色] */
 export const scooters: [number, number, string][] = [
-  [950, 212, '#ff4fa3'], [984, 212, '#59e8ff'], [1960, -92, '#ffe45c'], [2700, 212, '#7dff9a'], [2734, 212, '#ff9d3c'], [3270, -92, '#b08bff'], [4010, 212, '#59e8ff'],
+  [950, 212, '#ff2f9e'], [984, 212, '#23faff'], [1960, -92, '#ffe45c'], [2700, 212, '#7dff9a'], [2734, 212, '#ff9d3c'], [3270, -92, '#b08bff'], [4010, 212, '#23faff'],
 ]
 
 /** 捷運高架：在後巷再後面 */

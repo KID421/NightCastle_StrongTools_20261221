@@ -1674,9 +1674,9 @@ a.site-card:hover { transform: translateY(-3px); border-color: var(--line-2); }
 }
 
 /* ===== 夜城街道：搖桿與手機橫向滿版 ===== */
-.joystick { width: 116px; height: 116px; flex: none; border-radius: 50%; display: grid; place-items: center; touch-action: none; background: rgba(139, 123, 255, 0.16); border: 2px solid rgba(255, 255, 255, 0.22); }
+.joystick { width: 116px; height: 116px; flex: none; border-radius: 50%; display: grid; place-items: center; touch-action: none; background: rgba(10, 70, 88, 0.32); border: 2px solid rgba(73, 237, 246, 0.5); }
 .joystick span { width: 52px; height: 52px; border-radius: 50%; background: rgba(255, 255, 255, 0.42); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3); transition: transform 0.12s; pointer-events: none; }
-.joystick.held { background: rgba(139, 123, 255, 0.3); }
+.joystick.held { background: rgba(10, 90, 110, 0.45); }
 .joystick.held span { transition: none; background: rgba(255, 255, 255, 0.65); }
 .jump-btn { width: 92px; height: 78px; flex: none; flex-direction: column; gap: 0; padding: 0; border-radius: 24px; touch-action: none; font-weight: 700; background: rgba(139, 123, 255, 0.35); border: 2px solid rgba(255, 255, 255, 0.28); }
 .jump-btn:hover { background: rgba(139, 123, 255, 0.35); }
@@ -2099,13 +2099,42 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 #videos .site-works-head h2 { margin: 0; }
 
 /* ---------- 夜城街道（整頁） ---------- */
-.street-page { position: fixed; inset: 0; background: #12102a; overflow: hidden; }
-.street-page.loading { display: grid; place-items: center; background: var(--bg); color: var(--muted); }
+/* 街道裡的面板、對話框和按鈕換成夜城名片的配色 */
+html.street-lock {
+  --bg: #020c15; --panel: #061826; --panel-2: #0a2233; --hover: #0f3044; --line: #143a4c; --line-2: #1f5f70;
+  --text: #ecf8fb; --muted: #8fb0be; --faint: #5d7f8e; --accent: #23dfe8; --accent-strong: #62f3f8; --accent-soft: rgba(35, 250, 255, 0.13);
+}
+:where(html.street-lock) button { color: #00141c; }
+html.street-lock .modal, html.street-lock .drawer { background: radial-gradient(ellipse at 50% 30%, #0a2a3c, #04111d 75%); }
+html.street-lock .modal { border-color: #2fb9c6; corner-shape: bevel; box-shadow: 0 0 22px rgba(35, 250, 255, 0.16), var(--shadow-pop); }
+html.street-lock .drawer { border-left-color: #2fb9c6; }
+html.street-lock .drawer-title::before, html.street-lock .modal > h2::before, html.street-lock .modal > h3:first-child::before { content: ''; display: inline-block; width: 1.9em; height: 0.75em; margin-right: 0.5em; background: #ff2f9e; clip-path: polygon(0 100%, 25% 0, 41% 0, 16% 100%, 29% 100%, 54% 0, 70% 0, 45% 100%, 59% 100%, 84% 0, 100% 0, 75% 100%); }
+
+/* 切角按鈕：底色和框線各一層，每種瀏覽器都看得到斜角。各按鈕用 --cut 開頭的變數換大小和顏色 */
+.street-page { --cut: 9px; --cut-bg: rgba(6, 24, 38, 0.78); --cut-line: rgba(73, 237, 246, 0.7); }
+.street-page :is(.hud-btn, .hud-chip, .jump-btn, .run-btn, .roast-btn, .street-chat:not(.sheet) form, .tag-bar) { isolation: isolate; background: none; border-color: transparent; border-radius: 0; }
+.street-page :is(.hud-btn, .hud-chip, .jump-btn, .run-btn, .street-chat:not(.sheet) form) { position: relative; }
+.street-page :is(.hud-btn, .hud-chip, .jump-btn, .run-btn, .roast-btn, .street-chat:not(.sheet) form, .tag-bar)::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--cut-bg); clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut)); }
+.street-page :is(.hud-btn, .hud-chip, .jump-btn, .run-btn, .roast-btn, .street-chat:not(.sheet) form, .tag-bar)::after { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--cut-line); --a: calc(var(--cut) + 0.6px); --b: calc(100% - var(--cut) - 0.6px); --o: calc(100% - 1.5px);
+  clip-path: polygon(evenodd, var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut), var(--cut) 0, var(--a) 1.5px, var(--b) 1.5px, var(--o) var(--a), var(--o) var(--b), var(--b) var(--o), var(--a) var(--o), 1.5px var(--b), 1.5px var(--a), var(--a) 1.5px); }
+.street-page :is(.hud-btn, .jump-btn, .run-btn):hover { --cut-bg: rgba(14, 58, 76, 0.86); --cut-line: #49edf6; }
+.street-page :is(.hud-btn, .jump-btn):active { --cut-bg: rgba(35, 223, 232, 0.55); }
+.street-page .jump-btn { color: #fff; --cut: 16px; --cut-bg: rgba(10, 70, 88, 0.6); --cut-line: #49edf6; }
+.street-page .run-btn { --cut: 12px; }
+.street-page .run-btn.on { --cut-bg: #10faff; --cut-line: #d9fbff; }
+.street-page .roast-btn { --cut: 12px; --cut-bg: rgba(226, 92, 40, 0.94); --cut-line: #ffd0a8; }
+.street-page .roast-btn.look { --cut-bg: rgba(196, 22, 116, 0.95); --cut-line: #ff9ad0; }
+.street-page .tag-bar { --cut: 14px; --cut-bg: rgba(6, 24, 38, 0.92); }
+.street-page .tag-bar.oni { --cut-bg: rgba(110, 16, 28, 0.92); --cut-line: rgba(255, 110, 100, 0.8); }
+.street-page .street-chat.open form { --cut-bg: rgba(6, 24, 38, 0.94); --cut-line: #23faff; }
+
+.street-page { position: fixed; inset: 0; background: #06182a; overflow: hidden; }
+.street-page.loading { display: grid; place-items: center; background: linear-gradient(rgba(0, 9, 17, 0.6), rgba(0, 9, 17, 0.8)), url(./assets/card/city.webp) center / cover; color: #dcecf4; }
 .street-stage { position: absolute; inset: 0; --pad-l: env(safe-area-inset-left); --pad-r: env(safe-area-inset-right); --pad-t: env(safe-area-inset-top); --pad-b: env(safe-area-inset-bottom); }
 .touch .street-stage { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .street-stage.rotated { inset: auto; top: 0; left: 100vw; width: 100vh; width: 100dvh; height: 100vw; transform-origin: 0 0; transform: rotate(90deg); --pad-l: env(safe-area-inset-top); --pad-r: env(safe-area-inset-bottom); --pad-t: env(safe-area-inset-right); --pad-b: env(safe-area-inset-left); }
 .street-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-.street-page a.btn { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.95rem; border-radius: 9px; background: var(--accent); color: #fff; font-weight: 600; text-decoration: none; }
+.street-page a.btn { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.95rem; border-radius: 9px; background: var(--accent); color: #00141c; font-weight: 600; text-decoration: none; }
 .street-page a.btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--line-2); font-weight: 500; }
 .street-page a.btn.small { padding: 0.3rem 0.65rem; font-size: 0.85rem; }
 .hud-top > .hud-btn { position: relative; }
@@ -2132,7 +2161,7 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 .modal-backdrop:has(> .doll-form) { padding-top: 5dvh; }
 .doll-body { display: grid; grid-template-columns: 190px 1fr; gap: 1rem; min-height: 0; }
 .doll-view { display: flex; flex-direction: column; gap: 0.5rem; }
-.doll-stage { position: relative; display: grid; place-items: center; border-radius: 12px; background: linear-gradient(#1b1638, #2c2358 72%, #17122e 72%); }
+.doll-stage { position: relative; display: grid; place-items: center; border-radius: 12px; background: linear-gradient(#04121f, #0e3a50 72%, #04101c 72%); }
 .doll-stage canvas { width: 160px; height: 220px; image-rendering: pixelated; }
 .doll-stage button { position: absolute; right: 0.4rem; top: 0.4rem; }
 .doll-acts { display: flex; flex-wrap: wrap; gap: 0.3rem; }
@@ -2141,15 +2170,15 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 .doll-list { height: min(23rem, 46dvh); overflow-y: auto; display: flex; flex-direction: column; gap: 0.8rem; padding-right: 0.3rem; overscroll-behavior: contain; }
 .doll-list h3 { margin: 0 0 0.35rem; font-size: 0.85rem; color: var(--muted); font-weight: 600; }
 .doll-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 0.35rem; }
-.doll-grid button { flex-direction: column; gap: 0.1rem; padding: 0.25rem 0.1rem; font-size: 0.75rem; font-weight: 500; color: var(--text); background: #211b40; border: 2px solid transparent; border-radius: 10px; }
-.doll-grid button:hover { background: #2d2554; }
-.doll-grid button[aria-pressed='true'] { border-color: #59e8ff; background: #2d2554; }
+.doll-grid button { flex-direction: column; gap: 0.1rem; padding: 0.25rem 0.1rem; font-size: 0.75rem; font-weight: 500; color: var(--text); background: #0b2a3c; border: 2px solid transparent; border-radius: 10px; }
+.doll-grid button:hover { background: #12435a; }
+.doll-grid button[aria-pressed='true'] { border-color: #23faff; background: #12435a; }
 .doll-grid canvas { width: 48px; height: 66px; image-rendering: pixelated; }
 .doll-grid canvas.close { width: 64px; height: 64px; }
 .doll-form h2 { margin: 0; }
 .doll-colors { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
 .doll-colors button, .doll-colors label { width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 2px solid var(--line-2); flex: none; }
-.doll-colors button[aria-pressed='true'], .doll-colors label.on { outline: 2px solid #59e8ff; outline-offset: 2px; }
+.doll-colors button[aria-pressed='true'], .doll-colors label.on { outline: 2px solid #23faff; outline-offset: 2px; }
 .doll-colors label { position: relative; display: grid; place-items: center; cursor: pointer; color: #fff; background: conic-gradient(#ff5f6d, #ffe45c, #7dff9a, #59e8ff, #c08bff, #ff5f6d); }
 .doll-colors label input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; padding: 0; cursor: pointer; }
 .doll-colors label:focus-within { outline: 2px solid var(--accent); }
@@ -2183,7 +2212,7 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 .tag-bar .ghost { color: #fff; border-color: rgba(255, 255, 255, 0.35); }
 .tag-close { position: absolute; top: 0.3rem; right: 0.3rem; color: #fff; }
 .street-notes { position: absolute; top: calc(4rem + var(--pad-t)); left: calc(1rem + var(--pad-l)); max-width: min(26rem, 45%); display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; }
-.street-notes .street-note { margin: 0; background: rgba(24, 18, 32, 0.82); }
+.street-notes .street-note { margin: 0; background: rgba(6, 24, 38, 0.86); border-color: rgba(73, 237, 246, 0.35); }
 .street-notes .street-note svg { flex: none; }
 .roast-btn { position: absolute; left: 50%; bottom: calc(8.6rem + var(--pad-b)); transform: translateX(-50%); min-height: 48px; padding: 0.55rem 1.1rem; border-radius: 18px; font-size: 1.05rem; font-weight: 700; white-space: nowrap; touch-action: none; background: rgba(226, 92, 40, 0.92); border: 2px solid rgba(255, 255, 255, 0.35); color: #fff; }
 .roast-btn:hover { background: rgba(226, 92, 40, 0.92); }
@@ -2199,9 +2228,9 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 .street-chat { position: absolute; left: 1rem; bottom: 1rem; width: min(21rem, 27vw); display: flex; flex-direction: column; gap: 0.4rem; color: #fff; font-size: 0.9rem; }
 .street-chat-list { max-height: 34vh; overflow-y: auto; display: flex; flex-direction: column; gap: 0.2rem; scrollbar-width: thin; }
 .street-chat:not(.open) .street-chat-list { pointer-events: none; overflow: hidden; }
-.street-chat-list p { margin: 0; align-self: flex-start; max-width: 100%; padding: 0.2rem 0.55rem; border-radius: 9px; background: rgba(11, 12, 19, 0.6); overflow-wrap: anywhere; line-height: 1.5; }
+.street-chat-list p { margin: 0; align-self: flex-start; max-width: 100%; padding: 0.2rem 0.55rem; border-radius: 6px; background: rgba(6, 24, 38, 0.72); overflow-wrap: anywhere; line-height: 1.5; }
 .street-chat-list b { margin-right: 0.45rem; color: #ffd98a; font-weight: 600; }
-.street-chat-list b.mine { color: #c4b8ff; }
+.street-chat-list b.mine { color: #7ff3f8; }
 .street-chat-list time { margin-right: 0.4rem; font-size: 0.75rem; opacity: 0.65; font-variant-numeric: tabular-nums; }
 .street-chat-list .muted { color: rgba(255, 255, 255, 0.75); }
 .street-chat-list .icon-btn { width: 22px; height: 22px; padding: 0; margin-left: 0.3rem; vertical-align: middle; color: rgba(255, 255, 255, 0.6); }
@@ -2210,7 +2239,7 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 .street-chat input { flex: 1; min-width: 0; border: 0; background: transparent; color: #fff; padding: 0.55rem 0; outline: none; box-shadow: none; }
 .street-chat input::placeholder { color: rgba(255, 255, 255, 0.7); }
 .street-chat form svg { flex: none; }
-.street-chat.sheet { left: 0; right: 0; top: 0; bottom: auto; width: auto; z-index: 18; padding: calc(0.6rem + env(safe-area-inset-top)) calc(0.9rem + env(safe-area-inset-right)) 0.8rem calc(0.9rem + env(safe-area-inset-left)); background: rgba(20, 16, 30, 0.95); border-radius: 0 0 18px 18px; box-shadow: var(--shadow-pop); }
+.street-chat.sheet { left: 0; right: 0; top: 0; bottom: auto; width: auto; z-index: 18; padding: calc(0.6rem + env(safe-area-inset-top)) calc(0.9rem + env(safe-area-inset-right)) 0.8rem calc(0.9rem + env(safe-area-inset-left)); background: rgba(4, 17, 29, 0.96); border-bottom: 1px solid #2fb9c6; border-radius: 0 0 18px 18px; box-shadow: var(--shadow-pop); }
 .street-chat.sheet header { display: flex; align-items: center; gap: 0.6rem; }
 .street-chat.sheet header small { flex: 1; color: rgba(255, 255, 255, 0.6); }
 .street-chat.sheet form { order: 2; }

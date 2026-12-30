@@ -1,6 +1,7 @@
 /** 夜城街道：2.5D 小鎮的規則、物理與疊在上面的文字（不含 React 與連線）。3D 畫面在 streetScene.ts，地圖在 streetWorld.ts */
 import { AVATAR_H, type AvatarSpec } from './streetAvatars'
 import { createScene, STRETCH, type Card, type Figure } from './streetScene'
+import { bevel, CYAN } from './streetKit'
 import type { DecorModel } from './streetDecor'
 import { decorInfo, hasDecorModel } from './streetDecorInfo'
 import { drawSausage, SAUSAGE_FACE } from './streetLooks'
@@ -532,6 +533,15 @@ export function createStreet(
     ctx.beginPath()
     ctx.roundRect(x, y, w, h, r)
   }
+  /** 切角的底板，和夜城名片一樣 */
+  const plate = (x: number, y: number, w: number, h: number, cut: number, fill: string, line: string) => {
+    bevel(ctx, x, y, w, h, cut)
+    ctx.fillStyle = fill
+    ctx.fill()
+    ctx.strokeStyle = line
+    ctx.lineWidth = 1.5
+    ctx.stroke()
+  }
   /** 世界座標換成上層畫布的座標 */
   const onScreen = (x: number, y: number, z: number) => {
     const p = scene.project(x, y, z)
@@ -576,9 +586,8 @@ export function createStreet(
     // 鬼抓人時，參加的人不顯示名字，才躲得起來
     const secret = id !== me && !!tagging(now)?.oni.has(id)
     if (!secret) {
-      ctx.fillStyle = id === me ? '#7262f5' : 'rgba(11, 12, 19, 0.75)'
-      box(x - w / 2, y - 9, w, 18, 6)
-      ctx.fill()
+      const mineTag = id === me
+      plate(x - w / 2 - 2, y - 10, w + 4, 20, 6, mineTag ? 'rgba(4, 74, 92, 0.94)' : 'rgba(6, 24, 38, 0.8)', mineTag ? CYAN : 'rgba(73, 237, 246, 0.4)')
       ctx.fillStyle = '#fff'
       ctx.fillText(label, x, y + 0.5)
     }
@@ -761,9 +770,7 @@ export function createStreet(
       const text = `🗼 ${room.floor} 樓　${room.name}　👥 ${here}　${clockText()}`
       ctx.font = '700 13px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
       const w = Math.min(viewW * 0.4, ctx.measureText(text).width + 28)
-      ctx.fillStyle = 'rgba(30, 22, 48, 0.7)'
-      box((viewW - w) / 2, 10, w, 28, 8)
-      ctx.fill()
+      plate((viewW - w) / 2, 10, w, 28, 8, 'rgba(6, 24, 38, 0.82)', 'rgba(73, 237, 246, 0.75)')
       ctx.fillStyle = '#fff'
       ctx.fillText(text, viewW / 2, 24.5, w - 16)
       return
@@ -774,9 +781,7 @@ export function createStreet(
     const x0 = (viewW - w - clock) / 2
     const y0 = 10
     const at = (x: number, z: number) => ({ x: x0 + (x / WORLD_W) * w, y: y0 + 3 + ((z - EDGE.z0) / (EDGE.z1 - EDGE.z0)) * (h - 6) })
-    ctx.fillStyle = 'rgba(20, 14, 42, 0.68)'
-    box(x0 - 8, y0, w + clock + 16, h, 8)
-    ctx.fill()
+    plate(x0 - 12, y0 - 2, w + clock + 24, h + 4, 9, 'rgba(6, 24, 38, 0.82)', 'rgba(73, 237, 246, 0.75)')
     ctx.fillStyle = '#fff'
     ctx.font = '700 12px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
     ctx.fillText(clockText(), x0 + w + clock / 2 + 4, y0 + h / 2 + 0.5)
@@ -786,8 +791,8 @@ export function createStreet(
       ctx.fillStyle = color
       ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y)
     }
-    area('rgba(190, 180, 230, 0.4)', 0, EDGE.z0, WALL.x1, WALL.z)
-    area('rgba(190, 180, 230, 0.8)', CITY_GATE.x - 24, WALL.z, CITY_GATE.x + 24, CITY_GATE.south)
+    area('rgba(120, 180, 215, 0.4)', 0, EDGE.z0, WALL.x1, WALL.z)
+    area('rgba(150, 215, 240, 0.85)', CITY_GATE.x - 24, WALL.z, CITY_GATE.x + 24, CITY_GATE.south)
     area('rgba(200, 220, 255, 0.35)', 0, -60, WORLD_W, 128)
     area('rgba(200, 220, 255, 0.18)', WALL.x1, EDGE.z0, WORLD_W, -330)
     area('rgba(255, 179, 71, 0.32)', MARKET.x0, MARKET.z0, MARKET.x1, -60)

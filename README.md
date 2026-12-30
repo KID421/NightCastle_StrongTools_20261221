@@ -175,6 +175,7 @@
 - **夜幣任務與商店**：每日簽到（連續 7 天加送）、填問卷、投票、活動報到、街道吃香腸可領夜幣，由資料庫依實際紀錄判斷並有每日上限；商店可換香腸人造型、稱號、街道裝飾與實體周邊；沒有成員轉帳與儲值
 - **器材借用**：登記夜城的器材（照片、編號、存放位置、保管人）；借用或預約（日期不能和別人重疊）、借出、歸還（可寫歸還狀況）；逾期標紅，每天早上 9 點提醒借用人；「我的借用」與完整借用紀錄
 - **夜城街道**：未來臺灣的 2.5D 賽博龐克街區 `#/street`（three.js，場景與貼圖都由程式產生；地圖在 `src/lib/streetWorld.ts`，外觀在 `streetTown.ts`），由西到東是城牆、佈告欄、市集預定地、開發者大樓；一般成員也能玩：用像素角色（`src/lib/streetSprites.ts`，依帳號產生造型）往八個方向走路、跑步（Shift）、跳躍、做表情、收集星星；即時看到其他在線成員，沒進遊戲的在線成員會在路邊打瞌睡；側邊欄顯示在線人數。整頁都是遊戲、沒有左側選單，按「離開」回到原本的頁面；背景音樂、音效都由程式合成（`src/lib/streetAudio.ts`），音量在街道的「選單」分開調整
+- **街道視覺**：和夜城名片共用同一套素材與配色（`src/assets/card/`、`streetKit.ts` 的 `CYAN`／`PINK`／`NAVY`、`index.css` 的 `html.street-lock`）；城牆大螢幕與大樓遠景都用 `city.webp`，遠景只在晚上出現
 - **街道日夜**：天色依臺灣真實時間與季節的日出日落變化（`src/lib/streetClock.ts`）
 - **舊版街道**：v0.91.0 以前的小鎮完整保留在 Git 標籤 `street-classic`，不占網站空間。要找回來：`git checkout street-classic -- src/lib/street*.ts src/pages/Street.tsx src/components/Street*.tsx`，再刪掉新版才有的 `streetClock.ts`、`streetSprites.ts`；也可以只看某個檔案 `git show street-classic:src/lib/streetTown.ts`
 - **夜城街道聊天**：電腦按 Enter、手機按聊天按鈕，說的話出現在頭上與左下角；發言經過資料庫檢查（身分、禁聲、100 字、10 秒 5 則）再廣播，內容只留 24 小時；自己和管理員可以收回
