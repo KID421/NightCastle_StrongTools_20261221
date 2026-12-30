@@ -204,10 +204,10 @@ export default function MealTab({ project, onProjectSaved }: { project: Project;
                         折抵 {twd(p.used)}
                         {p.full > 0 && '，'}
                       </span>
-                      {p.full > 0 && <span>酒水等 {twd(p.full)} 不折抵</span>}
+                      {p.full > 0 && <span>暢飲方案 {twd(p.full)} 不折抵</span>}
                     </small>
                   )}
-                  {p.short > 0 && <small className="warn-text">餐點低消還差 {twd(p.short)}</small>}
+                  {p.short > 0 && <small className="warn-text">低消還差 {twd(p.short)}</small>}
                   {p.note && <small>備註：{p.note}</small>}
                 </div>
               </li>
@@ -235,12 +235,12 @@ export default function MealTab({ project, onProjectSaved }: { project: Project;
                   <label className="check small-text">
                     <input
                       type="checkbox"
-                      aria-label={`${s.category}算餐點`}
+                      aria-label={`${s.category}可折抵、計入低消`}
                       checked={s.dishes.every((d) => d.options.every((i) => i.offsettable))}
                       onChange={(e) =>
                         void act(
                           () => setOffsettable(s.dishes.flatMap((d) => d.options.map((i) => i.id)), e.target.checked),
-                          e.target.checked ? `「${s.category}」改成算餐點` : `「${s.category}」改成不算餐點`,
+                          e.target.checked ? `「${s.category}」改成可折抵、計入低消` : `「${s.category}」改成不折抵、不計入低消`,
                         )
                       }
                     />{' '}
@@ -356,13 +356,13 @@ function MealSettings({ project, empty, onSaved }: { project: Project; empty: bo
       </div>
       <div className="settings-row">
         <div className="settings-text">
-          <strong>報名費可以折抵餐點</strong>
-          <small className="muted">開啟後，餐點費用會扣掉已付的報名費；酒水全額付。哪些分類可以折抵，在下面的菜單調整</small>
+          <strong>報名費可以折抵餐費</strong>
+          <small className="muted">開啟後，餐點費用會扣掉已付的報名費；暢飲方案全額付。哪些分類可以折抵，在下面的菜單調整</small>
         </div>
         <label className="switch">
           <input
             type="checkbox"
-            aria-label="報名費可以折抵餐點"
+            aria-label="報名費可以折抵餐費"
             checked={Boolean(project.meal_offset)}
             disabled={busy}
             onChange={(e) => void save({ meal_offset: e.target.checked }, '已更新折抵設定')}
@@ -383,7 +383,7 @@ function MealSettings({ project, empty, onSaved }: { project: Project; empty: bo
         </label>
         {minReady && (
           <label className="seat-field">
-            <small>每人餐點低消（空白＝沒有）</small>
+            <small>每人低消（空白＝沒有）</small>
             <input type="number" inputMode="numeric" min={1} max={1000000} step={1} value={min} onChange={(e) => setMin(e.target.value)} />
           </label>
         )}

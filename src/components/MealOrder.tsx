@@ -43,7 +43,7 @@ export default function MealOrder({ token, paid }: { token: string; paid: number
           <MealSum menu={menu} order={menu.order} paid={paid} />
         </>
       )}
-      {!lines.length && Boolean(menu.minimum) && <span className="warn-text small-text">每人餐點低消 {twd(menu.minimum!)}，不含酒水</span>}
+      {!lines.length && Boolean(menu.minimum) && <span className="warn-text small-text">每人低消 {twd(menu.minimum!)}，不含暢飲方案</span>}
       <span className="muted small-text">
         {menu.open
           ? menu.deadline
@@ -94,13 +94,13 @@ function MealSum({ menu, order, paid }: { menu: MealMenu; order: Record<string, 
         <dt className="due">實際要付</dt>
         <dd className="due">{twd(due)}</dd>
       </dl>
-      {credit > 0 && full > 0 && <small className="muted">酒水等 {twd(full)} 不能用報名費折抵</small>}
+      {credit > 0 && full > 0 && <small className="muted">暢飲方案 {twd(full)} 不能用報名費折抵</small>}
       {short > 0 && (
         <small className="warn-text">
-          餐點低消 {twd(menu.minimum!)}（不含酒水），還差 {twd(short)}
+          低消 {twd(menu.minimum!)}（不含暢飲方案），還差 {twd(short)}
         </small>
       )}
-      {!short && credit > used && <small className="muted">報名費還可以折抵餐點 {twd(credit - used)}</small>}
+      {!short && credit > used && <small className="muted">報名費還可以折抵 {twd(credit - used)}</small>}
       {!credit && paid > 0 && <small className="muted">這場活動的報名費不折抵餐費</small>}
     </div>
   )
