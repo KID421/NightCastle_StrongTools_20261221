@@ -11,7 +11,7 @@ import { starter, type Doll } from './streetDoll'
 import { drawSprite, frameOf, HEAD, keyOf, TALL, type Action, type Facing } from './streetSprites'
 import { EDGE, floorAt, ground, inside, LOBBY, setBoards, ROOM, roomX, setDecorSolids, setFurniture, setRoast, standing, stars, surface, walk, WALL, WORLD_W } from './streetWorld'
 import { maps, neonPlaces, type MapKey } from './streetMaps'
-import { BAZAAR, CHAT, FRONT, inNeon, NEON, NEWS, PINNED, PLAZA, TOWER } from './streetNeon'
+import { BACK, BANYAN, BAZAAR, CHAT, FRONT, inNeon, NEON, NEWS, PAVILION, PINNED, PLAZA, STEP_HALF, steps, TOWER } from './streetNeon'
 import { BOARD, CITY_GATE, HELPER, HOME_KEYS, homes, MARKET, placeSpots, zones, ZONE_KEYS, type Placed, type ZoneSpot } from './streetZones'
 import type { Sfx } from './streetAudio'
 
@@ -788,8 +788,8 @@ export function createStreet(
       return
     }
     const neon = map.key === 'neon'
-    const w = Math.min(viewW * 0.36, neon ? 260 : 320)
-    const h = 32
+    const w = Math.min(viewW * 0.36, neon ? 300 : 320)
+    const h = neon ? 42 : 32
     const clock = 66 // 右邊留給時間
     const x0 = (viewW - w - clock) / 2
     const y0 = 10
@@ -811,10 +811,12 @@ export function createStreet(
     if (neon) {
       area('rgba(200, 220, 255, 0.26)', NEON.x0, FRONT, NEON.x1, 110)
       area('rgba(89, 200, 255, 0.5)', NEON.x0, 110, NEON.x1, NEON.z1)
-      area('rgba(255, 179, 71, 0.4)', BAZAAR.x - BAZAAR.half, NEON.z0, BAZAAR.x + BAZAAR.half, -60)
-      area('rgba(255, 110, 80, 0.4)', PLAZA.x - 104, NEON.z0, PLAZA.x + 104, FRONT)
+      area('rgba(200, 220, 255, 0.26)', NEON.x0, NEON.z0, NEON.x1, BACK)
+      for (const x of steps) area('rgba(89, 232, 255, 0.55)', x - STEP_HALF, BACK, x + STEP_HALF, FRONT)
+      area('rgba(255, 179, 71, 0.4)', BAZAAR.x - BAZAAR.half, BACK, BAZAAR.x + BAZAAR.half, -60)
+      area('rgba(255, 110, 80, 0.4)', PLAZA.x - 104, BACK, PLAZA.x + 104, FRONT)
       ctx.font = '11px sans-serif'
-      for (const [icon, x, z] of [['🏢', TOWER.x, -120], ['⛩️', PLAZA.x, -130], ['📌', PINNED.x, 0], ['📢', NEWS.x, 0], ['🏮', BAZAAR.x, -160], ['💬', CHAT.x, 130]] as const) {
+      for (const [icon, x, z] of [['🌳', BANYAN.x, -20], ['🌸', PAVILION.x, -20], ['🏢', TOWER.x, -120], ['⛩️', PLAZA.x, -130], ['📌', PINNED.x, 0], ['📢', NEWS.x, 0], ['🏮', BAZAAR.x, -160], ['💬', CHAT.x, 130]] as const) {
         const p = at(x, z)
         ctx.fillStyle = '#fff'
         ctx.fillText(icon, p.x, p.y)

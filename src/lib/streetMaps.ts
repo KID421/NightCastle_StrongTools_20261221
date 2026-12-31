@@ -37,7 +37,7 @@ export const maps: Record<MapKey, StreetMap> = {
   neon: {
     key: 'neon',
     name: '霓虹街區',
-    about: '新版，雨夜的老街與河岸',
+    about: '新版，雨夜的老街、商店街與河岸',
     spawn: () => ({ x: PLAZA.x - 70 + Math.random() * 140, z: PLAZA.z - 10 + Math.random() * 40 }),
     grills: neonGrills,
     snacks: onGrill(neonGrills),
