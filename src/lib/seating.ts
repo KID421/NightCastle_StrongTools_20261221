@@ -30,8 +30,8 @@ export interface SeatPerson {
   ref: string
   name: string
   guest: boolean
-  /** 夥伴或管理員，自動選桌長時優先 */
-  staff: boolean
+  /** 自動選桌長的優先順序：2 管理員、1 夥伴、0 其他人 */
+  staff: number
   /** 還在等確認收款 */
   unpaid: boolean
   answers: Record<string, string>
@@ -48,7 +48,7 @@ export interface SeatPlacement {
 }
 
 /** 已報名、待確認收款的人，加上手動加入的名字；依報名先後排序 */
-export function seatPeople(regs: Registration[], rows: SeatRow[], staffIds: Set<string>, expired: (r: Registration) => boolean): SeatPerson[] {
+export function seatPeople(regs: Registration[], rows: SeatRow[], roles: Map<string, string>, expired: (r: Registration) => boolean): SeatPerson[] {
   const byReg = new Map(rows.filter((r) => r.registration_id).map((r) => [r.registration_id, r]))
   const at = (r?: SeatRow) => ({ tableId: r?.table_id ?? null, seat: r?.seat_no ?? null, leader: r?.is_leader ?? false })
   return [
@@ -60,14 +60,14 @@ export function seatPeople(regs: Registration[], rows: SeatRow[], staffIds: Set<
         ref: r.id,
         name: r.name,
         guest: false,
-        staff: Boolean(r.user_id && staffIds.has(r.user_id)),
+        staff: { admin: 2, member: 1 }[roles.get(r.user_id ?? '') ?? ''] ?? 0,
         unpaid: r.status === 'pending',
         answers: r.answers ?? {},
         ...at(byReg.get(r.id)),
       })),
     ...rows
       .filter((r) => !r.registration_id)
-      .map((r) => ({ ref: r.id, name: r.name ?? '', guest: true, staff: false, unpaid: false, answers: {}, ...at(r) })),
+      .map((r) => ({ ref: r.id, name: r.name ?? '', guest: true, staff: 0, unpaid: false, answers: {}, ...at(r) })),
   ]
 }
 
@@ -82,12 +82,12 @@ function shuffle<T>(list: T[]) {
   return a
 }
 
-/** 每桌選一位桌長：已經有的不動，其次夥伴，再來是那桌最早報名的人 */
+/** 每桌選一位桌長：已經有的不動，管理員優先，其次夥伴，再來是那桌最早報名的人 */
 export function pickLeaders(tables: SeatTable[], people: SeatPerson[]): SeatPlacement[] {
   return realTables(tables).flatMap((t) => {
     const here = people.filter((p) => p.tableId === t.id)
     if (!here.length || here.some((p) => p.leader)) return []
-    const p = here.find((x) => x.staff) ?? here.find((x) => !x.guest) ?? here[0]
+    const p = here.find((x) => x.staff === 2) ?? here.find((x) => x.staff) ?? here.find((x) => !x.guest) ?? here[0]
     return [{ ref: p.ref, table_id: t.id, seat: p.seat!, leader: true }]
   })
 }
@@ -128,7 +128,7 @@ export function autoSeat(tables: SeatTable[], people: SeatPerson[], mode: SeatMo
   }
   if (mode === 'mix') {
     waiting = shuffle(waiting)
-    for (const p of waiting.filter((x) => x.staff)) {
+    for (const p of waiting.filter((x) => x.staff).sort((a, b) => b.staff - a.staff)) {
       const o = open.filter((x) => x.quota > 0).sort((a, b) => a.staff - b.staff)[0]
       if (o) put(o, p)
     }
