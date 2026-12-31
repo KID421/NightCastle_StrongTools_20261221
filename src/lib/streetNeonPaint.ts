@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { rng } from './streetKit'
-import { ARCH, BACK, BAZAAR, CHAT, FRONT, NEWS, neonPads, NEON_PAD, PINNED, PLAZA, QUAY, TOWER } from './streetNeon'
+import {
+  ARCH, BACK, BANYAN, BAZAAR, blocks, CHAT, FOUNTAIN, FRONT, MID, NEWS, neonPads, NEON_PAD, PAVILION, PINNED, PLAZA, QUAY, STEP_HALF, steps, stores, TOWER,
+} from './streetNeon'
 
 /**
  * 霓虹街區的像素畫：整條街的牆面、路面、天空都在開場時用程式畫成幾張小圖，不用下載任何圖檔。
@@ -8,7 +10,7 @@ import { ARCH, BACK, BAZAAR, CHAT, FRONT, NEWS, neonPads, NEON_PAD, PINNED, PLAZ
  */
 
 export const Q = 2
-export const FAR = { x0: 6480, x1: 10260 }
+export const FAR = { x0: 5360, x1: 11320 }
 type C = CanvasRenderingContext2D
 type R = () => number
 const FONT = '"Noto Sans TC", "Microsoft JhengHei", sans-serif'
@@ -221,6 +223,12 @@ function house(c: C, r: R, x: number, w: number, floor: number, h: number, first
 function terrace(c: C, r: R, floor: number, low: number, high: number, spans: [number, number][]) {
   let k = 0
   for (const [from, to] of spans) {
+    // 太窄的空隙只夠放一根磚柱
+    if (to - from < 40) {
+      bricks(c, r, from, floor - low, to - from, low, '#4c4474')
+      fill(c, '#6d669a', from, floor - low, to - from, 3)
+      continue
+    }
     for (let x = from; x < to; k++) {
       let w = 84 + r() * 66
       if (to - x - w < 60) w = to - x
@@ -232,37 +240,41 @@ function terrace(c: C, r: R, floor: number, low: number, high: number, spans: [n
 const px = (x: number) => (x - FAR.x0) / Q
 const WIDE = (FAR.x1 - FAR.x0) / Q
 
-export const FACADE = 316
+/** 前排房子的位置換成圖上的格子 */
+const rows = () => blocks(FAR.x0, FAR.x1).map(([a, b]) => [px(a), px(b)] as [number, number])
+
+// 比中排矮，站在前排才看得到後面的街
+export const FACADE = 254
 /** 街北的店面 */
 export const facade = () =>
   pixels(WIDE, FACADE / Q, (c) => {
-    const alley = ARCH.alley
-    terrace(c, rng(41), FACADE / Q, 92, 122, [[0, px(ARCH.x - alley)], [px(ARCH.x + alley), px(BAZAAR.x - BAZAAR.half)], [px(BAZAAR.x + BAZAAR.half), WIDE]])
+    terrace(c, rng(41), FACADE / Q, 82, 98, rows())
   })
 
-export const REAR = 340
-/** 後排的房子，加上大門裡面的小巷 */
+export const REAR = MID.y
+/** 撐住中排的那一面牆：畫成一排房子，加上大門裡面的小巷 */
 export const rear = () =>
   pixels(WIDE, REAR / Q, (c) => {
     const r = rng(97)
     const floor = REAR / Q
-    terrace(c, r, floor, 122, 146, [[0, WIDE]])
+    terrace(c, r, floor, floor, floor, [[0, WIDE]])
     c.globalCompositeOperation = 'source-atop'
     fill(c, 'rgba(22, 14, 62, 0.46)', 0, 0, WIDE, floor)
     c.globalCompositeOperation = 'source-over'
+    for (let x = 20; x < WIDE; x += 50 + r() * 110) vines(c, r, x, 1, 18 + r() * 34, 22)
     alleyView(c, r, px(ARCH.x - ARCH.alley), floor, ARCH.alley)
   })
 
 /** 往遠處延伸的老街：兩排房子向中間收，盡頭是藍紫色的天光 */
 function alleyView(c: C, r: R, x: number, floor: number, w: number) {
-  const top = floor - 134
+  const top = 0
   const mid = x + w / 2
   const eye = floor - 32
   const sky = c.createLinearGradient(0, top, 0, eye)
   sky.addColorStop(0, '#18124a')
   sky.addColorStop(1, '#4a4ac0')
   c.fillStyle = sky
-  c.fillRect(x, top, w, 134)
+  c.fillRect(x, top, w, floor)
   // 遠方的樓
   for (let i = 0; i < 9; i++) fill(c, i % 2 ? '#2b2668' : '#352d78', mid - 16 + i * 4, eye - 12 - r() * 26, 4, 60)
   glow(c, '#5a7cff', mid, eye, 26, 30, 0.7)
@@ -278,7 +290,7 @@ function alleyView(c: C, r: R, x: number, floor: number, w: number) {
     for (let i = 0; i < w / 2 - 5; i++) {
       const t = 1 - i / (w / 2 - 5) // 1＝最靠近
       const at = side < 0 ? x + i : x + w - 1 - i
-      const roof = eye - 8 - t * 92
+      const roof = eye - 8 - t * 56
       const foot = eye + 1 + t * (floor - eye - 1)
       const unit = (Math.log(1 / Math.max(0.05, t)) * 3.1) % 1 // 透視的間隔
       fill(c, unit < 0.12 ? '#241d48' : '#453c70', at, roof, 1, foot - roof)
@@ -305,14 +317,181 @@ function alleyView(c: C, r: R, x: number, floor: number, w: number) {
 }
 
 /** 小巷與市集兩側的牆 */
+export const SIDE = 176
 export const sideWall = () =>
-  pixels((FRONT - BACK) / Q, 260 / Q, (c) => {
+  pixels((FRONT - BACK) / Q, SIDE / Q, (c) => {
     const r = rng(12)
-    house(c, r, 0, (FRONT - BACK) / Q, 130, 118, 0)
-    fill(c, 'rgba(18, 10, 54, 0.3)', 0, 0, 100, 130)
+    house(c, r, 0, (FRONT - BACK) / Q, SIDE / Q, SIDE / Q, 0)
+    fill(c, 'rgba(18, 10, 54, 0.3)', 0, 0, (FRONT - BACK) / Q, SIDE / Q)
   })
 
-export const SKY = { x0: FAR.x0 - 1500, x1: FAR.x1 + 1500, y0: 90, y1: 640, z: -1100 }
+// ---------- 中排的商店街 ----------
+export const SHOPS = 260
+export const shops = () =>
+  pixels(WIDE, SHOPS / Q, (c) => {
+    const r = rng(133)
+    const floor = SHOPS / Q
+    terrace(c, r, floor, 78, 92, [[0, WIDE]])
+    for (const s of stores) store(c, r, s.kind, px(s.x - s.w / 2), s.w / Q, floor)
+  })
+
+/** 有招牌的四家店，蓋在原本的店面上 */
+function store(c: C, r: R, kind: (typeof stores)[number]['kind'], x: number, w: number, floor: number) {
+  const top = floor - 36
+  fill(c, '#171029', x - 2, top - 16, w + 4, 52)
+  const mart = kind === 'mart'
+  fill(c, mart ? '#fff4d0' : WARM, x, top, w, 34)
+  fill(c, mart ? '#ffffff' : '#ffe9b0', x, top, w, 8)
+  if (mart) {
+    // 便利商店：貨架與自動門
+    for (let i = 3; i < w - 6; i += 5) for (const y of [11, 18, 25]) fill(c, ['#e0584a', '#4fa8c8', '#6fc08a', '#f0a83c', '#b86ad0'][(r() * 5) | 0], x + i, top + y, 3, 4)
+    for (const y of [15, 22, 29]) fill(c, '#b8a888', x + 2, top + y, w - 4, 1)
+    fill(c, '#bfeef0', x + w / 2 - 15, top + 6, 30, 28)
+    fill(c, '#ffffff', x + w / 2 - 12, top + 9, 4, 20)
+    for (let i = 0; i <= 6; i++) fill(c, '#2c5a5c', x + (w * i) / 6 - (i === 6 ? 1 : 0), top, 1, 34)
+    fill(c, '#2c5a5c', x + w / 2, top + 6, 1, 28)
+    fill(c, '#5a7a80', x, top + 33, w, 3)
+  } else {
+    // 櫃臺、後面的架子與凳子
+    const tea = kind === 'tea'
+    for (let i = 4; i < w - 6; i += 6) fill(c, (tea ? ['#d88ac8', '#8a5fc0', '#f4c46a', '#8fd0a0'] : ['#b5532f', '#8a3f2c', '#d88a3c', '#6f8a4a'])[(r() * 4) | 0], x + i, top + 9 + r() * 3, 4, 8)
+    fill(c, tea ? '#7a4a9a' : '#7a3b2c', x, top + 21, w, 15)
+    fill(c, tea ? '#e0a8f0' : '#c4703a', x, top + 21, w, 2)
+    for (let i = 0; i < w; i += 6) fill(c, (i / 6) % 2 ? '#f6e9e0' : tea ? '#b45ad0' : '#d8453e', x + i, top - 1, Math.min(6, w - i), 6)
+    if (tea) for (let i = 8; i < w - 8; i += 14) {
+      // 一杯一杯的手搖飲
+      fill(c, '#f4dcc0', x + i, top + 14, 5, 7)
+      fill(c, '#8a5a3c', x + i, top + 17, 5, 4)
+      fill(c, '#ff6fb0', x + i + 3, top + 11, 1, 3)
+    }
+    else for (let i = 6; i < w - 8; i += 13) {
+      fill(c, '#d8854a', x + i, floor - 9, 8, 2)
+      fill(c, '#3a1c28', x + i + 3, floor - 7, 2, 7)
+    }
+    if (kind === 'stew') for (let i = 5; i < w - 6; i += 12) {
+      fill(c, RED, x + i, top + 6, 5, 6)
+      fill(c, '#ffd070', x + i + 1, top + 8, 3, 2)
+    }
+  }
+  glow(c, mart ? '#8fffd0' : '#ff9a3a', x + w / 2, floor - 12, w * 0.8, 40, 0.34)
+}
+
+/** 四家店的招牌放在同一張圖，由上到下 */
+export const SIGN = { w: 240, h: 30 }
+const signLook = { mart: ['#2fd08a', '#0f7a50'], snack: ['#ff7a4a', '#7a1a20'], tea: ['#ff8fe0', '#6a2a80'], stew: ['#ff9a4a', '#7a1e1c'] } as const
+export const storeSigns = () => sharp(SIGN.w, SIGN.h * stores.length, (c) => {
+  stores.forEach(({ kind, name, w: wide }, i) => {
+    const w = wide + 6
+    c.save()
+    c.translate(0, i * SIGN.h)
+    frame(c, w, SIGN.h, signLook[kind][0], signLook[kind][1])
+    if (kind === 'mart') for (const [y, color] of [[22, '#ffffff'], [24, '#ff8a3a']] as const) fill(c, color, 6, y, w - 12, 2)
+    words(c, name, w / 2, kind === 'mart' ? 13 : 16.5, kind === 'mart' ? 18 : 21, '#fff8e4', signLook[kind][0])
+    c.restore()
+  })
+})
+
+/** 石階：一階一階往上，中間是青色的雙向箭頭 */
+export const RISE = Math.hypot(FRONT - BACK, MID.y)
+export const stairs = () =>
+  pixels(STEP_HALF, RISE / Q, (c) => {
+    const r = rng(29)
+    const [w, h] = [STEP_HALF, RISE / Q]
+    for (let y = 0; y < h; y += 7) {
+      fill(c, '#6d659c', 0, y, w, 4)
+      fill(c, '#9a92c8', 0, y, w, 1)
+      fill(c, '#332c5a', 0, y + 4, w, 3)
+      for (let x = (y * 5) % 14; x < w; x += 14) fill(c, 'rgba(20, 12, 50, 0.4)', x, y + 1, 1, 3)
+      if (r() < 0.5) fill(c, 'rgba(255, 200, 110, 0.35)', r() * w * 0.8, y + 1, 5 + r() * 9, 2)
+    }
+    for (const x of [0, w - 5]) {
+      fill(c, '#8880b4', x, 0, 5, h)
+      fill(c, '#4a436e', x + (x ? 0 : 4), 0, 1, h)
+      for (let y = 16; y < h; y += 34) glow(c, '#ffab4e', x + 2, y, 16, 16, 0.6)
+    }
+    const [mid, half] = [w / 2, 24]
+    glow(c, CYAN, mid, h / 2, 20, 40, 0.5)
+    fill(c, CYAN, mid - 2, h / 2 - half, 4, half * 2)
+    for (let i = 0; i < 9; i++) for (const s of [-1, 1]) fill(c, CYAN, mid - i, h / 2 + s * (half + 6 - i) - 1, i * 2, 2)
+  })
+
+/** 高架軌道的一段：橋面、霓虹燈帶與橋墩，左右接起來重複 */
+export const DECK = { w: 240, h: 260 }
+export const deck = () => {
+  const t = pixels(DECK.w / Q, DECK.h / Q, (c) => {
+    const w = DECK.w / Q
+    for (let i = 0; i < w; i += 6) fill(c, '#5a5890', i, 0, 1, 7)
+    fill(c, '#8f8cc4', 0, 0, w, 1)
+    fill(c, '#a29cd0', 0, 7, w, 2)
+    fill(c, '#5f5a90', 0, 9, w, 10)
+    fill(c, CYAN, 0, 12, w, 2)
+    for (let i = 0; i < w; i += 20) fill(c, '#d8fbff', i, 12, 9, 2)
+    fill(c, '#3a3468', 0, 19, w, 4)
+    for (let i = 0; i < w; i += 15) fill(c, 'rgba(14, 8, 44, 0.5)', i, 7, 1, 16)
+    // 橋墩
+    fill(c, '#4a447c', 40, 23, 40, 5)
+    fill(c, PINK, 44, 25, 32, 2)
+    fill(c, '#3f3a70', 47, 28, 26, 102)
+    fill(c, '#5d5894', 47, 28, 5, 102)
+    fill(c, '#2a2554', 68, 28, 5, 102)
+    for (let y = 40; y < 130; y += 14) fill(c, 'rgba(14, 8, 44, 0.45)', 47, y, 26, 1)
+  })
+  t.wrapS = THREE.RepeatWrapping
+  return t
+}
+
+/** 列車與後面拖著的光；車頭朝左 */
+export const TRAIN = { w: 1080, h: 62 }
+export const train = () =>
+  pixels(TRAIN.w / Q, TRAIN.h / Q, (c) => {
+    const long = 372
+    const end = TRAIN.w / Q
+    for (const [y, tall, a] of [[6, 1, 0.5], [10, 6, 0.55], [19, 2, 0.8], [24, 1, 0.5]]) {
+      const g = c.createLinearGradient(long, 0, end, 0)
+      g.addColorStop(0, `rgba(80, 232, 255, ${a})`)
+      g.addColorStop(1, 'rgba(80, 160, 255, 0)')
+      c.fillStyle = g
+      c.fillRect(long - 4, y, end - long, tall)
+    }
+    c.beginPath()
+    for (const [x, y] of [[2, 25], [3, 20], [12, 13], [26, 6], [40, 2], [long - 6, 2], [long, 6], [long, 27], [6, 27]]) c.lineTo(x, y)
+    c.closePath()
+    c.save()
+    c.clip()
+    fill(c, '#dfe4fa', 0, 0, long, 28)
+    fill(c, '#ffffff', 0, 2, long, 2)
+    fill(c, '#9aa2d0', 0, 20, long, 8)
+    fill(c, '#5c639a', 0, 25, long, 3)
+    fill(c, CYAN, 0, 19, long, 1)
+    // 擋風玻璃與車窗
+    for (let i = 0; i < 9; i++) fill(c, '#14264c', 14 + i * 2, 13 - i, 26 - i * 2, 1)
+    for (let x = 46; x < long - 8; x += 13) {
+      if ([124, 248].some((j) => Math.abs(x + 5 - j) < 9)) continue
+      fill(c, '#14304c', x - 1, 7, 12, 9)
+      fill(c, '#48dcff', x, 8, 10, 7)
+      fill(c, '#c8fbff', x, 8, 10, 2)
+    }
+    for (const x of [124, 248]) fill(c, '#3a4074', x - 1, 0, 3, 28)
+    fill(c, '#fff6c0', 5, 19, 7, 3)
+    c.restore()
+  })
+
+/** 路人：每列一個人，四張走路的圖 */
+export const WALK = { w: 32, h: 44, frames: 4 }
+export const crowd = (count: number, draw: (c: C, who: number, frame: number) => void) =>
+  pixels(WALK.w * WALK.frames, WALK.h * count, (c) => {
+    c.imageSmoothingEnabled = false
+    for (let i = 0; i < count; i++)
+      for (let f = 0; f < WALK.frames; f++) {
+        c.save()
+        c.translate((f + 0.5) * WALK.w, i * WALK.h + 41)
+        c.scale(1 / Q, 1 / Q)
+        draw(c, i, f)
+        c.restore()
+      }
+  })
+
+export const SKY = { x0: FAR.x0 - 1100, x1: FAR.x1 + 1100, y0: 130, y1: 850, z: -1100 }
 /** 雨夜的天空、月亮與遠方的霓虹大樓 */
 export const sky = () =>
   pixels((SKY.x1 - SKY.x0) / 4, (SKY.y1 - SKY.y0) / 4, (c) => {
@@ -322,9 +501,9 @@ export const sky = () =>
     for (const [at, color] of [[0, '#0b0a2c'], [0.5, '#17134a'], [1, '#3a2478']] as const) g.addColorStop(at, color)
     c.fillStyle = g
     c.fillRect(0, 0, w, h)
-    for (let i = 0; i < 90; i++) fill(c, '#8f8ae0', r() * w, r() * h * 0.6, 1, 1)
+    for (let i = 0; i < 90; i++) fill(c, '#8f8ae0', r() * w, r() * h * 0.5, 1, 1)
     for (let i = 0; i < 60; i++) {
-      const [x, y, n] = [r() * w, 14 + r() * 62, 18 + r() * 36]
+      const [x, y, n] = [r() * w, 14 + r() * 84, 18 + r() * 36]
       for (let k = 0; k < 4; k++) fill(c, 'rgba(82, 74, 168, 0.22)', x + r() * n * 0.5, y + k * 2, n * (0.4 + r() * 0.6), 2)
     }
     const tower = (x: number, wide: number, tall: number) => {
@@ -339,11 +518,27 @@ export const sky = () =>
     }
     for (let x = 0; x < w; ) {
       const wide = 14 + r() * 20
-      tower(x, wide, 24 + r() * r() * 58)
+      tower(x, wide, 54 + r() * r() * 46)
       x += wide + r() * 7
     }
+    // 101：一節一節往上，頂端是尖塔
+    const cx = Math.round((8700 - SKY.x0) / 4)
+    const [body, edge] = ['#1f6f8f', '#59f0ff']
+    glow(c, CYAN, cx, h - 90, 40, 60, 0.4)
+    fill(c, body, cx - 10, h - 76, 20, 76)
+    for (let i = 0; i < 8; i++) {
+      const y = h - 76 - (i + 1) * 6
+      for (let k = 0; k < 6; k++) fill(c, body, cx - 6 - k * 0.5, y + 5 - k, 12 + k, 1)
+      fill(c, edge, cx - 9, y, 18, 1)
+      fill(c, '#a8fbff', cx - 4, y + 2, 2, 2)
+      fill(c, '#a8fbff', cx + 2, y + 2, 2, 2)
+    }
+    fill(c, body, cx - 4, h - 130, 8, 7)
+    fill(c, edge, cx - 4, h - 131, 8, 1)
+    fill(c, edge, cx - 1, h - 144, 2, 13)
+    fill(c, RED, cx - 1, h - 146, 2, 2)
     // 月亮只有一個，掛在市集上空
-    const [mx, my] = [((9180 - SKY.x0) / 4) | 0, h - 74]
+    const [mx, my] = [((9420 - SKY.x0) / 4) | 0, h - 112]
     glow(c, '#8f9cff', mx, my, 34, 34, 0.55)
     c.fillStyle = '#e4ecff'
     c.beginPath()
@@ -361,6 +556,8 @@ const lights: Lamp[] = [
   [PINNED.x, PINNED.z, CYAN, 100, 0.9], [NEWS.x, NEWS.z, '#ff8a3a', 140, 1],
   [BAZAAR.x - 160, -60, WARM, 110, 1], [BAZAAR.x + 160, -60, WARM, 110, 1], [BAZAAR.x, -100, RED, 200, 0.6],
   [CHAT.x, CHAT.z, CYAN, 150, 0.3],
+  [FOUNTAIN.x, FOUNTAIN.z + 40, CYAN, 120, 0.7], [BANYAN.x - 130, -30, WARM, 60, 0.7], [BANYAN.x + 150, -30, WARM, 60, 0.7],
+  [PAVILION.x, PAVILION.z + 80, WARM, 130, 0.8], [9880, -40, PINK, 120, 0.6], [10270, -30, PINK, 120, 0.6],
 ]
 export const FLOOR = { z0: BACK, z1: QUAY + 10 }
 export const floor = () =>
@@ -369,21 +566,31 @@ export const floor = () =>
     const h = c.canvas.height
     const py = (z: number) => (z - FLOOR.z0) / Q
     // 石板：遠近兩側是小塊的人行道，中間是大塊的路面
-    fill(c, '#2a2450', 0, 0, WIDE, h)
-    for (let y = 0; y < h; ) {
-      const road = y > py(-66) && y < py(104)
-      const [bw, bh] = road ? [22, 10] : [13, 7]
-      for (let x = -((y * 7) % bw); x < WIDE; x += bw) {
-        const n = r()
-        fill(c, road ? (n < 0.3 ? '#3a3464' : n < 0.8 ? '#403a6c' : '#484276') : n < 0.3 ? '#494072' : n < 0.8 ? '#50477c' : '#5b5088', x + 1, y + 1, bw - 1, bh - 1)
-        fill(c, 'rgba(190, 180, 255, 0.1)', x + 1, y + 1, bw - 1, 1)
-        if (n > 0.94) fill(c, 'rgba(120, 130, 255, 0.16)', x + 3, y + 2, bw - 6, bh - 4)
-      }
-      y += bh
-    }
+    paving(c, r, h, (y) => y > py(-66) && y < py(104))
     for (const z of [-66, 104]) {
       fill(c, '#7d74ac', 0, py(z), WIDE, 1)
       fill(c, '#1a143a', 0, py(z) + 1, WIDE, 2)
+    }
+    // 兩側的廣場：一圈石磚，後半邊是花園
+    for (const [x, z, rx, rz, flowers] of [[FOUNTAIN.x, 6, 270, 118, ['#ff8fd0', '#ffe07a']], [PAVILION.x, 6, 296, 122, ['#ff8fd0', '#ffc2e6', '#ffffff']]] as const) {
+      const [gx, gy] = [px(x), py(z)]
+      const oval = (k: number, color: string, line?: number) => {
+        c.beginPath()
+        c.ellipse(gx, gy, (rx / Q) * k, (rz / Q) * k, 0, 0, 7)
+        c[line ? 'strokeStyle' : 'fillStyle'] = color
+        c.lineWidth = line ?? 1
+        if (line) c.stroke()
+        else c.fill()
+      }
+      oval(1, '#5b5088')
+      oval(0.98, '#8d86b8', 2)
+      oval(0.9, '#241d48', 1.5)
+      for (let i = 0; i < 2600; i++) {
+        const [a, d] = [Math.PI + r() * Math.PI, Math.sqrt(r()) * 0.88]
+        fill(c, r() < 0.07 ? flowers[(r() * flowers.length) | 0] : ['#1d5a48', '#2b7550', '#174038', '#3f9455'][(r() * 4) | 0], gx + (Math.cos(a) * rx * d) / Q, gy + (Math.sin(a) * rz * d) / Q - 4, 3, 2)
+      }
+      // 通往中間的步道
+      for (let y = gy - 34; y < gy + 6; y += 6) fill(c, '#8d86b8', gx - 13 + ((y / 6) % 2) * 3, y, 22, 4)
     }
     // 起點的圓形廣場
     const [cx, cy] = [px(PLAZA.x), py(PLAZA.z)]
@@ -436,23 +643,59 @@ export const floor = () =>
     // 積水的倒影：顏色往鏡頭方向拖長，一列一列抖動
     const all: Lamp[] = [...lights]
     for (let x = FAR.x0 + 60; x < FAR.x1; x += 92 + r() * 60) {
-      if (Math.abs(x - ARCH.x) < ARCH.alley || Math.abs(x - BAZAAR.x) < BAZAAR.half) continue
+      if (Math.abs(x - ARCH.x) < ARCH.alley || Math.abs(x - BAZAAR.x) < BAZAAR.half || steps.some((s) => Math.abs(x - s) < STEP_HALF)) continue
       all.push([x, FRONT + 6, r() < 0.68 ? WARM : r() < 0.5 ? CYAN : PINK, 34, 0.8])
     }
-    c.globalCompositeOperation = 'lighter'
-    for (const [x, z, color, wide, power] of all) {
-      glow(c, color, px(x), py(z) + 14, wide / 2.2, 44, 0.42 * power)
-      const long = 84 + r() * 40
-      c.fillStyle = color
-      for (let y = 0; y < long; y += 1) {
-        if (r() < 0.3) continue
-        const w2 = (wide / 6) * (0.35 + r() * 0.75) * (1 - (y / long) * 0.4)
-        c.globalAlpha = 0.6 * power * (1 - y / long) ** 0.8
-        c.fillRect(Math.round(px(x) - w2 / 2 + (r() - 0.5) * 4), Math.round(py(z) + y), Math.round(w2), 1)
-      }
-      c.globalAlpha = 1
+    reflect(c, r, all, py, 84)
+  })
+
+/** 石板路；road 是大塊的車道 */
+function paving(c: C, r: R, h: number, road: (y: number) => boolean) {
+  fill(c, '#2a2450', 0, 0, WIDE, h)
+  for (let y = 0; y < h; ) {
+    const big = road(y)
+    const [bw, bh] = big ? [22, 10] : [13, 7]
+    for (let x = -((y * 7) % bw); x < WIDE; x += bw) {
+      const n = r()
+      fill(c, big ? (n < 0.3 ? '#3a3464' : n < 0.8 ? '#403a6c' : '#484276') : n < 0.3 ? '#494072' : n < 0.8 ? '#50477c' : '#5b5088', x + 1, y + 1, bw - 1, bh - 1)
+      fill(c, 'rgba(190, 180, 255, 0.1)', x + 1, y + 1, bw - 1, 1)
+      if (n > 0.94) fill(c, 'rgba(120, 130, 255, 0.16)', x + 3, y + 2, bw - 6, bh - 4)
     }
-    c.globalCompositeOperation = 'source-over'
+    y += bh
+  }
+}
+/** 濕地上的倒影 */
+function reflect(c: C, r: R, all: Lamp[], py: (z: number) => number, far: number) {
+  c.globalCompositeOperation = 'lighter'
+  for (const [x, z, color, wide, power] of all) {
+    glow(c, color, px(x), py(z) + 14, wide / 2.2, 44, 0.42 * power)
+    const long = far + r() * 40
+    c.fillStyle = color
+    for (let y = 0; y < long; y += 1) {
+      if (r() < 0.3) continue
+      const w2 = (wide / 6) * (0.35 + r() * 0.75) * (1 - (y / long) * 0.4)
+      c.globalAlpha = 0.6 * power * (1 - y / long) ** 0.8
+      c.fillRect(Math.round(px(x) - w2 / 2 + (r() - 0.5) * 4), Math.round(py(z) + y), Math.round(w2), 1)
+    }
+    c.globalAlpha = 1
+  }
+  c.globalCompositeOperation = 'source-over'
+}
+
+/** 中排的路面 */
+export const midFloor = () =>
+  pixels(WIDE, (BACK - MID.shop) / Q, (c) => {
+    const r = rng(37)
+    const h = c.canvas.height
+    const py = (z: number) => (z - MID.shop) / Q
+    paving(c, r, h, (y) => y > 24 && y < h - 20)
+    for (const y of [24, h - 20]) {
+      fill(c, '#7d74ac', 0, y, WIDE, 1)
+      fill(c, '#1a143a', 0, y + 1, WIDE, 2)
+    }
+    const all: Lamp[] = stores.map((s) => [s.x, MID.shop, s.kind === 'mart' ? '#9fffd8' : s.kind === 'tea' ? PINK : WARM, s.w * 0.8, 1])
+    for (let x = FAR.x0 + 40; x < FAR.x1; x += 84 + r() * 70) if (!stores.some((s) => Math.abs(s.x - x) < s.w / 2)) all.push([x, MID.shop, r() < 0.7 ? WARM : r() < 0.5 ? CYAN : PINK, 34, 0.8])
+    reflect(c, r, all, py, 56)
   })
 
 /** 河堤：面向河的磚牆，垂著藤蔓 */
@@ -607,7 +850,7 @@ const screens: ((c: C, r: R) => void)[] = [
 
 // ---------- 立在街上的小東西 ----------
 /** 全部放在同一張圖，一次畫完 */
-const ATLAS = 256
+const ATLAS = 512
 const props = {
   bench: { x: 0, y: 0, w: 50, h: 20 },
   planter: { x: 52, y: 0, w: 30, h: 44 },
@@ -617,7 +860,10 @@ const props = {
   lantern: { x: 172, y: 0, w: 14, h: 20 },
   stall: { x: 0, y: 60, w: 58, h: 66 },
   bike2: { x: 110, y: 30, w: 38, h: 28 },
-  drain: { x: 188, y: 0, w: 4, h: 4 },
+  bed: { x: 188, y: 0, w: 50, h: 28 },
+  tree: { x: 160, y: 40, w: 88, h: 96 },
+  banyan: { x: 0, y: 140, w: 250, h: 186 },
+  sakura: { x: 252, y: 140, w: 214, h: 180 },
 }
 export type Prop = keyof typeof props
 /** 貼圖座標：左、下、右、上，以及實際大小 */
@@ -657,6 +903,73 @@ export const atlas = () =>
         fill(c, flowers[(r() * flowers.length) | 0], cx + Math.cos(a) * rx * d - 1, cy + Math.sin(a) * ry * d, 3, 2)
       }
     }
+    put('bed', (w, h) => {
+      for (const x of [12, 25, 38]) bush(x, 11, 110, 11, 10, ['#ff8fd0', '#ff5fa8', '#ffc2e6'])
+      fill(c, '#241d40', 1, 18, w - 2, h - 18)
+      fill(c, '#8d88b0', 2, 19, w - 4, h - 20)
+      fill(c, '#bbb6da', 1, 18, w - 2, 2)
+    })
+    /** 一球葉子：左上亮、右下暗 */
+    const puff = (x: number, y: number, n: number, colors: string[]) => {
+      for (let i = 0; i < n * n * 0.9; i++) {
+        const [a, d] = [r() * 7, Math.sqrt(r())]
+        const [u, v] = [Math.cos(a) * d, Math.sin(a) * d]
+        const lit = Math.min(colors.length - 1, Math.max(0, Math.floor(((u * 0.4 + v + 1.2) / 2.4) * colors.length + r() * 0.9 - 0.45)))
+        fill(c, colors[lit], x + u * n - 1, y + v * n * 0.78 - 1, 3, 2)
+      }
+    }
+    /** 由下往上變細的枝幹 */
+    const limb = (x0: number, y0: number, x1: number, y1: number, w0: number, w1: number, colors: string[]) => {
+      const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0))
+      for (let i = 0; i <= n; i++) {
+        const u = i / n
+        const wide = w0 + (w1 - w0) * u
+        const [x, y] = [x0 + (x1 - x0) * u + Math.sin(u * 5) * wide * 0.12, y0 + (y1 - y0) * u]
+        colors.forEach((color, k) => fill(c, color, x - wide / 2 + (wide * k) / colors.length, y, wide / colors.length + 1, 2))
+      }
+    }
+    const bark = ['#e0a060', '#b87848', '#8a5438', '#4c2c34']
+    const leaves = ['#a8e868', '#6cc85a', '#3f9c50', '#22704a', '#164a40']
+    const pinks = ['#ffe4f4', '#ffb8e2', '#ff8fcf', '#e064b0', '#a84a94']
+    put('tree', (w, h) => {
+      limb(w / 2, h - 10, w / 2, 40, 9, 6, bark)
+      limb(w / 2, 56, w / 2 - 20, 38, 5, 3, bark)
+      limb(w / 2, 56, w / 2 + 20, 38, 5, 3, bark)
+      for (const [x, y, n] of [[22, 40, 17], [66, 40, 17], [44, 44, 19], [32, 24, 18], [57, 24, 18], [44, 17, 16]]) puff(x, y, n, leaves)
+      fill(c, '#241d40', 20, h - 13, w - 40, 13)
+      fill(c, '#8d88b0', 21, h - 12, w - 42, 11)
+      fill(c, '#bbb6da', 20, h - 13, w - 40, 2)
+      bush(w / 2, h - 15, 60, 21, 4, ['#ff8fd0'])
+    })
+    put('banyan', (w, h) => {
+      const mid = w / 2
+      // 板根與糾結的樹幹
+      for (const [d, y] of [[-62, 4], [-40, 1], [-16, 0], [14, 0], [42, 2], [64, 5]]) limb(mid + d, h - 2 - y, mid + d * 0.2, h - 48, 9, 13, bark)
+      for (const d of [-20, 20, -8, 8]) limb(mid + d * 1.25, h - 5, mid + d, 84, 20, 13, bark)
+      for (const [x, y] of [[36, 74], [70, 56], [mid, 50], [180, 56], [214, 74]]) limb(mid, 112, x, y, 13, 5, bark)
+      for (const [x, y, n] of [[30, 82, 25], [220, 82, 25], [58, 88, 24], [192, 88, 24], [94, 84, 24], [154, 84, 24], [48, 56, 30], [202, 56, 30], [88, 56, 30], [162, 56, 30], [125, 62, 28], [80, 32, 28], [170, 32, 28], [125, 28, 27]]) puff(x, y, n, leaves)
+      // 氣根，有些掛著燈籠
+      for (let i = 0; i < 34; i++) {
+        const x = 10 + r() * (w - 20)
+        if (Math.abs(x - mid) < 22) continue
+        fill(c, r() < 0.5 ? '#8a6a48' : '#5a4a48', x, 94 + r() * 8, 1, 14 + r() * 38)
+      }
+      for (const [x, y] of [[24, 116], [58, 134], [84, 114], [166, 116], [192, 136], [226, 116]]) {
+        fill(c, '#3a2a40', x, 92, 1, y - 92)
+        fill(c, '#7a3a1c', x - 5, y, 11, 13)
+        fill(c, '#ffb03a', x - 4, y + 1, 9, 11)
+        fill(c, '#ffe89a', x - 2, y + 3, 5, 6)
+        glow(c, '#ff9a2a', x, y + 6, 24, 24, 0.5)
+      }
+    })
+    put('sakura', (w, h) => {
+      const dark = ['#a8707a', '#7a4a5c', '#4c2c44']
+      const mid = w / 2
+      for (const d of [-16, 0, 15]) limb(mid + d, h - 2, mid, h - 34, 6, 9, dark)
+      limb(mid, h - 30, mid - 4, 90, 15, 11, dark)
+      for (const [x, y] of [[40, 74], [82, 46], [132, 48], [176, 76]]) limb(mid - 3, 112, x, y, 9, 3, dark)
+      for (const [x, y, n] of [[28, 88, 22], [186, 90, 22], [58, 96, 21], [156, 98, 21], [48, 66, 27], [166, 66, 27], [86, 72, 27], [128, 72, 27], [74, 40, 27], [140, 40, 27], [107, 30, 26]]) puff(x, y, n, pinks)
+    })
     put('planter', (w, h) => {
       bush(w / 2, 17, 190, 13, 15, ['#ff8fd0', '#ff5fa8', '#ffc2e6'])
       fill(c, '#241d40', 4, 29, w - 8, h - 29)

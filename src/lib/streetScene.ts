@@ -6,12 +6,12 @@ import type { AvatarSpec } from './streetAvatars'
 import { buildTown, type Town } from './streetTown'
 import { buildNeon } from './streetNeonTown'
 import { maps, type MapKey } from './streetMaps'
-import { NEON } from './streetNeon'
+import { MID, NEON } from './streetNeon'
 import type { Board } from './streetYards'
 import { HOME_KEYS, homes } from './streetZones'
 import { INDOOR, skyAt, type Sky } from './streetClock'
 import type { RoomView } from './streetRoom'
-import { EDGE, floorAt, GIANT_BAR, roomX, WALL, WORLD_W } from './streetWorld'
+import { EDGE, floorAt, ground, GIANT_BAR, roomX, WALL, WORLD_W } from './streetWorld'
 
 /** 夜城街道的 3D 畫面：鏡頭、光線、霧，以及立在街上的紙片人。不知道連線與遊戲規則 */
 
@@ -21,7 +21,7 @@ const DIST = SEEN / 2 / Math.tan((FOV / 2) * (Math.PI / 180))
 /** 立牌是直的，斜著看會變矮，先拉高補回來 */
 const STRETCH = 1 / Math.cos(PITCH)
 /** 霓虹街區的鏡頭比較平、比較遠，像在看一幅街景，看得到屋頂、天空和河 */
-const NEON_VIEW = { pitch: 0.33, zoom: 1.4, lift: 50 }
+const NEON_VIEW = { pitch: 0.3, zoom: 1.5, lift: 134, high: 16 }
 const SKY_GAP = 5000 // 天色多久更新一次
 
 /** 立牌：內容用 2D 畫布畫，像素感放大 */
@@ -316,7 +316,12 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean, first: Map
         castShadows()
       }
       if (floor !== null) v.set(roomX(floor) + Math.min(80, Math.max(-80, x - roomX(floor))), y * 0.4 + 26, Math.min(50, Math.max(-60, z)) - 66)
-      else if (flat) v.set(Math.min(NEON.x1 - half, Math.max(NEON.x0 + half, x)), y * 0.5 + NEON_VIEW.lift, Math.min(110, Math.max(-210, z)) - 85)
+      else if (flat) {
+        // 走上石階時鏡頭跟著升高；前排看得到河，中排看得到軌道與天際線
+        const base = ground(x, z)
+        const wide = Math.min(430, SEEN * zoom * camera.aspect * 0.42)
+        v.set(Math.min(NEON.x1 - wide, Math.max(NEON.x0 + wide, x)), base + (y - base) * 0.5 + NEON_VIEW.lift + (NEON_VIEW.high - NEON_VIEW.lift) * (base / MID.y), Math.min(110, Math.max(-560, z)) - 85)
+      }
       else v.set(Math.min(WORLD_W - half, Math.max(half, x)), y + lift, Math.min(EDGE.z1 - 90, Math.max(-520, z)) - 85)
       at.lerp(v, ease)
       zoom += (far - zoom) * ease
@@ -520,7 +525,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean, first: Map
         skyFrom = now
         paintSky(indoor ? INDOOR : (maps[key].sky ?? skyAt()))
       }
-      town.move(calm ? 0 : now, calm ? 0 : Math.min(dt, 0.1), me, at.x)
+      town.move(calm ? 0 : now, calm ? 0 : Math.min(dt, 0.1), me, at)
       // 透視會讓畫面兩側的立牌往外倒，轉回來站直
       const tall = Math.cos(PITCH) / Math.cos(pitch)
       for (const m of cards) {

@@ -3,8 +3,12 @@ import { buildRoom } from './streetRoom'
 import { Kit, rng, type createMaterials, type P } from './streetKit'
 import { createDecors } from './streetDecor'
 import { lantern, neonText, redLantern, stall, type Sign, type Town } from './streetTown'
+import { artReady } from './streetArt'
+import { starter } from './streetDoll'
+import { drawSprite } from './streetSprites'
 import {
-  ARCH, BACK, BAZAAR, bikes, cats, CHAT, FRONT, inNeon, neonCrates, neonGrills, NEWS, PINNED, PLAZA, planters, QUAY, seats, stands, TOWER, tubs,
+  ARCH, BACK, BANYAN, BAZAAR, bikes, cats, CHAT, FOUNTAIN, FRONT, inNeon, MID, midBeds, midBikes, midCats, midSeats, midTrees, neonCrates, neonGrills, NEWS, parkBeds, parkSeats,
+  PAVILION, pillars, PINNED, PLAZA, planters, QUAY, rails, sakuras, seats, stands, STEP_HALF, steps, stores, TOWER, TRACK, tubs, walkers,
 } from './streetNeon'
 import * as art from './streetNeonPaint'
 
@@ -95,6 +99,66 @@ function gate(k: Kit) {
   }
 }
 
+/** 涼亭：六角形的石臺、紅柱與尖頂，可以走進去 */
+function pavilion(k: Kit) {
+  const { r, step } = PAVILION
+  k.at(0, 0, 0, () => {
+    k.cyl('stone', 0, 0, 0, r + 4, r, step, 6, STONE)
+    k.cyl('glow', 0, step - 3, 0, r + 2.5, r + 1.5, 2, 6, WARM)
+    k.cyl('flat', 0, 112, 0, r + 26, r + 26, 5, 6, '#8f1f30')
+    k.cyl('glow', 0, 110, 0, r + 27, r + 27, 2.5, 6, '#ffb35a')
+    k.cyl('shingle', 0, 117, 0, r + 30, 34, 36, 6, '#6a63a8')
+    k.cyl('shingle', 0, 153, 0, 36, 5, 34, 6, '#7a72bc')
+    k.cyl('glow', 0, 153, 0, 37, 36, 2.5, 6, CYAN)
+    k.cyl('glow', 0, 187, 0, 6, 3, 14, 8, '#ffd45e')
+  }, Math.PI / 6)
+  for (const p of pillars) {
+    k.box('stone', p.x, step, p.z, 13, 5, 13, '#a59dc6')
+    k.box('flat', p.x, step, p.z, 8, 100, 8, '#c42c38')
+  }
+  // 屋脊的亮邊與簷角的燈籠
+  for (let i = 0; i < 6; i++) {
+    const a = (i + 0.5) * (Math.PI / 3)
+    const [x, z] = [Math.sin(a) * (r + 24), Math.cos(a) * (r + 24)]
+    if (z > -40) redLantern(k, x, 88, z, 0.9)
+    k.box('glow', x * 1.03, 114, z * 1.03, 6, 10, 6, CYAN)
+  }
+  k.card('aura', 0, 70, 20, 240, WARM, 0, undefined, 0.3)
+}
+
+/** 噴水池：石圈、水面與中間的水盤 */
+function fountain(k: Kit) {
+  const { r } = FOUNTAIN
+  k.cyl('stone', 0, 0, 0, r + 4, r + 2, 18, 20, STONE)
+  k.cyl('glow', 0, 18, 0, r - 5, r - 6, 0.6, 20, '#2a9fd0')
+  k.cyl('glow', 0, 19, 0, r * 0.55, r * 0.55, 0.4, 16, '#58d8f0')
+  k.cyl('stone', 0, 14, 0, 13, 9, 30, 10, '#a59dc6')
+  k.cyl('stone', 0, 42, 0, 14, 26, 8, 14, '#bcb4da')
+  k.cyl('glow', 0, 50, 0, 22, 21, 0.8, 14, '#7df3ff')
+  k.card('aura', 0, 50, 30, 210, CYAN, 0, undefined, 0.35)
+}
+
+/** 一群小方片，動作全部在顯示卡上算；seed 是每片的隨機數 */
+function flecks(count: number, r: () => number, time: { value: number }, at: THREE.Vector3, reach: number, move: string, color: string) {
+  const corner = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]
+  const seeds = Array.from({ length: count }, () => [r(), r(), r()])
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(seeds.flatMap(() => corner.flatMap(([x, y]) => [x, y, 0])), 3))
+  geo.setAttribute('seed', new THREE.Float32BufferAttribute(seeds.flatMap((s) => corner.flatMap(() => s)), 3))
+  geo.boundingSphere = new THREE.Sphere(at.clone(), reach)
+  const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uTime: time, uAt: { value: at } },
+    vertexShader: `uniform float uTime; uniform vec3 uAt; attribute vec3 seed; varying float vA; varying float vS;
+      void main() { vec3 p; float size; vS = seed.z; ${move}
+        gl_Position = projectionMatrix * viewMatrix * vec4(uAt + p + position * size, 1.0); }`,
+    fragmentShader: `varying float vA; varying float vS; void main() { gl_FragColor = vec4(${color}, vA); }`,
+  }))
+  m.renderOrder = 6
+  return m
+}
+
 export function buildNeon(scene: THREE.Object3D, { list, setNight }: ReturnType<typeof createMaterials>, time: { value: number }): Town {
   const group = new THREE.Group()
   scene.add(group)
@@ -124,13 +188,105 @@ export function buildNeon(scene: THREE.Object3D, { list, setNight }: ReturnType<
   paper(art.rear(), art.FAR.x0, 0, BACK, wide, art.REAR, true)
   paper(art.facade(), art.FAR.x0, 0, FRONT, wide, art.FACADE, true)
   const side = art.sideWall()
-  for (const [x, turn] of [[ARCH.x - ARCH.alley, 1], [ARCH.x + ARCH.alley, -1], [BAZAAR.x - BAZAAR.half, 1], [BAZAAR.x + BAZAAR.half, -1]]) {
-    const m = paper(side, x, 0, turn > 0 ? FRONT : BACK, FRONT - BACK, 260, true)
+  for (const [x, turn] of [[ARCH.x - ARCH.alley, 1], [ARCH.x + ARCH.alley, -1], [BAZAAR.x - BAZAAR.half, 1], [BAZAAR.x + BAZAAR.half, -1], ...steps.flatMap((s) => [[s - STEP_HALF, 1], [s + STEP_HALF, -1]])]) {
+    const m = paper(side, x, 0, turn > 0 ? FRONT : BACK, FRONT - BACK, art.SIDE, true)
     m.rotation.y = (turn * Math.PI) / 2
   }
   const ground = paper(art.floor(), art.FAR.x0, 0, art.FLOOR.z1, wide, art.FLOOR.z1 - art.FLOOR.z0)
   ground.rotation.x = -Math.PI / 2
   paper(art.quay(), art.FAR.x0, -44, QUAY + 10, wide, 44)
+
+  // ---------- 中排的商店街 ----------
+  paper(art.shops(), art.FAR.x0, MID.y, MID.shop, wide, art.SHOPS, true)
+  paper(art.midFloor(), art.FAR.x0, MID.y, BACK, wide, BACK - MID.shop).rotation.x = -Math.PI / 2
+  const flight = art.stairs()
+  for (const x of steps) {
+    paper(flight, x - STEP_HALF, 0.5, FRONT, STEP_HALF * 2, art.RISE).rotation.x = -Math.atan2(FRONT - BACK, MID.y)
+    for (const s of [-1, 1]) {
+      k.box('metal', x + s * (STEP_HALF + 4), 0, FRONT + 6, 9, 74, 9, '#3a4478')
+      lantern(k, x + s * (STEP_HALF + 4), 74, FRONT + 6, WARM, 1)
+      k.box('metal', x + s * (STEP_HALF + 2), MID.y, BACK - 2, 10, 48, 10, '#3a4478')
+      lantern(k, x + s * (STEP_HALF + 2), MID.y + 48, BACK - 2, WARM, 1)
+    }
+  }
+  for (const [x0, x1] of rails(art.FAR.x0, art.FAR.x1)) {
+    const [mid, w] = [(x0 + x1) / 2, x1 - x0]
+    k.box('stone', mid, MID.y - 7, BACK, w, 11, 9, STONE)
+    for (const y of [16, 30]) k.box('flat', mid, MID.y + y, BACK - 3, w, 3, 3, y > 20 ? '#7b86c4' : '#4f5a92')
+    for (let x = x0 + 11; x < x1; x += 22) k.quad('flat', [x - 1.5, MID.y + 4, BACK - 2], [x + 1.5, MID.y + 4, BACK - 2], [x + 1.5, MID.y + 32, BACK - 2], [x - 1.5, MID.y + 32, BACK - 2], '#4f5a92')
+  }
+  // 四家店的招牌：同一張圖、同一個模型
+  const signPos: number[] = []
+  const signUv: number[] = []
+  stores.forEach((s, i) => {
+    const [l, r, b, t, z] = [s.x - s.w / 2 - 3, s.x + s.w / 2 + 3, MID.y + 72, MID.y + 103, MID.shop + 5]
+    const [v0, v1] = [1 - (i + 1) / stores.length, 1 - i / stores.length]
+    signPos.push(l, b, z, r, b, z, r, t, z, l, b, z, r, t, z, l, t, z)
+    const u = (s.w + 6) / art.SIGN.w
+    signUv.push(0, v0, u, v0, u, v1, 0, v0, u, v1, 0, v1)
+  })
+  const signGeo = new THREE.BufferGeometry()
+  signGeo.setAttribute('position', new THREE.Float32BufferAttribute(signPos, 3))
+  signGeo.setAttribute('uv', new THREE.Float32BufferAttribute(signUv, 2))
+  group.add(new THREE.Mesh(signGeo, new THREE.MeshBasicMaterial({ map: art.storeSigns(), fog: false })))
+
+  // ---------- 最後排：高架軌道與列車 ----------
+  const track = paper(art.deck(), art.SKY.x0 + 300, TRACK.y + 18 - art.DECK.h, TRACK.z, art.SKY.x1 - art.SKY.x0 - 600, art.DECK.h, true)
+  const tile = track.geometry.getAttribute('uv')
+  for (let i = 0; i < tile.count; i++) tile.setX(i, (tile.getX(i) * (art.SKY.x1 - art.SKY.x0 - 600)) / art.DECK.w)
+  const train = label(art.train(), 0, TRACK.y + 14 + art.TRAIN.h / 2, TRACK.z - 6, art.TRAIN.w, art.TRAIN.h)
+
+  // ---------- 路人 ----------
+  const dolls = walkers.map((_, i) => starter(`passer-${i * 7 + 3}`))
+  const crowd = () => art.crowd(walkers.length, (c, who, n) => drawSprite(c, dolls[who], 'side', 'walk', n, false))
+  let drawn = artReady() // 角色的圖檔讀好以後再換上去
+  const feet: number[] = []
+  const way: number[] = []
+  walkers.forEach((w, i) => {
+    for (const [x, y] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) {
+      feet.push(x, y, w.z)
+      way.push(w.from, w.to - w.from, w.speed, i)
+    }
+  })
+  const walkGeo = new THREE.BufferGeometry()
+  walkGeo.setAttribute('position', new THREE.Float32BufferAttribute(feet, 3))
+  walkGeo.setAttribute('way', new THREE.Float32BufferAttribute(way, 4))
+  const passers = new THREE.Mesh(walkGeo, new THREE.ShaderMaterial({
+    uniforms: { map: { value: crowd() }, uTime: time },
+    vertexShader: `uniform float uTime; attribute vec4 way; varying vec2 vAt;
+      void main() {
+        float gone = uTime * way.z + way.w * 517.0;
+        float lap = mod(gone, way.y * 2.0);
+        float back = step(way.y, lap);
+        float x = way.x + mix(lap, way.y * 2.0 - lap, back);
+        float side = position.x * (1.0 - 2.0 * back);
+        vAt = vec2((mod(floor(gone / 15.0), ${art.WALK.frames}.0) + 0.5 + side * 0.499) / ${art.WALK.frames}.0, 1.0 - (way.w + 1.0 - position.y) / ${walkers.length}.0);
+        gl_Position = projectionMatrix * viewMatrix * vec4(x + position.x * ${art.WALK.w}.0, ${MID.y - 6}.0 + position.y * ${art.WALK.h * 2}.0, position.z, 1.0);
+      }`,
+    fragmentShader: `uniform sampler2D map; varying vec2 vAt;
+      void main() {
+        vec4 c = texture2D(map, vAt);
+        if (c.a < 0.5) discard;
+        gl_FragColor = vec4(c.rgb * vec3(0.9, 0.88, 1.0), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  }))
+  passers.frustumCulled = false
+  group.add(passers)
+
+  // ---------- 兩側的廣場 ----------
+  k.at(FOUNTAIN.x, 0, FOUNTAIN.z, () => fountain(k))
+  k.at(PAVILION.x, 0, PAVILION.z, () => pavilion(k))
+  const spray = flecks(phone ? 60 : 110, rng(51), time, new THREE.Vector3(FOUNTAIN.x, 50, FOUNTAIN.z), 90, `
+    float t = fract(uTime * 0.8 + seed.x);
+    float a = seed.y * 6.2832;
+    p = vec3(cos(a) * t * 46.0 * (0.4 + seed.z * 0.6), 104.0 * t - 138.0 * t * t, sin(a) * t * 30.0 * (0.4 + seed.z * 0.6));
+    size = 1.7; vA = 0.9 - t * 0.5;`, 'mix(vec3(0.35, 0.85, 1.0), vec3(0.95), vS)')
+  const petals = flecks(phone ? 36 : 80, rng(52), time, new THREE.Vector3(PAVILION.x, 0, 0), 480, `
+    float t = fract(uTime * (0.07 + seed.z * 0.05) + seed.x);
+    p = vec3((seed.y - 0.5) * 800.0 + sin(uTime * 0.9 + seed.x * 40.0) * 14.0 - t * 70.0, 250.0 * (1.0 - t), mix(-90.0, 130.0, fract(seed.x * 7.31 + seed.z)));
+    size = 2.1; vA = 0.9 * smoothstep(0.0, 0.08, t);`, 'mix(vec3(1.0, 0.56, 0.82), vec3(1.0, 0.86, 0.95), vS)')
+  group.add(spray, petals)
 
   // 河：倒影一列一列左右晃
   const water = new THREE.Mesh(
@@ -248,15 +404,25 @@ export function buildNeon(scene: THREE.Object3D, { list, setNight }: ReturnType<
     ...seats.map((b) => ['bench', b.x, b.z] as [art.Prop, number, number]),
     ...planters.map((p) => ['planter', p.x, p.z] as [art.Prop, number, number]),
     // 橫跨街上的燈籠
-    ...Array.from({ length: 22 }, (_, i) => ['lantern', 7540 + i * 30, FRONT + 8, 86 - Math.sin(((i / 7) % 1) * Math.PI) * 10, 0.62] as [art.Prop, number, number, number, number]),
+    ...Array.from({ length: 22 }, (_, i) => ['lantern', 7540 + i * 30, FRONT + 8, 86 - Math.sin(((i / 7) % 1) * Math.PI) * 10, 0.62] as [art.Prop, number, number, number, number]).filter(([, x]) => !steps.some((s) => Math.abs(x - s) < STEP_HALF + 12)),
+    // 兩側的廣場
+    ['banyan', BANYAN.x, BANYAN.z],
+    ...sakuras.map((t, i) => ['sakura', t.x, t.z, 0, i ? -0.9 : 1] as [art.Prop, number, number, number, number]),
+    ...parkBeds.map((b) => ['bed', b.x, b.z] as [art.Prop, number, number]),
+    ...parkSeats.map((b) => ['bench', b.x, b.z] as [art.Prop, number, number]),
+    // 中排
+    ...([['tree', midTrees], ['bench', midSeats], ['bed', midBeds]] as const).flatMap(([key, list]) => list.map((p) => [key, p.x, p.z, MID.y] as [art.Prop, number, number, number])),
+    ...midBikes.map(([x, z], i) => [i % 2 ? 'bike' : 'bike2', x, z, MID.y] as [art.Prop, number, number, number]),
+    ...midCats.map(([x, z]) => ['cat', x, z, MID.y] as [art.Prop, number, number, number]),
   ]
   const pos: number[] = []
   const uv: number[] = []
   for (const [key, x, z, y = 0, size = 1] of [...spots].sort((a, b) => a[2] - b[2])) {
     const p = art.propAt(key)
-    const [l, r, t] = [x - (p.w * size) / 2, x + (p.w * size) / 2, y + p.h * size]
+    const [l, r, t] = [x - (p.w * Math.abs(size)) / 2, x + (p.w * Math.abs(size)) / 2, y + p.h * Math.abs(size)]
     pos.push(l, y, z, r, y, z, r, t, z, l, y, z, r, t, z, l, t, z)
-    uv.push(p.u0, p.v0, p.u1, p.v0, p.u1, p.v1, p.u0, p.v0, p.u1, p.v1, p.u0, p.v1)
+    const [u0, u1] = size < 0 ? [p.u1, p.u0] : [p.u0, p.u1] // 負的大小＝左右相反
+    uv.push(u0, p.v0, u1, p.v0, u1, p.v1, u0, p.v0, u1, p.v1, u0, p.v1)
   }
   const geo = new THREE.BufferGeometry()
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
@@ -265,7 +431,7 @@ export function buildNeon(scene: THREE.Object3D, { list, setNight }: ReturnType<
 
   // ---------- 雨 ----------
   const r = rng(88)
-  const at = { value: 0 } // 鏡頭跟到哪裡，雨就下在哪裡
+  const at = { value: new THREE.Vector3() } // 鏡頭看著哪裡，雨就下在哪裡
   const drops = phone ? 170 : 340
   const rainGeo = new THREE.BufferGeometry()
   rainGeo.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: drops }, () => {
@@ -277,11 +443,11 @@ export function buildNeon(scene: THREE.Object3D, { list, setNight }: ReturnType<
     transparent: true,
     depthWrite: false,
     uniforms: { uTime: time, uAt: at },
-    vertexShader: `uniform float uTime, uAt; attribute float tip; varying float vA;
+    vertexShader: `uniform float uTime; uniform vec3 uAt; attribute float tip; varying float vA;
       void main() {
-        float z = mix(-320.0, 330.0, position.z);
-        float x = uAt + mod(position.x * 1900.0 - uAt - uTime * 60.0, 1900.0) - 950.0 + tip * 2.4;
-        float y = mod(position.y * 470.0 - uTime * (560.0 + position.x * 190.0), 470.0) - 40.0 + tip * 24.0;
+        float z = uAt.z + mix(-240.0, 340.0, position.z);
+        float x = uAt.x + mod(position.x * 1900.0 - uAt.x - uTime * 60.0, 1900.0) - 950.0 + tip * 2.4;
+        float y = uAt.y + mod(position.y * 540.0 - uTime * (560.0 + position.x * 190.0), 540.0) - 150.0 + tip * 24.0;
         vA = 0.16 + 0.3 * position.z;
         gl_Position = projectionMatrix * viewMatrix * vec4(x, y, z, 1.0);
       }`,
@@ -298,17 +464,19 @@ export function buildNeon(scene: THREE.Object3D, { list, setNight }: ReturnType<
     transparent: true,
     depthWrite: false,
     uniforms: { uTime: time, uAt: at },
-    vertexShader: `uniform float uTime, uAt; attribute vec2 seed; varying vec2 vP; varying float vT;
+    vertexShader: `uniform float uTime; uniform vec3 uAt; attribute vec2 seed; varying vec2 vP; varying float vT;
       float hash(float n) { return fract(sin(n) * 43758.5453); }
       void main() {
         float beat = uTime * 1.5 + seed.x * 17.0;
         float turn = mod(floor(beat), 97.0) + seed.y * 13.0;
         vT = fract(beat);
         vP = position.xz;
-        float x = floor(uAt / 1500.0) * 1500.0 + hash(turn) * 1500.0;
-        x += x < uAt - 750.0 ? 1500.0 : x > uAt + 750.0 ? -1500.0 : 0.0;
-        float z = mix(-110.0, 185.0, hash(turn + 3.7));
-        gl_Position = projectionMatrix * viewMatrix * vec4(x + position.x * (3.0 + vT * 11.0), 1.0, z + position.z * (3.0 + vT * 11.0), 1.0);
+        float x = floor(uAt.x / 1500.0) * 1500.0 + hash(turn) * 1500.0;
+        x += x < uAt.x - 750.0 ? 1500.0 : x > uAt.x + 750.0 ? -1500.0 : 0.0;
+        // 有些打在前排，有些打在中排
+        float high = step(0.68, fract(seed.y * 9.7));
+        float z = mix(mix(-110.0, 185.0, hash(turn + 3.7)), mix(-630.0, -430.0, hash(turn + 3.7)), high);
+        gl_Position = projectionMatrix * viewMatrix * vec4(x + position.x * (3.0 + vT * 11.0), 1.0 + high * ${MID.y}.0, z + position.z * (3.0 + vT * 11.0), 1.0);
       }`,
     fragmentShader: `varying vec2 vP; varying float vT;
       void main() {
@@ -327,7 +495,15 @@ export function buildNeon(scene: THREE.Object3D, { list, setNight }: ReturnType<
     move(now, _dt, me, eye) {
       // 進大樓之後整條街都不用畫
       group.visible = inNeon(me.x)
-      at.value = eye
+      at.value.copy(eye)
+      // 列車一趟 15 秒，開過去之後才從右邊再進來
+      const lap = (now / 15000 + 0.42) % 1
+      train.position.x = art.FAR.x1 + 1200 - lap * (art.FAR.x1 - art.FAR.x0 + 2600)
+      if (!drawn && artReady()) {
+        drawn = true
+        passers.material.uniforms.map.value.dispose()
+        passers.material.uniforms.map.value = crowd()
+      }
       marker.position.y = 126 + Math.sin(now / 520) * 4
       // 有人往大門裡走時，圖釘變淡，不擋住自己
       const behind = me.z < marker.position.z && Math.abs(me.x - PLAZA.x) < 90

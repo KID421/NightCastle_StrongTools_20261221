@@ -1,6 +1,6 @@
 /** 夜城街道的地圖：東西放在哪裡、哪裡能走、地面多高（不含 React、連線與繪圖） */
 
-import { inNeon, NEON, neonSolids } from './streetNeon'
+import { inNeon, NEON, neonGround, neonSolids } from './streetNeon'
 import { BOARD, CITY_GATE, GATE, HOME_KEYS, homes, MARKET, zones, ZONE_KEYS } from './streetZones'
 
 /** x 往東、z 往鏡頭方向（南）、y 往上，單位大約是角色身高的 1/62 */
@@ -248,6 +248,7 @@ const everything = { classic: [solids, ...changing], neon: [neonSolids, ...chang
 /** 地形高度，不含房子與箱子 */
 export function ground(x: number, z: number): number {
   if (floorAt(x) !== null) return 0
+  if (inNeon(x)) return neonGround(x, z)
   for (const s of stairs) {
     const [along, side] = s.axis === 'x' ? [x, z] : [z, x]
     if (side < s.lo || side > s.hi) continue
@@ -288,7 +289,7 @@ export function standing(x: number, y: number, z: number): number {
 export type Surface = 'stone' | 'wood' | 'metal'
 export function surface(x: number, z: number): Surface {
   if (floorAt(x) !== null) return 'wood'
-  return ground(x, z) > 0 ? 'metal' : 'stone'
+  return ground(x, z) > 0 && !inNeon(x) ? 'metal' : 'stone'
 }
 
 /** 走一步；撞到牆時沿著牆滑 */

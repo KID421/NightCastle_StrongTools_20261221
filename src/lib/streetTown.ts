@@ -760,8 +760,8 @@ export interface Town {
   /** 蓋一間大樓裡的房間，回傳收掉它的方法 */
   room: (view: RoomView) => () => void
   makeDecor: (code: string) => DecorModel | null
-  /** 每一格呼叫：大樓的動物、捷運、飛行車；at 是自己站的位置，eye 是鏡頭的東西向位置 */
-  move: (now: number, dt: number, at: { x: number; z: number }, eye: number) => void
+  /** 每一格呼叫：大樓的動物、捷運、飛行車；at 是自己站的位置，eye 是鏡頭看著的位置 */
+  move: (now: number, dt: number, at: { x: number; z: number }, eye: THREE.Vector3) => void
   setSky: (sky: Sky) => void
   /** 蓋佈告欄與各區的招牌；重蓋時先拆掉舊的 */
   setBoards: (list: Board[]) => void
