@@ -1,5 +1,6 @@
 /** 夜城街道的背景音樂與音效：全部由程式合成，沒有音檔，也沒有授權問題 */
 import { floorAt, RIVER } from './streetWorld'
+import { inNeon, QUAY } from './streetNeon'
 import { skyAt } from './streetClock'
 import { mixer, silence } from './sounds'
 
@@ -276,6 +277,7 @@ export function createStreetAudio(): StreetAudio {
   document.addEventListener('visibilitychange', levels)
 
   let bar = 0
+  let rainy = false // 在霓虹街區，永遠是雨夜
   let next = 0
   let bird = 4
   const plan = () => {
@@ -291,7 +293,7 @@ export function createStreetAudio(): StreetAudio {
     if (now < bird) return
     bird = now + 7 + Math.random() * 13
     // 白天有鳥叫，晚上是蟲鳴
-    const night = skyAt().night > 0.5
+    const night = rainy || skyAt().night > 0.5
     const top = (night ? 4100 : 2300) + Math.random() * 900
     const n = night ? 9 : 2 + Math.floor(Math.random() * 3)
     for (let i = 0; i < n; i++) note(c, sfx, now + 0.1 + i * (night ? 0.055 : 0.13), top * (1 + (i % 2) * (night ? 0.02 : 0.12)), night ? 0.04 : 0.1, night ? 0.012 : 0.03, 'sine', night ? 0.008 : 0.02)
@@ -309,7 +311,9 @@ export function createStreetAudio(): StreetAudio {
     at(x, z) {
       if (c.currentTime - last < 0.2) return
       last = c.currentTime
-      const v = floorAt(x) === null ? Math.round(Math.max(0, 1 - (RIVER.z - z) / 420) ** 2 * 50) / 50 : 0
+      rainy = inNeon(x)
+      // 霓虹街區一直聽得到雨聲，靠近河邊更大聲
+      const v = floorAt(x) === null ? Math.round(Math.max(rainy ? 0.32 : 0, Math.max(0, 1 - ((rainy ? QUAY : RIVER.z) - z) / 420) ** 2) * 50) / 50 : 0
       if (v === heard) return
       heard = v
       river.gain.setTargetAtTime(v * 0.2, c.currentTime, 0.3)

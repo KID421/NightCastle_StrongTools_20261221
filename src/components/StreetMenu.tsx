@@ -8,6 +8,7 @@ import { duration } from '../lib/date'
 import { getVolume, setVolume } from '../lib/sounds'
 import { getLevel, setLevel } from '../lib/streetAudio'
 import { STAR_TOTAL } from '../lib/street'
+import { MAP_KEYS, maps, type MapKey } from '../lib/streetMaps'
 
 function Slider({ label, get, set }: { label: string; get: () => number; set: (v: number) => void }) {
   const [v, setV] = useState(get)
@@ -41,6 +42,8 @@ export interface MenuPerson {
 /** 街道的選單：聲音、在線的人、自己的紀錄與排行榜 */
 export default function StreetMenu({
   admin,
+  map,
+  onMap,
   touch,
   people,
   connecting,
@@ -63,6 +66,9 @@ export default function StreetMenu({
   onClose,
 }: {
   admin: boolean
+  /** 目前在哪張地圖 */
+  map: MapKey
+  onMap: (key: MapKey) => void
   touch: boolean
   /** 不含自己 */
   people: MenuPerson[]
@@ -101,6 +107,19 @@ export default function StreetMenu({
   )
   return (
     <Drawer title="夜城街道" onClose={onClose}>
+      {section(
+        '地圖',
+        <div className="street-maps">
+          {MAP_KEYS.map((k) => (
+            <button key={k} className={`spot-item lift-item ${k === map ? 'on' : ''}`} aria-pressed={k === map} onClick={() => onMap(k)}>
+              <span>
+                <strong>{maps[k].name}</strong>
+                <small>{k === map ? '你在這裡' : maps[k].about}</small>
+              </span>
+            </button>
+          ))}
+        </div>,
+      )}
       {section(
         '聲音',
         <>

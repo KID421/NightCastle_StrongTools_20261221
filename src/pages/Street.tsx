@@ -23,6 +23,8 @@ import { useStreetAvatars } from '../lib/streetAvatars'
 import { useStreetDolls } from '../lib/streetDolls'
 import { useRoomView, useStreetFloors, type Floor } from '../lib/streetFloors'
 import { HELPER } from '../lib/streetZones'
+import { maps, savedMap, saveMap, type MapKey } from '../lib/streetMaps'
+import { sortNotices, useStreetNotices } from '../lib/streetNotices'
 import '../components/pet/pet.css'
 import { freeKeys } from '../lib/streetKeys'
 import SoundBoard from '../components/SoundBoard'
@@ -43,6 +45,8 @@ const StreetDollDialog = lazy(() => import('../components/StreetDollDialog'))
 const StreetLift = lazy(() => import('../components/StreetLift'))
 const StreetFloorPanel = lazy(() => import('../components/StreetFloorPanel'))
 const StreetFloorForm = lazy(() => import('../components/StreetFloorForm'))
+const StreetNoticePanel = lazy(() => import('../components/StreetBoardPanel').then((m) => ({ default: m.StreetNoticePanel })))
+const StreetChannelPanel = lazy(() => import('../components/StreetBoardPanel').then((m) => ({ default: m.StreetChannelPanel })))
 const StreetSpotPanel = lazy(() => import('../components/StreetSpotPanel'))
 
 type Way = 'left' | 'right' | 'up' | 'down'
@@ -123,6 +127,11 @@ export default function Street() {
   const floor = floors.find((f) => f.floor === level)
   const ownRoom = useRoomView(floor)
   const room = level === LOBBY ? lobby : ownRoom
+  const [mapKey, setMapKey] = useState(savedMap)
+  const mapNow = useRef(mapKey)
+  const notices = useStreetNotices()
+  const boards = useMemo(() => sortNotices(notices), [notices])
+  const [board, setBoard] = useState<'pinned' | 'news' | 'channels' | null>(null) // 打開霓虹街區的哪塊牌子
   const [menu, setMenu] = useState(false)
   const [chatting, setChatting] = useState(false)
   const [unread, setUnread] = useState(0)
@@ -138,7 +147,7 @@ export default function Street() {
   useEffect(() => {
     let g: Game
     try {
-      g = createStreet(canvas.current!, stage.current!, me, {
+      g = createStreet(canvas.current!, stage.current!, me, mapNow.current, {
         move: (m) => void channel.current?.send({ type: 'broadcast', event: 'move', payload: { id: me, ...m } }),
         stars: setStars,
         eat,
@@ -255,6 +264,8 @@ export default function Street() {
     const old = lastTag.current
     lastTag.current = tag
     game.current?.setTag(tag && isPlaying(tag) ? { oni: new Map(tag.players.map((p) => [p.id, p.oni])), hideAt: tag.hideAt, endAt: tag.endAt } : null)
+    // 躲藏點都在原版街道，參加的人要在同一張地圖才抓得到；中途重新整理回來也一樣
+    if (isPlaying(tag) && tag?.players.some((p) => p.id === me)) setMapKey('classic')
     if (!tag || tag.id !== old?.id) return
     const was = new Map(old.players.map((p) => [p.id, p.oni]))
     const fresh = tag.players.filter((p) => p.oni && was.get(p.id) === false)
@@ -350,6 +361,25 @@ export default function Street() {
     g.enter(room)
     if (level !== null && !room) setLevel(null)
   }, [room, level])
+  // 換地圖：放在進出大樓的後面，同時離開大樓時才會站在新地圖的起點
+  useEffect(() => {
+    mapNow.current = mapKey
+    game.current?.travel(mapKey)
+  }, [mapKey])
+  useEffect(() => {
+    game.current?.setNotices({ pinned: boards.pinned.map((n) => n.title), news: boards.news.map((n) => n.title) })
+  }, [boards, mapKey])
+  const travel = (key: MapKey) => {
+    setMenu(false)
+    if (key === mapKey) return
+    if (tag && isPlaying(tag) && tag.players.some((p) => p.id === me)) return toast('鬼抓人進行中，結束後才能換地圖', 'info')
+    stop.current()
+    audio.current?.play('bell')
+    saveMap(key)
+    setLevel(null)
+    setMapKey(key)
+    toast(`來到${maps[key].name}了`)
+  }
   useEffect(() => game.current?.setDolls(dolls.list), [dolls.list])
   useEffect(() => game.current?.setAvatars(avatars.specs), [avatars.specs])
   const hasDecor = looks.some((l) => l.user_id === me && l.decor)
@@ -473,6 +503,8 @@ export default function Street() {
     stop.current()
     audio.current?.play('open')
     if (atPlace.kind === 'game' || atPlace.kind === 'links') setTouring({ game: atPlace.kind === 'game' ? atPlace.index : null })
+    else if (atPlace.kind === 'notice') setBoard(atPlace.board)
+    else if (atPlace.kind === 'channels') setBoard('channels')
     else if (atPlace.kind === 'exit') setLevel(null)
     else if (atPlace.kind === 'door') {
       if (tag && isPlaying(tag) && tag.players.some((p) => p.id === me)) toast('鬼抓人進行中，不能躲進大樓', 'info')
@@ -577,7 +609,9 @@ export default function Street() {
     ? ''
     : atPlace.kind === 'game'
       ? `🎮 看${floor?.games[atPlace.index]?.title || '海報'}`
-      : { door: '🚪 進入開發者大樓', exit: '🚪 回到街上', lift: '🌀 選擇樓層', links: '🔗 看連結' }[atPlace.kind]
+      : atPlace.kind === 'notice'
+        ? { pinned: '📌 看置頂公告', news: '📢 看重要公告' }[atPlace.board]
+        : { channels: '💬 看 Discord 頻道', door: '🚪 進入開發者大樓', exit: '🚪 回到街上', lift: '🌀 選擇樓層', links: '🔗 看連結' }[atPlace.kind]
   const open = spots.find((s) => s.id === reading)
   const [noteClosed, setNoteClosed] = useState(false)
 
@@ -707,6 +741,8 @@ export default function Street() {
         {menu && (
           <StreetMenu
             admin={admin}
+            map={mapKey}
+            onMap={travel}
             touch={touch}
             people={[...others, ...idle].map((id) => ({
               id,
@@ -810,6 +846,22 @@ export default function Street() {
               }
               onClose={() => setTouring(null)}
             />
+          </Suspense>
+        )}
+        {board && (
+          <Suspense fallback={null}>
+            {board === 'channels' ? (
+              <StreetChannelPanel
+                spots={spots}
+                onOpen={(id) => {
+                  setBoard(null)
+                  setReading(id)
+                }}
+                onClose={() => setBoard(null)}
+              />
+            ) : (
+              <StreetNoticePanel title={board === 'pinned' ? '📌 置頂公告' : '📢 重要公告'} notices={boards[board]} onClose={() => setBoard(null)} />
+            )}
           </Suspense>
         )}
         {open && (
