@@ -35,6 +35,10 @@ export interface Box {
   z1: number
   /** 頂端高度；跳得上去的矮東西可以踩 */
   top: number
+  /** 頂端不是平的（斜屋頂）時，每個位置多高；top 是最高的地方 */
+  at?: (x: number, z: number) => number
+  /** 懸空的（遮雨棚、屋簷）：從下面走過、往上跳都不會撞到，落在上面才踩得到 */
+  over?: boolean
 }
 
 /** 南邊是河，隔著欄杆，不能下水 */
@@ -243,7 +247,7 @@ export function setBoards(list: { x: number; z: number }[]) {
 }
 /** 會變動的，兩張地圖共用 */
 const changing = [boards, things, furniture, roast]
-const everything = { classic: [solids, ...changing], neon: [neonSolids, ...changing] }
+const everything: Record<'classic' | 'neon', Box[][]> = { classic: [solids, ...changing], neon: [neonSolids, ...changing] }
 
 /** 地形高度，不含房子與箱子 */
 export function ground(x: number, z: number): number {
@@ -266,20 +270,25 @@ const feet = [
   [9, 6],
 ]
 
-function height(x: number, z: number): number {
+/** 這個位置最高到哪裡；y＝腳的高度，懸空的東西還在頭上時不算 */
+function height(x: number, y: number, z: number): number {
   let top = ground(x, z)
   for (const list of inNeon(x) ? everything.neon : everything.classic)
-    for (const s of list) if (x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && s.top > top) top = s.top
+    for (const s of list) {
+      if (x <= s.x0 || x >= s.x1 || z <= s.z0 || z >= s.z1 || s.top <= top) continue
+      const h = s.at ? s.at(x, z) : s.top
+      if (h > top && !(s.over && h > y + CLIMB)) top = h
+    }
   return top
 }
 
-const blocked = (x: number, y: number, z: number) => feet.some(([a, b]) => height(x + a, z + b) > y + CLIMB)
+const blocked = (x: number, y: number, z: number) => feet.some(([a, b]) => height(x + a, y, z + b) > y + CLIMB)
 
 /** 站在這裡時，腳下的高度；比腳高很多的東西是牆，不算 */
 export function standing(x: number, y: number, z: number): number {
   let top = -Infinity
   for (const [a, b] of feet) {
-    const h = height(x + a, z + b)
+    const h = height(x + a, y, z + b)
     if (h <= y + CLIMB) top = Math.max(top, h)
   }
   return top > -Infinity ? top : y

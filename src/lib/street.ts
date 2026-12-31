@@ -182,7 +182,7 @@ export function parseMove(raw: unknown): MoveState | null {
   const at = inside(m.x!, old ? 0 : m.z!)
   return {
     x: at.x,
-    y: old ? 0 : clamp(m.y!, 0, 400),
+    y: old ? 0 : clamp(m.y!, 0, 700),
     z: at.z,
     vy: old ? 0 : clamp(m.vy!, -2000, JUMP),
     dir: Math.sign(m.dir!) as Dir,
@@ -813,10 +813,10 @@ export function createStreet(
       area('rgba(89, 200, 255, 0.5)', NEON.x0, 110, NEON.x1, NEON.z1)
       area('rgba(200, 220, 255, 0.26)', NEON.x0, NEON.z0, NEON.x1, BACK)
       for (const x of steps) area('rgba(89, 232, 255, 0.55)', x - STEP_HALF, BACK, x + STEP_HALF, FRONT)
-      area('rgba(255, 179, 71, 0.4)', BAZAAR.x - BAZAAR.half, BACK, BAZAAR.x + BAZAAR.half, -60)
+      area('rgba(255, 179, 71, 0.4)', BAZAAR.x - BAZAAR.half, BACK, BAZAAR.x + BAZAAR.half, FRONT)
       area('rgba(255, 110, 80, 0.4)', PLAZA.x - 104, BACK, PLAZA.x + 104, FRONT)
       ctx.font = '11px sans-serif'
-      for (const [icon, x, z] of [['🌳', BANYAN.x, -20], ['🌸', PAVILION.x, -20], ['🏢', TOWER.x, -120], ['⛩️', PLAZA.x, -130], ['📌', PINNED.x, 0], ['📢', NEWS.x, 0], ['🏮', BAZAAR.x, -160], ['💬', CHAT.x, 130]] as const) {
+      for (const [icon, x, z] of [['🌳', BANYAN.x, -20], ['🌸', PAVILION.x, -20], ['🏢', TOWER.x, -230], ['⛩️', PLAZA.x, -210], ['📌', PINNED.x, -90], ['📢', NEWS.x, -90], ['🏮', BAZAAR.x, -400], ['💬', CHAT.x, 130]] as const) {
         const p = at(x, z)
         ctx.fillStyle = '#fff'
         ctx.fillText(icon, p.x, p.y)

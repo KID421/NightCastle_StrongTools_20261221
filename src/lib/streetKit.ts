@@ -356,6 +356,11 @@ export class Kit {
     this.m.copy(old)
   }
 
+  /** 目前座標裡的一點在世界的哪裡 */
+  world(x: number, y: number, z: number) {
+    return new THREE.Vector3(x, y, z).applyMatrix4(this.m)
+  }
+
   private color(c: string) {
     let v = this.colors.get(c)
     if (!v) this.colors.set(c, (v = new THREE.Color(c)))
@@ -407,6 +412,15 @@ export class Kit {
     this.quad(mat, [r, y, b], [l, y, b], [l, t, b], [r, t, b], color, s, tilt)
     this.quad(mat, [l, t, f], [r, t, f], [r, t, b], [l, t, b], color)
     this.quad(mat, [l, y, b], [r, y, b], [r, y, f], [l, y, f], color)
+  }
+
+  /** 只有從鏡頭這邊看得到的四面（前、左、右、上）：貼在牆上的小零件用，面數少三分之一 */
+  shell(mat: Mat, x: number, y: number, z: number, w: number, h: number, d: number, color = '#fff') {
+    const [l, r, b, f, t] = [x - w / 2, x + w / 2, z - d / 2, z + d / 2, y + h]
+    this.quad(mat, [l, y, f], [r, y, f], [r, t, f], [l, t, f], color)
+    this.quad(mat, [r, y, f], [r, y, b], [r, t, b], [r, t, f], color)
+    this.quad(mat, [l, y, b], [l, y, f], [l, t, f], [l, t, b], color)
+    this.quad(mat, [l, t, f], [r, t, f], [r, t, b], [l, t, b], color)
   }
 
   /** 圓柱或圓錐 */
