@@ -2234,6 +2234,24 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 .chat-option small { flex: none; color: rgba(255, 255, 255, 0.65); }
 .chat-option:hover, .chat-option[aria-selected='true'] { background: rgba(139, 123, 255, 0.32); }
 
+/* 手機街道的通知：放在小地圖下面，不擋右下角的按鈕 */
+.street-phone .toasts, .street-phone .update-banner { top: calc(4.2rem + env(safe-area-inset-top)); bottom: auto; }
+/* 手機直拿、街道轉成橫向時，舞台外面的通知與視窗也轉 90 度 */
+.street-turned .toasts, .street-turned .update-banner { inset: auto; top: 50vh; top: 50dvh; left: calc(100vw - 4.2rem - env(safe-area-inset-right)); width: max-content; max-width: 60vh; max-width: 60dvh; margin: 0; transform-origin: 0 0; transform: rotate(90deg) translateX(-50%); animation: fade 0.2s; }
+.street-turned .modal-backdrop { inset: auto; top: 0; left: 100vw; width: 100vh; width: 100dvh; height: 100vw; padding: 3vw 0 0; transform-origin: 0 0; transform: rotate(90deg); }
+.street-turned .modal, .street-turned .modal.spot-form { width: min(460px, 86vh); max-height: 94vw; overflow-y: auto; overscroll-behavior: contain; }
+.street-turned .modal.confirm { width: min(380px, 86vh); }
+/* 要打字的靠左邊，也就是螢幕上方，不會被鍵盤蓋住 */
+.street-turned .modal-backdrop:has(input:not([type]), textarea) { justify-content: flex-start; padding-left: calc(1rem + env(safe-area-inset-top)); }
+.street-turned .modal.modal:has(input:not([type]), textarea) { width: min(27rem, 60vh); }
+.street-turned .modal.doll-form { width: min(680px, 88vh); max-height: 94vw; padding: 0.6rem 0.9rem; gap: 0.5rem; overflow: hidden; }
+.street-turned .doll-body { grid-template-columns: 190px 1fr; }
+.street-turned .doll-view { flex-direction: column; }
+.street-turned .doll-stage { flex: none; }
+.street-turned .doll-stage canvas { width: 88px; height: 121px; }
+.street-turned .doll-view .doll-acts { flex-flow: row wrap; width: auto; }
+.street-turned .doll-list { height: 46vw; }
+
 /* 手機街道的聊天視窗：靠在畫面左邊、上下撐滿。畫面轉 90 度時左邊就是螢幕上方，打字時縮到鍵盤以外的範圍 */
 .street-stage :is(.street-chat.sheet, .pet-chat) { touch-action: pan-x pan-y; user-select: text; -webkit-user-select: text; }
 .street-stage :is(.street-chat, .pet-chat).dock { position: absolute; inset: 0 auto 0 0; left: 0 !important; z-index: 18; width: min(27rem, 60%); max-height: none; margin: 0; padding: var(--pad-t) 0 var(--pad-b) var(--pad-l); border-width: 0 1px 0 0; border-radius: 0 16px 16px 0; }

@@ -558,6 +558,13 @@ export default function Street() {
     document.documentElement.classList.add('street-lock')
     return () => document.documentElement.classList.remove('street-lock')
   }, [])
+  // 放在舞台外面的通知與視窗，靠這兩個 class 一起轉向
+  useEffect(() => {
+    const { classList } = document.documentElement
+    classList.toggle('street-phone', phone)
+    classList.toggle('street-turned', rotated)
+    return () => classList.remove('street-phone', 'street-turned')
+  }, [phone, rotated])
 
   const nameOf = (id: string) => people[id]?.display_name ?? '…'
   // 從別頁進來就回到那一頁，直接打開網址的回首頁
@@ -842,7 +849,7 @@ export default function Street() {
         )}
       </div>
 
-      {/* 其他視窗放在外面，手機直拿時不會跟著畫面轉 */}
+      {/* 其他視窗放在外面，手機直拿時由 html.street-turned 的樣式轉向 */}
       {styling && (
         <Suspense fallback={null}>
           <StreetDollDialog
