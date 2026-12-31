@@ -53,7 +53,7 @@ export default function SeatingTab({ project, members }: { project: Project; mem
 
   const tables = useMemo(() => data?.tables ?? [], [data])
   const people = useMemo(
-    () => (data ? seatPeople(data.regs, data.rows, new Set(members.map((m) => m.id)), isExpired) : []),
+    () => (data ? seatPeople(data.regs, data.rows, new Map(members.map((m) => [m.id, m.role])), isExpired) : []),
     [data, members],
   )
 
