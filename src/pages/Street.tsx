@@ -16,6 +16,7 @@ import { freshText, syncBadges } from '../lib/badges'
 import { playSound, useAudioUnlock, useStreetSounds, type StreetSound } from '../lib/sounds'
 import { createStreetAudio, type StreetAudio } from '../lib/streetAudio'
 import { useStreetChat, type ChatLine } from '../lib/streetChat'
+import { chatPlain, mentions, useChatEvents } from '../lib/streetChatTags'
 import { isPlaying, useStreetTag } from '../lib/streetTag'
 import { useStreetSpots, type StreetSpot } from '../lib/streetSpots'
 import { useStreetAvatars } from '../lib/streetAvatars'
@@ -299,14 +300,17 @@ export default function Street() {
   const heard = useCallback(
     (l: ChatLine) => {
       if (l.user_id !== me && muted.current.has(l.user_id)) return
-      game.current?.say(l.user_id, l.body)
+      game.current?.say(l.user_id, chatPlain(l.body))
       audio.current?.play('chat')
-      if (l.user_id !== me && !chatOpen.current) setUnread((n) => n + 1)
+      if (l.user_id === me || chatOpen.current) return
+      setUnread((n) => n + 1)
+      if (mentions(l.body, me)) toast(`${l.name ?? '有人'} 在聊天中提到你`, 'info')
     },
-    [me, muted],
+    [me, muted, toast],
   )
   const unheard = useCallback((l: ChatLine) => game.current?.say(l.user_id, ''), [])
   const chat = useStreetChat(me, heard, unheard, takeTag, floorsChanged, avatars.changed, dolls.changed)
+  const { events: chatEvents, missing: noChatTags } = useChatEvents()
   const lines = useMemo(() => {
     const hide = new Set(mutes.map((m) => m.user_id))
     return chat.lines.filter((l) => l.user_id === me || !hide.has(l.user_id))
@@ -315,6 +319,7 @@ export default function Street() {
   useEffect(() => game.current?.setSpots(spots), [spots])
 
   const others = useMemo(() => walking.filter((id) => id !== me), [walking, me])
+  const hereNow = useMemo(() => others.flatMap((id) => people[id] ?? []), [others, people])
   const idle = useMemo(() => online.filter((id) => id !== me && !walking.includes(id)), [online, walking, me])
   useEffect(() => game.current?.setCrowd(others, idle), [others, idle])
   useEffect(() => {
@@ -586,8 +591,12 @@ export default function Street() {
       me={me}
       admin={admin}
       sheet={touch}
+      dock={phone}
       open={chatting}
       muted={!!myMute}
+      here={hereNow}
+      events={chatEvents}
+      tags={!noChatTags}
       onOpen={openChat}
       onSay={chat.say}
       onUnsay={chat.unsay}
@@ -650,10 +659,10 @@ export default function Street() {
               <TriangleAlert size={15} /> 這個瀏覽器沒辦法顯示 3D 畫面。請更新瀏覽器，或在瀏覽器設定裡開啟「硬體加速」後重新整理。
             </p>
           )}
-          {admin && (soundError || chat.ready === false || spotError || noTag || noFloors || avatars.missing || dolls.missing) && (
+          {admin && (soundError || chat.ready === false || spotError || noTag || noFloors || avatars.missing || dolls.missing || noChatTags) && (
             <p className="street-note">
               <TriangleAlert size={15} />
-              {[soundError && '語音（0031）', chat.ready === false && '聊天（0060）', spotError && '佈告欄（0061）', noTag && '鬼抓人（0068）', noFloors && '大樓樓層（0069）', avatars.missing && '自訂角色（0070）', dolls.missing && '編輯像素角色（0089）'].filter(Boolean).join('、')}
+              {[soundError && '語音（0031）', chat.ready === false && '聊天（0060）', spotError && '佈告欄（0061）', noTag && '鬼抓人（0068）', noFloors && '大樓樓層（0069）', avatars.missing && '自訂角色（0070）', dolls.missing && '編輯像素角色（0089）', noChatTags && '聊天標記（0092）'].filter(Boolean).join('、')}
               還沒開啟，請先執行括號裡的 SQL。
             </p>
           )}
@@ -813,24 +822,27 @@ export default function Street() {
             />
           </Suspense>
         )}
+
+        {/* 聊天視窗跟著畫面一起轉。手機靠在左邊，直拿時就是螢幕上方，不會被鍵盤蓋住 */}
+        {touch && talk}
+        {helping && (
+          <Suspense fallback={null}>
+            <PetChat
+              open
+              as={HELPER.label}
+              dock={phone}
+              // 電腦上靠右邊，才不會蓋住自己和小腸腸
+              anchor={window.innerWidth * (touch ? 0.5 : 0.75)}
+              onAct={() => pokeAt(HELPER.id)}
+              onClose={() => setHelping(false)}
+              onThinking={(on) => on && game.current?.tell('讓我想想……')}
+              onAnswer={(text) => game.current?.tell(plain(text))}
+            />
+          </Suspense>
+        )}
       </div>
 
-      {/* 要打字的視窗放在外面：手機直拿時畫面是轉過的，鍵盤不會跟著轉 */}
-      {touch && talk}
-      {helping && (
-        <Suspense fallback={null}>
-          <PetChat
-            open
-            as={HELPER.label}
-            // 電腦上靠右邊，才不會蓋住自己和小腸腸
-            anchor={window.innerWidth * (touch ? 0.5 : 0.75)}
-            onAct={() => pokeAt(HELPER.id)}
-            onClose={() => setHelping(false)}
-            onThinking={(on) => on && game.current?.tell('讓我想想……')}
-            onAnswer={(text) => game.current?.tell(plain(text))}
-          />
-        </Suspense>
-      )}
+      {/* 其他視窗放在外面，手機直拿時不會跟著畫面轉 */}
       {styling && (
         <Suspense fallback={null}>
           <StreetDollDialog
