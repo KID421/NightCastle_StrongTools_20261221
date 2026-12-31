@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { buildRoom, type RoomView } from './streetRoom'
-import { Kit, createMaterials, paint, rng, type Textures } from './streetKit'
+import { Kit, paint, rng, type createMaterials, type Textures } from './streetKit'
 import {
   benches, covers, CRATE, crates, EDGE, grills, ground, lamps, PAD, pads, RAIL, RIVER, scooters, shops, stairs, TERRACE, trees, WALL, WORLD_W,
   type Cover, type Shop,
@@ -81,6 +81,7 @@ function groundMaterial(map: Textures, lights: Light[], night: { value: number }
     }
   })
   const m = new THREE.MeshLambertMaterial({ map: map.asphalt })
+  m.userData.also = [mask, glow] // 換地圖時一起收掉
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uPave: { value: map.pave }, uMask: { value: mask }, uGlow: { value: glow }, uNight: night })
     s.vertexShader = `varying vec2 vAt;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.0)).xz;')
@@ -138,7 +139,7 @@ function waterMaterial(time: { value: number }, night: { value: number }, fog: T
 
 // ---------- 招牌 ----------
 /** 霓虹字：深色底、發光的框與字。直的時候一個字一行 */
-function neonText(text: string, color: string, w: number, h: number, upright = false) {
+export function neonText(text: string, color: string, w: number, h: number, upright = false) {
   const q = 3
   return paint(Math.round(w * q), Math.round(h * q), (c) => {
     const [W, H] = [w * q, h * q]
@@ -183,13 +184,13 @@ function doorAt(k: Kit, x: number, z: number, w: number, h: number, color: strin
   k.box('metal', x, 6, z + 1.5, w, h, 5, color)
   k.box('glow', x, h * 0.6, z + 2.4, w * 0.5, h * 0.26, 4, '#d5fff2')
 }
-function lantern(k: Kit, x: number, y: number, z: number, color = '#ffd98a', size = 1) {
+export function lantern(k: Kit, x: number, y: number, z: number, color = '#ffd98a', size = 1) {
   k.box('flat', x, y, z, 11 * size, 2, 11 * size, DARK)
   k.box('glow', x, y + 2, z, 8 * size, 11 * size, 8 * size, color)
   k.box('flat', x, y + 13 * size, z, 11 * size, 3 * size, 11 * size, DARK)
   k.card('aura', x, y + 7 * size, z + 6, 62 * size, color, 0, undefined, 0.4)
 }
-function redLantern(k: Kit, x: number, y: number, z: number, s = 1) {
+export function redLantern(k: Kit, x: number, y: number, z: number, s = 1) {
   k.cyl('glow', x, y, z, 5 * s, 9 * s, 6 * s, 10, '#ff4a3a')
   k.cyl('glow', x, y + 6 * s, z, 9 * s, 5 * s, 6 * s, 10, '#ff7a4a')
   for (const q of [-3, 12]) k.box('flat', x, y + q * s, z, 6 * s, 3 * s, 6 * s, '#e8b84a')
@@ -214,7 +215,7 @@ function tree(k: Kit, r: () => number, x: number, y: number, z: number, s: numbe
 // ---------- 店面 ----------
 const FLOOR = 66 // 騎樓的高度
 
-type Sign = (text: string, color: string, x: number, y: number, z: number, w: number, h: number, upright?: boolean, parent?: THREE.Object3D) => void
+export type Sign = (text: string, color: string, x: number, y: number, z: number, w: number, h: number, upright?: boolean, parent?: THREE.Object3D) => void
 
 function shopGround(k: Kit, r: () => number, h: Shop, sign: Sign) {
   const { w, d, neon } = h
@@ -508,7 +509,7 @@ function lampPost(k: Kit, x: number, z: number, i: number, lights: Light[]) {
 }
 
 /** 烤香腸攤：夜市推車 */
-function stall(k: Kit, x: number, z: number, sign: Sign, lights: Light[]) {
+export function stall(k: Kit, x: number, z: number, sign: Sign, lights: Light[]) {
   k.at(x, 0, z, () => {
     k.box('metal', 0, 8, 8, 104, 28, 26, '#8f97b4')
     k.box('glow', 0, 12, 21.6, 98, 2, 1, PINK)
@@ -578,7 +579,7 @@ function platform(k: Kit) {
 }
 
 /** 捷運列車；回傳每一格要做的事 */
-function train(scene: THREE.Scene, mats: ReturnType<typeof createMaterials>['list']) {
+function train(scene: THREE.Object3D, mats: ReturnType<typeof createMaterials>['list']) {
   const group = new THREE.Group()
   const k = new Kit()
   for (let i = 0; i < 5; i++) {
@@ -602,7 +603,7 @@ function train(scene: THREE.Scene, mats: ReturnType<typeof createMaterials>['lis
 }
 
 /** 空中的飛行車與晚上升起的天燈 */
-function sky(scene: THREE.Scene, mats: ReturnType<typeof createMaterials>['list'], halo: THREE.Texture) {
+function sky(scene: THREE.Object3D, mats: ReturnType<typeof createMaterials>['list'], halo: THREE.Texture) {
   const cars = Array.from({ length: 9 }, (_, i) => {
     const g = new THREE.Group()
     const k = new Kit()
@@ -759,16 +760,17 @@ export interface Town {
   /** 蓋一間大樓裡的房間，回傳收掉它的方法 */
   room: (view: RoomView) => () => void
   makeDecor: (code: string) => DecorModel | null
-  /** 每一格呼叫：大樓的動物、捷運、飛行車；at 是自己站的位置 */
-  move: (now: number, dt: number, at: { x: number; z: number }) => void
+  /** 每一格呼叫：大樓的動物、捷運、飛行車；at 是自己站的位置，eye 是鏡頭的東西向位置 */
+  move: (now: number, dt: number, at: { x: number; z: number }, eye: number) => void
   setSky: (sky: Sky) => void
   /** 蓋佈告欄與各區的招牌；重蓋時先拆掉舊的 */
   setBoards: (list: Board[]) => void
+  /** 公告板上的標題（只有霓虹街區有公告板） */
+  setNotices: (titles: Record<'pinned' | 'news', string[]>) => void
 }
 
 /** 蓋好整條街 */
-export function buildTown(scene: THREE.Scene, time: { value: number }, fog: THREE.Fog): Town {
-  const { list, map, setNight } = createMaterials(time)
+export function buildTown(scene: THREE.Object3D, { list, map, setNight }: ReturnType<typeof createMaterials>, time: { value: number }, fog: THREE.Fog): Town {
   const r = rng(2026)
   const k = new Kit()
   const lights: Light[] = []
@@ -897,6 +899,7 @@ export function buildTown(scene: THREE.Scene, time: { value: number }, fog: THRE
       setNight(s.night)
       for (const m of faces) m.color.setScalar(0.82 + 0.18 * s.night)
     },
+    setNotices: () => {},
     setBoards(items) {
       yard.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return

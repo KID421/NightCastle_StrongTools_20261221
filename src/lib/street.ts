@@ -1,6 +1,6 @@
 /** 夜城街道：2.5D 小鎮的規則、物理與疊在上面的文字（不含 React 與連線）。3D 畫面在 streetScene.ts，地圖在 streetWorld.ts */
 import { AVATAR_H, type AvatarSpec } from './streetAvatars'
-import { createScene, STRETCH, type Card, type Figure } from './streetScene'
+import { createScene, type Card, type Figure } from './streetScene'
 import type { DecorModel } from './streetDecor'
 import { decorInfo, hasDecorModel } from './streetDecorInfo'
 import { drawSausage, SAUSAGE_FACE } from './streetLooks'
@@ -9,7 +9,9 @@ import { EXIT, type RoomView } from './streetRoom'
 import { clockText, type Sky } from './streetClock'
 import { starter, type Doll } from './streetDoll'
 import { drawSprite, frameOf, HEAD, keyOf, TALL, type Action, type Facing } from './streetSprites'
-import { EDGE, floorAt, GIANT, grills, ground, inside, LOBBY, placeDecors, setBoards, ROOM, roomX, setDecorSolids, setFurniture, setRoast, snacks, standing, stars, surface, walk, WALL, WORLD_W } from './streetWorld'
+import { EDGE, floorAt, ground, inside, LOBBY, setBoards, ROOM, roomX, setDecorSolids, setFurniture, setRoast, standing, stars, surface, walk, WALL, WORLD_W } from './streetWorld'
+import { maps, neonPlaces, type MapKey } from './streetMaps'
+import { BAZAAR, CHAT, FRONT, inNeon, NEON, NEWS, PINNED, PLAZA, TOWER } from './streetNeon'
 import { BOARD, CITY_GATE, HELPER, HOME_KEYS, homes, MARKET, placeSpots, zones, ZONE_KEYS, type Placed, type ZoneSpot } from './streetZones'
 import type { Sfx } from './streetAudio'
 
@@ -104,8 +106,8 @@ export interface Decor {
   label: string
 }
 
-/** 大樓的大門與出口、每層樓的傳送電梯，或房間裡的海報與連結架 */
-export type Place = { kind: 'door' } | { kind: 'exit' } | { kind: 'lift' } | { kind: 'game'; index: number } | { kind: 'links' }
+/** 大樓的大門與出口、每層樓的傳送電梯，房間裡的海報與連結架，或霓虹街區的公告板與頻道總覽 */
+export type Place = { kind: 'notice'; board: 'pinned' | 'news' } | { kind: 'channels' } | { kind: 'door' } | { kind: 'exit' } | { kind: 'lift' } | { kind: 'game'; index: number } | { kind: 'links' }
 /** 房間裡 NPC 的編號 */
 export const npcId = (floor: number) => `npc:${floor}`
 const HOST = 'npc-host'
@@ -197,8 +199,14 @@ interface Info {
   look: Person['look']
 }
 
-/** 開發者大樓的大門 */
-const DOOR: { place: Place; x: number; z: number; y: number } = { place: { kind: 'door' }, x: homes.tower.x, z: homes.tower.z + 26, y: 128 }
+interface Stop {
+  place: Place
+  x: number
+  z: number
+  y: number
+}
+/** 街上可以按 E 的地方：開發者大樓的大門，霓虹街區再加上公告板與頻道總覽 */
+const streetPlaces = (key: MapKey): Stop[] => [{ place: { kind: 'door' }, ...maps[key].door }, ...(key === 'neon' ? neonPlaces : [])]
 const NO_MODEL: DecorModel = { group: null!, update: () => {}, remove: () => {} }
 
 /** 立牌的大小與腳底位置 */
@@ -244,6 +252,10 @@ export interface Street {
   setAvatars: (list: Map<string, AvatarSpec>) => void
   /** 搭電梯：去哪一間房間，null＝回到街上的大樓門口 */
   enter: (view: RoomView | null) => void
+  /** 換到另一張地圖 */
+  travel: (key: MapKey) => void
+  /** 公告板上的標題 */
+  setNotices: (titles: Record<'pinned' | 'news', string[]>) => void
   /** 目前這一層的內容更新了 */
   setRoom: (view: RoomView) => void
   /** 讓小腸腸說話；只有自己看得到 */
@@ -262,6 +274,8 @@ export function createStreet(
   /** 下層：3D 小鎮 */
   stage: HTMLCanvasElement,
   me: string,
+  /** 從哪張地圖開始 */
+  first: MapKey,
   on: {
     move: (m: MoveState) => void
     stars: (count: number) => void
@@ -284,8 +298,10 @@ export function createStreet(
 ): Street {
   const ctx = canvas.getContext('2d')!
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const scene = createScene(stage, calm)
-  const mine = spawn(400 + Math.random() * 200, 20 + Math.random() * 80)
+  const scene = createScene(stage, calm, first)
+  let map = maps[first]
+  const start = map.spawn()
+  const mine = spawn(start.x, start.z)
   const others = new Map<string, Body>()
   const sleepers = new Map<string, Body>()
   const people = new Map<string, Info>()
@@ -310,12 +326,13 @@ export function createStreet(
   let atDecor: Thing | null = null
   let yours: Decor[] = [] // 成員的裝飾
   let room: RoomView | null = null
-  let places: { place: Place; x: number; z: number; y: number }[] = [DOOR]
-  let atPlace: (typeof places)[number] | null = null
+  let places = streetPlaces(first)
+  let atPlace: Stop | null = null
+  let notes: ZoneSpot[] = [] // 佈告欄的內容，換地圖時重新擺
   const got = new Set<number>()
   let walking: string[] = []
   let idle: string[] = []
-  const readyAt = snacks.map(() => 0) // 每根香腸什麼時候烤好
+  let readyAt = map.snacks.map(() => 0) // 每根香腸什麼時候烤好
   let feastUntil = 0
   let event: LiveEvent | null = null
   let tag: Parameters<Street['setTag']>[0] = null
@@ -370,7 +387,7 @@ export function createStreet(
   const other = (id: string) => {
     let b = others.get(id)
     if (!b) {
-      others.set(id, (b = spawn(420, 40)))
+      others.set(id, (b = spawn(-9999, 40))) // 還不知道在哪張地圖，先放在看不到的地方
       b.oni = !!tag?.oni.get(id)
     }
     return b
@@ -561,7 +578,7 @@ export function createStreet(
 
   const drawTag = (id: string, b: Body, now: number, asleep: boolean) => {
     const tall = tallOf(id, b, now, asleep)
-    const p = onScreen(b.x + b.ox, b.y + b.oy + tall * STRETCH, b.z + b.oz)
+    const p = onScreen(b.x + b.ox, b.y + b.oy + tall * scene.stretch(), b.z + b.oz)
     if (!p.seen) return
     const { x } = p
     // y 是名字的中心，其他東西往上疊
@@ -612,7 +629,7 @@ export function createStreet(
     const age = now - b.saidAt
     if (!b.words.length || age > SAY_MS) return
     const tall = tallOf(id, b, now, false)
-    const p = onScreen(b.x + b.ox, b.y + b.oy + tall * STRETCH, b.z + b.oz)
+    const p = onScreen(b.x + b.ox, b.y + b.oy + tall * scene.stretch(), b.z + b.oz)
     if (!p.seen) return
     bubble(b.words, p.x, p.y - (people.get(id)?.look?.title ? 42 : 27), Math.min(1, age / 120, (SAY_MS - age) / 500), id === me ? '#efeaff' : '#fffaf0')
   }
@@ -737,6 +754,8 @@ export function createStreet(
 
   // 光線、暗角，以及空氣中的光點
   const drawAir = (now: number) => {
+    // 霓虹街區的光影畫在布景上，不用整個畫面再疊一層，手機比較省
+    if (map.key === 'neon' && !room) return
     if (shadeOf !== scene.sky()) tintAir(scene.sky())
     const night = scene.sky().night
     for (const g of shade) {
@@ -768,23 +787,39 @@ export function createStreet(
       ctx.fillText(text, viewW / 2, 24.5, w - 16)
       return
     }
-    const w = Math.min(viewW * 0.36, 320)
+    const neon = map.key === 'neon'
+    const w = Math.min(viewW * 0.36, neon ? 260 : 320)
     const h = 32
     const clock = 66 // 右邊留給時間
     const x0 = (viewW - w - clock) / 2
     const y0 = 10
-    const at = (x: number, z: number) => ({ x: x0 + (x / WORLD_W) * w, y: y0 + 3 + ((z - EDGE.z0) / (EDGE.z1 - EDGE.z0)) * (h - 6) })
+    const land = neon ? NEON : { ...EDGE, x0: 0, x1: WORLD_W }
+    const at = (x: number, z: number) => ({ x: x0 + ((x - land.x0) / (land.x1 - land.x0)) * w, y: y0 + 3 + ((z - land.z0) / (land.z1 - land.z0)) * (h - 6) })
     ctx.fillStyle = 'rgba(20, 14, 42, 0.68)'
     box(x0 - 8, y0, w + clock + 16, h, 8)
     ctx.fill()
     ctx.fillStyle = '#fff'
     ctx.font = '700 12px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
-    ctx.fillText(clockText(), x0 + w + clock / 2 + 4, y0 + h / 2 + 0.5)
+    // 霓虹街區永遠是雨夜，只顯示時間
+    ctx.fillText(neon ? clockText().replace(/^\S+/, '🌧️') : clockText(), x0 + w + clock / 2 + 4, y0 + h / 2 + 0.5)
     // 城牆、主街、後巷、市集與河
     const area = (color: string, xa: number, za: number, xb: number, zb: number) => {
       const [a, b] = [at(xa, za), at(xb, zb)]
       ctx.fillStyle = color
       ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y)
+    }
+    if (neon) {
+      area('rgba(200, 220, 255, 0.26)', NEON.x0, FRONT, NEON.x1, 110)
+      area('rgba(89, 200, 255, 0.5)', NEON.x0, 110, NEON.x1, NEON.z1)
+      area('rgba(255, 179, 71, 0.4)', BAZAAR.x - BAZAAR.half, NEON.z0, BAZAAR.x + BAZAAR.half, -60)
+      area('rgba(255, 110, 80, 0.4)', PLAZA.x - 104, NEON.z0, PLAZA.x + 104, FRONT)
+      ctx.font = '11px sans-serif'
+      for (const [icon, x, z] of [['🏢', TOWER.x, -120], ['⛩️', PLAZA.x, -130], ['📌', PINNED.x, 0], ['📢', NEWS.x, 0], ['🏮', BAZAAR.x, -160], ['💬', CHAT.x, 130]] as const) {
+        const p = at(x, z)
+        ctx.fillStyle = '#fff'
+        ctx.fillText(icon, p.x, p.y)
+      }
+      return drawDots(now, at)
     }
     area('rgba(190, 180, 230, 0.4)', 0, EDGE.z0, WALL.x1, WALL.z)
     area('rgba(190, 180, 230, 0.8)', CITY_GATE.x - 24, WALL.z, CITY_GATE.x + 24, CITY_GATE.south)
@@ -808,8 +843,12 @@ export function createStreet(
       ctx.fillStyle = '#fff'
       ctx.fillText(homes[k].icon, p.x, p.y - 4)
     }
+    drawDots(now, at)
+  }
+  /** 小地圖上的人；在另一張地圖的不畫 */
+  const drawDots = (now: number, at: (x: number, z: number) => { x: number; y: number }) => {
     const dot = (b: Body, color: string, r: number) => {
-      if (floorAt(b.x) !== null) return
+      if (floorAt(b.x) !== null || inNeon(b.x) !== (map.key === 'neon') || b.x < 0) return
       const p = at(b.x + b.ox, b.z + b.oz)
       ctx.fillStyle = color
       ctx.beginPath()
@@ -820,7 +859,7 @@ export function createStreet(
     for (const id of walking) if (!chase?.oni.has(id)) dot(other(id), dollOf(id).coat, 3)
     if (liveEvent(now)?.goal) {
       ctx.font = '11px sans-serif'
-      const p = at(GIANT.x, GIANT.z)
+      const p = at(map.giant.x, map.giant.z)
       ctx.fillText('🌭', p.x, p.y)
     }
     dot(mine, '#fff', 4)
@@ -910,20 +949,26 @@ export function createStreet(
   }
 
   // 攤位老闆：香腸本人
-  grills.forEach((g, i) => {
-    const card = scene.card(64, 86, 78, 1, { shadow: false })
-    card.paint((c) => {
-      drawSausage(c, null, 0, i % 2 ? -12 : -4)
-      c.fillStyle = '#3a1710'
-      c.fillRect(-7, -44, 4, 6)
-      c.fillRect(4, -44, 4, 6)
-      c.fillRect(-3, -34, 7, 2)
-      c.fillStyle = '#fff6e4'
-      c.fillRect(-12, -66, 24, 9)
-      c.fillRect(-9, -73, 18, 9)
+  let vendors: Card[] = []
+  const putVendors = () => {
+    for (const v of vendors) v.remove()
+    vendors = map.grills.map((g, i) => {
+      const card = scene.card(64, 86, 78, 1, { shadow: false })
+      card.paint((c) => {
+        drawSausage(c, null, 0, i % 2 ? -12 : -4)
+        c.fillStyle = '#3a1710'
+        c.fillRect(-7, -44, 4, 6)
+        c.fillRect(4, -44, 4, 6)
+        c.fillRect(-3, -34, 7, 2)
+        c.fillStyle = '#fff6e4'
+        c.fillRect(-12, -66, 24, 9)
+        c.fillRect(-9, -73, 18, 9)
+      })
+      card.place(g.x, 9, g.z - 12)
+      return card
     })
-    card.place(g.x, 9, g.z - 12)
-  })
+  }
+  putVendors()
 
   const head = (dir: Dir, dz: Dir) => {
     const run = wish.run && (dir !== 0 || dz !== 0)
@@ -968,7 +1013,7 @@ export function createStreet(
       b.oz *= ease
     }
 
-    stars.forEach(([sx, sy, sz], i) => {
+    map.stars.forEach(([sx, sy, sz], i) => {
       const near = Math.abs(sx - mine.x) < 26 && Math.abs(sz - mine.z) < 26 && Math.abs(sy - (mine.y + 30)) < 40
       if (got.has(i) || !near) return
       got.add(i)
@@ -977,7 +1022,7 @@ export function createStreet(
       on.sound('star')
     })
 
-    snacks.forEach((s, i) => {
+    map.snacks.forEach((s, i) => {
       const ready = now >= readyAt[i]
       scene.snack(i, ready)
       if (!ready || Math.abs(s.x - mine.x) > 24 || Math.abs(s.z - mine.z) > 44 || mine.y > 60) return
@@ -1000,8 +1045,8 @@ export function createStreet(
       }
 
     const live = liveEvent(now)
-    if (roasting !== !!live?.goal) setRoast((roasting = !!live?.goal))
-    const close = !!live && live.total < live.goal && Math.abs(mine.x - GIANT.x) < 140 && Math.abs(mine.z - GIANT.z) < 110
+    if (roasting !== !!live?.goal) setRoast((roasting = !!live?.goal) ? map.giant : null)
+    const close = !!live && live.total < live.goal && Math.abs(mine.x - map.giant.x) < 140 && Math.abs(mine.z - map.giant.z) < 110
     if (close !== atGiant) on.near((atGiant = close))
 
     // 最近的佈告欄：站在正面才算
@@ -1065,12 +1110,12 @@ export function createStreet(
       if (p.seen) outlined(d.decor.label, p.x, p.y + 9, 'rgba(255, 250, 240, 0.92)', 3)
     }
     ctx.font = '700 13px "Noto Sans TC", "Microsoft JhengHei", sans-serif'
-    for (const g of grills) {
+    for (const g of map.grills) {
       const p = onScreen(g.x, 172, g.z)
       if (p.seen) outlined('🌭', p.x, p.y, '#ffd84d')
     }
     if (giant) {
-      const p = onScreen(GIANT.x, 150, GIANT.z)
+      const p = onScreen(map.giant.x, 150, map.giant.z)
       if (p.seen) drawGiantLabel(ctx, giant, p.x, p.y - 34)
     }
     // 走近的佈告欄上方有一個跳動的箭頭
@@ -1120,7 +1165,7 @@ export function createStreet(
     const old = new Map(decors.map((d) => [d.decor.id, d]))
     for (const d of decors) d.model.remove()
     // 大樓門口的動物位置固定
-    const pets = [HELPER, ...HOME_KEYS.flatMap((k) => homes[k].pets)].map((p) => ({ decor: p, x: p.x, y: ground(p.x, p.z), z: p.z }))
+    const pets = [{ ...HELPER, ...map.helper }, ...(map.key === 'neon' ? [] : HOME_KEYS.flatMap((k) => homes[k].pets))].map((p) => ({ decor: p, x: p.x, y: ground(p.x, p.z), z: p.z }))
     // 目前這一層的擺設與 NPC
     const x0 = room ? roomX(room.floor) : 0
     const indoor = room
@@ -1129,7 +1174,7 @@ export function createStreet(
           ...(room.npc ? [{ decor: { id: npcId(room.floor), code: room.npc.look, x: 0, label: room.npc.name }, x: x0 + ROOM.npc.x, y: 0, z: ROOM.npc.z, lines: room.npc.lines }] : []),
         ]
       : []
-    decors = [...placeDecors(known), ...pets, ...indoor].flatMap((p) => {
+    decors = [...map.decors(known), ...pets, ...indoor].flatMap((p) => {
       const model = p.decor.code === 'host' ? NO_MODEL : scene.decor(p.decor.code, p.x, p.y, p.z)
       const was = old.get(p.decor.id)
       return model ? [{ ...p, model, pokedAt: was?.pokedAt ?? -Infinity, words: was?.words ?? [] }] : []
@@ -1148,7 +1193,7 @@ export function createStreet(
           ...view.games.map((_, index) => ({ place: { kind: 'game' as const, index }, x: x0 + ROOM.posters[index], z: ROOM.back + 8, y: 142 })),
           ...(view.links ? [{ place: { kind: 'links' as const }, x: x0 + ROOM.kiosk.x, z: ROOM.kiosk.z, y: 98 }] : []),
         ]
-      : [DOOR]
+      : streetPlaces(map.key)
     setFurniture(view?.links ? [{ x: x0 + ROOM.kiosk.x, z: ROOM.kiosk.z, w: 58, d: 20, h: 85 }] : [])
     host = view?.npc?.look === 'host' ? spawn(x0 + ROOM.npc.x, ROOM.npc.z) : null
     if (!host) dropPerson(HOST)
@@ -1204,7 +1249,9 @@ export function createStreet(
       b.saidAt = performance.now()
     },
     setSpots(list) {
-      spots = placeSpots(list)
+      notes = list
+      // 霓虹街區不立佈告欄，全部收在河岸的頻道總覽
+      spots = map.key === 'neon' ? [] : placeSpots(list)
       setBoards(spots.filter((p) => !p.door))
       scene.setBoards(spots.map(({ spot, x, z, door }) => ({ x, z, door, zone: spot.zone, zone_name: spot.zone_name, emoji: spot.emoji, name: spot.name })))
     },
@@ -1232,13 +1279,10 @@ export function createStreet(
       walking = w
       idle = i
       for (const id of others.keys()) if (!w.includes(id)) others.delete(id)
-      // 在線但沒進遊戲的人，在南側路邊打瞌睡
       sleepers.clear()
       idle.forEach((id, n) => {
-        let x = 340 + ((n * 74) % (WORLD_W - 500))
-        // 不要睡在大門的柱子裡
-        if (Math.abs(x - CITY_GATE.x) < 70) x += 140
-        sleepers.set(id, spawn(x, 188))
+        const at = map.sleeper(n)
+        sleepers.set(id, spawn(at.x, at.z))
       })
       for (const id of cards.keys()) if (id !== me && id !== HOST && !w.includes(id) && !sleepers.has(id)) dropPerson(id)
     },
@@ -1282,11 +1326,30 @@ export function createStreet(
       const same = (a?: AvatarSpec, b?: AvatarSpec) => a && b && a.path === b.path && a.size === b.size && a.turn === b.turn
       avatars = new Map([...list].map(([id, a]) => [id, same(avatars.get(id), a) ? avatars.get(id)! : a]))
     },
+    travel(key) {
+      if (key === map.key) return
+      map = maps[key]
+      if (room) putRoom(null)
+      scene.setMap(key)
+      if (roasting) setRoast(map.giant)
+      got.clear()
+      on.stars(0)
+      readyAt = map.snacks.map(() => 0)
+      putVendors()
+      places = streetPlaces(key)
+      this.setSpots(notes)
+      this.setCrowd(walking, idle)
+      putDecors()
+      Object.assign(mine, map.spawn(), { y: 0, vy: 0, dir: 0, dz: 0, run: false, view: 'down', grounded: true })
+      scene.look(mine.x, mine.y, mine.z, 1)
+      send(performance.now())
+    },
+    setNotices: (titles) => scene.setNotices(titles),
     enter(view) {
       // 從街上走進大廳時站在門口，搭電梯時站在電梯前
       const door = !room && view?.floor === LOBBY
       putRoom(view)
-      Object.assign(mine, view ? { x: roomX(view.floor) + (door ? EXIT : ROOM.lift), z: ROOM.back + 46 } : { x: homes.tower.x, z: homes.tower.z + 60 }, { y: 0, vy: 0, dir: 0, dz: 0, run: false, view: 'down', grounded: true })
+      Object.assign(mine, view ? { x: roomX(view.floor) + (door ? EXIT : ROOM.lift), z: ROOM.back + 46 } : { x: map.door.x, z: map.door.z + 34 }, { y: 0, vy: 0, dir: 0, dz: 0, run: false, view: 'down', grounded: true })
       scene.look(mine.x, mine.y, mine.z, 1)
       send(performance.now())
     },
@@ -1295,7 +1358,7 @@ export function createStreet(
       if (room?.floor === view.floor && JSON.stringify(room) !== JSON.stringify(view)) putRoom(view)
     },
     // 在大樓裡時算大樓門口
-    position: () => Math.round(room ? homes.tower.x : mine.x),
+    position: () => map.toDecorX(room ? map.door.x : mine.x),
     resetStars() {
       got.clear()
       stars.forEach((_, i) => scene.star(i, true))
@@ -1308,7 +1371,7 @@ export function createStreet(
       setBoards([])
       setDecorSolids([])
       setFurniture([])
-      setRoast(false)
+      setRoast(null)
       scene.destroy()
     },
   }

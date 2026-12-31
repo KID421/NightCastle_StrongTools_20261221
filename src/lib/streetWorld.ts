@@ -1,5 +1,6 @@
 /** 夜城街道的地圖：東西放在哪裡、哪裡能走、地面多高（不含 React、連線與繪圖） */
 
+import { inNeon, NEON, neonSolids } from './streetNeon'
 import { BOARD, CITY_GATE, GATE, HOME_KEYS, homes, MARKET, zones, ZONE_KEYS } from './streetZones'
 
 /** x 往東、z 往鏡頭方向（南）、y 往上，單位大約是角色身高的 1/62 */
@@ -21,6 +22,7 @@ export const floorAt = (x: number) => (x < ROOM.x0 - ROOM.gap / 2 ? null : clamp
 /** 把位置限制在街上或房間裡 */
 export function inside(x: number, z: number) {
   const floor = floorAt(x)
+  if (inNeon(x)) return { x: clamp(x, NEON.x0, NEON.x1), z: clamp(z, NEON.z0, NEON.z1) }
   if (floor === null) return { x: clamp(x, EDGE.x0, EDGE.x1), z: clamp(z, EDGE.z0, EDGE.z1) }
   const half = ROOM.w / 2 - 14
   return { x: clamp(x, roomX(floor) - half, roomX(floor) + half), z: clamp(z, ROOM.back + 18, ROOM.front - 8) }
@@ -223,8 +225,8 @@ export const solids: Box[] = [
 ]
 /** 巨大香腸的烤架，有活動時才擋路 */
 const roast: Box[] = []
-export function setRoast(on: boolean) {
-  roast.splice(0, roast.length, ...(on ? [box(GIANT.x, GIANT.z, 190, 20, 60)] : []))
+export function setRoast(at: { x: number; z: number } | null) {
+  roast.splice(0, roast.length, ...(at ? [box(at.x, at.z, 190, 20, 60)] : []))
 }
 
 /** 佈告欄：依照資料庫的內容擺放，隨時會變 */
@@ -239,8 +241,9 @@ export function setFurniture(list: { x: number; z: number; w: number; d: number;
 export function setBoards(list: { x: number; z: number }[]) {
   boards.splice(0, boards.length, ...list.map((b) => box(b.x, b.z, BOARD.w, 14, BOARD.y + BOARD.h + 20)))
 }
-const everything = [solids, boards, things, furniture, roast]
-export const allSolids = () => everything
+/** 會變動的，兩張地圖共用 */
+const changing = [boards, things, furniture, roast]
+const everything = { classic: [solids, ...changing], neon: [neonSolids, ...changing] }
 
 /** 地形高度，不含房子與箱子 */
 export function ground(x: number, z: number): number {
@@ -264,7 +267,7 @@ const feet = [
 
 function height(x: number, z: number): number {
   let top = ground(x, z)
-  for (const list of everything)
+  for (const list of inNeon(x) ? everything.neon : everything.classic)
     for (const s of list) if (x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && s.top > top) top = s.top
   return top
 }
@@ -298,27 +301,31 @@ export function walk(p: { x: number; y: number; z: number }, dx: number, dz: num
 }
 
 /** 成員的裝飾排在南側路邊（資料庫只記東西向的位置） */
-export const DECOR_Z = 164
-/** 替每個裝飾找位置：不擋大門、樓層大樓的門口與路燈，也不和別人的疊在一起 */
-export function placeDecors<T extends { x: number }>(list: T[]) {
-  const no = [
+const ROADSIDE = {
+  no: [
     [CITY_GATE.x - 75, CITY_GATE.x + 75],
     [MARKET.x0 + 40, MARKET.x1 - 40],
     [homes.tower.x - 90, homes.tower.x + 90],
-  ]
+  ] as [number, number][],
+  from: 60,
+  to: WORLD_W - 60,
+  z: 164,
+}
+/** 替每個裝飾找位置：不擋大門、樓層大樓的門口與路燈，也不和別人的疊在一起 */
+export function placeDecors<T extends { x: number }>(list: T[], { no, from, to, z } = ROADSIDE) {
   let last = -Infinity
   return [...list]
     .sort((a, b) => a.x - b.x)
     .map((decor) => {
-      let x = clamp(decor.x, 60, WORLD_W - 60)
+      let x = clamp(decor.x, from, to)
       // 移到比較近的那一邊；和左邊的裝飾太近時往右排
       for (const [a, b] of no) if (x > a && x < b) x = x - a < b - x ? a : b
       x = Math.max(x, last + DECOR_GAP)
       for (const [a, b] of no) if (x > a && x < b) x = b
       last = x
-      return { decor, x, y: 0, z: DECOR_Z }
+      return { decor, x, y: 0, z }
     })
-    .filter((d) => d.x <= WORLD_W - 40)
+    .filter((d) => d.x <= to + 20)
 }
 const DECOR_GAP = 72
 

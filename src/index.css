@@ -2123,6 +2123,7 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 .lift-item { width: 100%; text-align: left; font: inherit; cursor: pointer; }
 .lift-item:disabled { opacity: 0.55; cursor: default; }
 .lift-item > .lift-no { flex: 0 0 3rem; font-weight: 800; font-size: 1.05rem; color: var(--accent); font-variant-numeric: tabular-nums; }
+.lift-item > .spot-emoji { flex: none; }
 .lift-item > .lift-crowd { flex: none; font-size: 0.8rem; color: var(--muted); }
 .floor-game { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; padding-bottom: 0.4rem; }
 .floor-game img, .floor-game .skeleton { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 11px; }
@@ -2270,6 +2271,8 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 
 .street-menu h3, .spot-feed h3 { margin: 0 0 0.5rem; font-size: 0.85rem; color: var(--muted); font-weight: 600; }
 .street-menu p { margin: 0; }
+.street-maps { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.street-maps .on { border-color: var(--accent); background: var(--accent-soft); }
 .street-slider { display: grid; grid-template-columns: 5rem 1fr 2rem; align-items: center; gap: 0.6rem; font-size: 0.9rem; }
 .street-slider input { padding: 0; accent-color: var(--accent); }
 .street-slider small { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }

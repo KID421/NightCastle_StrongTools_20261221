@@ -1,14 +1,17 @@
 import * as THREE from 'three'
-import { PITCH, paint } from './streetKit'
+import { createMaterials, PITCH, paint } from './streetKit'
 import type { DecorModel } from './streetDecor'
 import type { createFigure, Template } from './avatarModel'
 import type { AvatarSpec } from './streetAvatars'
-import { buildTown } from './streetTown'
+import { buildTown, type Town } from './streetTown'
+import { buildNeon } from './streetNeonTown'
+import { maps, type MapKey } from './streetMaps'
+import { NEON } from './streetNeon'
 import type { Board } from './streetYards'
 import { HOME_KEYS, homes } from './streetZones'
 import { INDOOR, skyAt, type Sky } from './streetClock'
 import type { RoomView } from './streetRoom'
-import { EDGE, floorAt, GIANT, GIANT_BAR, roomX, snacks, stars, WALL, WORLD_W } from './streetWorld'
+import { EDGE, floorAt, GIANT_BAR, roomX, WALL, WORLD_W } from './streetWorld'
 
 /** 夜城街道的 3D 畫面：鏡頭、光線、霧，以及立在街上的紙片人。不知道連線與遊戲規則 */
 
@@ -16,7 +19,9 @@ const FOV = 34
 const SEEN = 520 // 鏡頭中心大約看得到這麼高的範圍
 const DIST = SEEN / 2 / Math.tan((FOV / 2) * (Math.PI / 180))
 /** 立牌是直的，斜著看會變矮，先拉高補回來 */
-export const STRETCH = 1 / Math.cos(PITCH)
+const STRETCH = 1 / Math.cos(PITCH)
+/** 霓虹街區的鏡頭比較平、比較遠，像在看一幅街景，看得到屋頂、天空和河 */
+const NEON_VIEW = { pitch: 0.33, zoom: 1.4, lift: 50 }
 const SKY_GAP = 5000 // 天色多久更新一次
 
 /** 立牌：內容用 2D 畫布畫，像素感放大 */
@@ -47,6 +52,11 @@ export interface Scene3D {
   /** 世界座標換成畫面比例（0–1），以及那個距離每單位佔畫面高度的比例 */
   project: (x: number, y: number, z: number) => { x: number; y: number; unit: number; front: boolean }
   eye: () => THREE.Vector3
+  /** 立牌拉高幾倍 */
+  stretch: () => number
+  /** 換一張地圖：拆掉原本的街道，蓋新的 */
+  setMap: (key: MapKey) => void
+  setNotices: Town['setNotices']
   /** 鏡頭橫向看得到的範圍（畫面中央） */
   center: () => { x: number; z: number; w: number }
   card: (w: number, h: number, foot: number, density: number, kind?: { ghost?: boolean; shadow?: boolean }) => Card
@@ -67,7 +77,7 @@ export interface Scene3D {
   destroy: () => void
 }
 
-export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
+export function createScene(canvas: HTMLCanvasElement, calm: boolean, first: MapKey): Scene3D {
   const phone = window.matchMedia('(pointer: coarse)').matches
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   renderer.shadowMap.enabled = true
@@ -99,7 +109,49 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
     c.fillRect(0, 0, 64, 64)
   })
   const time = { value: 0 }
-  const town = buildTown(scene, time, fog)
+  // 兩張地圖共用的材質；一次只蓋一張地圖
+  const mats = createMaterials(time)
+  const shared = new Set<unknown>([...Object.values(mats.list), ...Object.values(mats.map)])
+  let key = first
+  let world = new THREE.Group()
+  const build = () => {
+    world = new THREE.Group()
+    scene.add(world)
+    return key === 'neon' ? buildNeon(world, mats, time) : buildTown(world, mats, time, fog)
+  }
+  // 著色器先在背景編譯好再畫第一格，剛進來和換地圖時瀏覽器才不會卡住；最多等 5 秒
+  let waiting: Set<THREE.Material> | null = null
+  let since = 0
+  const warm = (now: number) => {
+    if (!waiting) {
+      waiting = renderer.compile(scene, camera)
+      since = now
+      return false
+    }
+    if (!waiting.size) return true
+    for (const m of waiting) {
+      const { currentProgram: program } = renderer.properties.get(m) as { currentProgram?: { isReady: () => boolean } }
+      if (!program || program.isReady()) waiting.delete(m)
+    }
+    if (now - since > 5000) waiting.clear()
+    return !waiting.size
+  }
+
+  const tearDown = (top: THREE.Object3D) => {
+    const drop = (x: { dispose: () => void } | null | undefined) => x && !shared.has(x) && x.dispose()
+    top.traverse((o) => {
+      if (o instanceof THREE.Sprite) drop(o.material)
+      if (!(o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.LineSegments)) return
+      o.geometry.dispose()
+      const m = o.material as THREE.MeshBasicMaterial & Partial<THREE.ShaderMaterial>
+      drop(m.map)
+      drop(m.uniforms?.map?.value)
+      ;(m.userData.also as THREE.Texture[] | undefined)?.forEach(drop)
+      drop(m)
+    })
+    top.removeFromParent()
+  }
+  let town = build()
 
   // 天色：每隔幾秒看一次時間；進大樓時換成室內的燈
   let air: Sky = INDOOR
@@ -126,27 +178,31 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
   }
   const starGeo = new THREE.ExtrudeGeometry(shape, { depth: 4, bevelSize: 1.5, bevelThickness: 1.5, bevelSegments: 1 }).translate(0, 0, -2)
   const starMat = new THREE.MeshLambertMaterial({ color: '#ffd23c', emissive: '#c07a10' })
-  const starMeshes = stars.map(([x, y, z]) => {
-    const m = new THREE.Mesh(starGeo, starMat)
-    m.position.set(x, y, z)
-    m.castShadow = true
-    scene.add(m)
-    return m
-  })
+  const putStars = () =>
+    maps[key].stars.map(([x, y, z]) => {
+      const m = new THREE.Mesh(starGeo, starMat)
+      m.position.set(x, y, z)
+      m.castShadow = true
+      scene.add(m)
+      return m
+    })
+  let starMeshes = putStars()
 
   // 攤位上的香腸
   const link = new THREE.CapsuleGeometry(6, 21, 4, 10).rotateZ(Math.PI / 2)
   const meat = new THREE.MeshLambertMaterial({ color: '#d9603f', emissive: '#4a1408' })
-  const snackMeshes = snacks.map((s) => {
-    const m = new THREE.Mesh(link, meat)
-    m.position.set(s.x, s.y, s.z)
-    scene.add(m)
-    return m
-  })
+  const putSnacks = () =>
+    maps[key].snacks.map((s) => {
+      const m = new THREE.Mesh(link, meat)
+      m.position.set(s.x, s.y, s.z)
+      scene.add(m)
+      return m
+    })
+  let snackMeshes = putSnacks()
 
   // 巨大香腸與烤架
   const roast = new THREE.Group()
-  roast.position.set(GIANT.x, 0, GIANT.z)
+  roast.position.set(maps[key].giant.x, 0, maps[key].giant.z)
   const raw = [new THREE.Color('#f0aa9e'), new THREE.Color('#a8431f')]
   const skin = new THREE.MeshLambertMaterial({ color: raw[0] })
   const spit = new THREE.Group()
@@ -188,6 +244,9 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
   let level = 0
   let slow = 0
   let size = { w: 1, h: 1 }
+  let shadows = true // 跑得動即時影子；霓虹街區的光影是畫好的，在街上不用算
+  const castShadows = () => (sun.castShadow = shadows && (indoor || key === 'classic'))
+  castShadows()
   const apply = () => {
     // 整頁大小時像素很多，總量也要有上限
     const most = Math.sqrt((phone ? 1.6e6 : 3.2e6) / (size.w * size.h))
@@ -201,15 +260,19 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
     slow = 0
     level++
     apply()
-    if (level === ratios.length - 1) sun.castShadow = false
+    if (level === ratios.length - 1) {
+      shadows = false
+      castShadows()
+    }
   }
 
   const from = new THREE.Vector3()
   const at = new THREE.Vector3(400, 0, 0)
+  let pitch = PITCH
   let zoom = 1 // 鏡頭拉遠幾倍；走到高塔前面才看得到塔頂
   const v = new THREE.Vector3()
   const place = () => {
-    camera.position.set(at.x, at.y + 34 + Math.sin(PITCH) * DIST * zoom, at.z + Math.cos(PITCH) * DIST * zoom)
+    camera.position.set(at.x, at.y + 34 + Math.sin(pitch) * DIST * zoom, at.z + Math.cos(pitch) * DIST * zoom)
     camera.updateMatrixWorld()
     // 影子的範圍跟著走，對齊格子才不會閃
     const snap = 8
@@ -228,10 +291,13 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
       // 搭電梯換地方時直接跳過去
       if (Math.abs(x - at.x) > 900) ease = 1
       const half = 330
+      const flat = floor === null && key === 'neon'
+      pitch = flat ? NEON_VIEW.pitch : PITCH
+      camera.rotation.x = -pitch
       // 走到大樓前面時鏡頭往上抬，看得到屋頂
       let lift = 0
-      let far = 1
-      for (const k of HOME_KEYS) {
+      let far = flat ? NEON_VIEW.zoom : 1
+      for (const k of flat ? [] : HOME_KEYS) {
         const h = homes[k]
         if (z <= h.z) continue
         const near = Math.min(1, Math.max(0, (h.w / 2 + 190 - Math.abs(x - h.x)) / 150)) * Math.min(1, Math.max(0, (h.z + 330 - z) / 130))
@@ -239,7 +305,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
         far = Math.max(far, 1 + (h.view.zoom - 1) * near)
       }
       // 城牆前面也抬高一點，看得到整個 LOGO
-      if (floor === null && x < WALL.x1) {
+      if (floor === null && !flat && x < WALL.x1) {
         const near = Math.min(1, Math.max(0, (WALL.logo + 420 - x) / 200)) * Math.min(1, Math.max(0, (300 - z) / 130))
         lift = Math.max(lift, 34 * near)
         far = Math.max(far, 1 + 0.1 * near)
@@ -247,13 +313,16 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
       if ((floor !== null) !== indoor) {
         indoor = floor !== null
         skyFrom = -Infinity
+        castShadows()
       }
       if (floor !== null) v.set(roomX(floor) + Math.min(80, Math.max(-80, x - roomX(floor))), y * 0.4 + 26, Math.min(50, Math.max(-60, z)) - 66)
+      else if (flat) v.set(Math.min(NEON.x1 - half, Math.max(NEON.x0 + half, x)), y * 0.5 + NEON_VIEW.lift, Math.min(110, Math.max(-210, z)) - 85)
       else v.set(Math.min(WORLD_W - half, Math.max(half, x)), y + lift, Math.min(EDGE.z1 - 90, Math.max(-520, z)) - 85)
       at.lerp(v, ease)
       zoom += (far - zoom) * ease
-      fog.near = DIST * zoom * 0.95
-      fog.far = DIST * zoom * 1.85
+      // 霓虹街區的遠近是畫出來的，不起霧
+      fog.near = flat ? 4000 : DIST * zoom * 0.95
+      fog.far = flat ? 8000 : DIST * zoom * 1.85
       place()
     },
     project(x, y, z) {
@@ -408,7 +477,24 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
         f.scale.y = 0.8 + 0.4 * Math.sin(now * 9 + i * 1.7)
       })
     },
-    setBoards: town.setBoards,
+    stretch: () => 1 / Math.cos(pitch),
+    setMap(next) {
+      if (next === key) return
+      key = next
+      clearRoom()
+      clearRoom = () => {}
+      tearDown(world)
+      scene.remove(...starMeshes, ...snackMeshes)
+      town = build()
+      starMeshes = putStars()
+      snackMeshes = putSnacks()
+      roast.position.set(maps[key].giant.x, 0, maps[key].giant.z)
+      castShadows()
+      skyFrom = -Infinity
+      waiting = null
+    },
+    setBoards: (list) => town.setBoards(list),
+    setNotices: (titles) => town.setNotices(titles),
     setRoom(view) {
       clearRoom()
       clearRoom = view ? town.room(view) : () => {}
@@ -432,20 +518,26 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean): Scene3D {
       watch(dt)
       if (now - skyFrom > SKY_GAP) {
         skyFrom = now
-        paintSky(indoor ? INDOOR : skyAt())
+        paintSky(indoor ? INDOOR : (maps[key].sky ?? skyAt()))
       }
-      town.move(calm ? 0 : now, calm ? 0 : Math.min(dt, 0.1), me)
+      town.move(calm ? 0 : now, calm ? 0 : Math.min(dt, 0.1), me, at.x)
       // 透視會讓畫面兩側的立牌往外倒，轉回來站直
-      for (const m of cards) m.rotation.z = Math.max(-0.5, Math.min(0.5, ((m.position.x - at.x) / (DIST * zoom)) * Math.sin(PITCH)))
+      const tall = Math.cos(PITCH) / Math.cos(pitch)
+      for (const m of cards) {
+        m.rotation.z = Math.max(-0.5, Math.min(0.5, ((m.position.x - at.x) / (DIST * zoom)) * Math.sin(pitch)))
+        m.scale.y = tall
+      }
       time.value = calm ? 0 : now / 1000
       starMeshes.forEach((m, i) => {
         m.rotation.y = calm ? 0.3 : now / 700 + i
-        m.position.y = stars[i][1] + (calm ? 0 : Math.sin(now / 350 + i) * 4)
+        m.position.y = maps[key].stars[i][1] + (calm ? 0 : Math.sin(now / 350 + i) * 4)
       })
-      renderer.render(scene, camera)
+      if (warm(now)) renderer.render(scene, camera)
     },
     destroy() {
       for (const p of templates.values()) p.then(({ t }) => t.dispose(), () => {})
+      tearDown(world)
+      for (const t of Object.values(mats.map)) t.dispose()
       scene.traverse((o) => {
         if (!(o instanceof THREE.Mesh || o instanceof THREE.Sprite || o instanceof THREE.Points)) return
         o.geometry.dispose()

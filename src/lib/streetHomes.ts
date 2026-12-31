@@ -261,7 +261,7 @@ const tower: Look = {
 const looks: Record<HomeKey, Look> = { maomao, tower }
 
 /** 蓋好所有大樓；update 每一格呼叫，at 是自己站的位置 */
-export function buildHomes(scene: THREE.Scene, k: Kit, r: () => number, mats: Materials, parts: Parts, makeDecor: (code: string) => DecorModel | null) {
+export function buildHomes(scene: THREE.Object3D, k: Kit, r: () => number, mats: Materials, parts: Parts, makeDecor: (code: string) => DecorModel | null) {
   const built = HOME_KEYS.map((key) => {
     const h = homes[key]
     const look = looks[key]

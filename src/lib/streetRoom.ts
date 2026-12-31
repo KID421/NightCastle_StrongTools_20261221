@@ -189,7 +189,7 @@ const plate = (text: string, sub: string, color: string) =>
 const HUES = ['#6a5ae0', '#e2475a', '#2f8f8c']
 
 /** 蓋一間房間；回傳收掉它的方法 */
-export function buildRoom(scene: THREE.Scene, mats: Materials, view: RoomView) {
+export function buildRoom(scene: THREE.Object3D, mats: Materials, view: RoomView) {
   const t = themes[view.theme] ?? themes.wood
   const r = rng(700 + view.floor)
   const group = new THREE.Group()
