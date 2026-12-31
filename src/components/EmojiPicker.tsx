@@ -83,6 +83,60 @@ export function insertAtCursor(el: HTMLInputElement | HTMLTextAreaElement | null
   return next
 }
 
+/** 分類與表情清單 */
+export function EmojiPanel({ onPick }: { onPick: (emoji: string) => void }) {
+  const [recent, setRecent] = useState<string[]>(getRecent)
+  const [tab, setTab] = useState(recent.length ? 'recent' : groups[0].key)
+  const pick = (e: string) => {
+    pushRecent(e)
+    setRecent(getRecent())
+    onPick(e)
+  }
+  const list =
+    tab === 'recent'
+      ? recent
+      : (groups
+          .find((g) => g.key === tab)
+          ?.list.split(' ')
+          .filter(Boolean) ?? [])
+  const title = tab === 'recent' ? '最近使用' : groups.find((g) => g.key === tab)?.label
+  return (
+    <>
+      <div className="emoji-tabs">
+        {recent.length > 0 && (
+          <button
+            type="button"
+            className={tab === 'recent' ? 'on' : ''}
+            title="最近使用"
+            onClick={() => setTab('recent')}
+          >
+            🕘
+          </button>
+        )}
+        {groups.map((g) => (
+          <button
+            key={g.key}
+            type="button"
+            className={tab === g.key ? 'on' : ''}
+            title={g.label}
+            onClick={() => setTab(g.key)}
+          >
+            {g.icon}
+          </button>
+        ))}
+      </div>
+      <div className="emoji-title muted small-text">{title}</div>
+      <div className="emoji-grid">
+        {list.map((e) => (
+          <button key={e} type="button" className="emoji-cell" onClick={() => pick(e)} aria-label={e}>
+            {e}
+          </button>
+        ))}
+      </div>
+    </>
+  )
+}
+
 /** Emoji 選擇器按鈕。給 target 時會插在該輸入框游標的位置 */
 export default function EmojiPicker({
   onPick,
@@ -100,24 +154,10 @@ export default function EmojiPicker({
   label?: string
 }) {
   const pop = usePopover(320, 340)
-  const [recent, setRecent] = useState<string[]>(getRecent)
-  const [tab, setTab] = useState(recent.length ? 'recent' : groups[0].key)
-
   const pick = (e: string) => {
-    pushRecent(e)
-    setRecent(getRecent())
     onPick?.(e)
     if (onInsert) onInsert(insertAtCursor(target?.current ?? null, value ?? '', e))
   }
-
-  const list =
-    tab === 'recent'
-      ? recent
-      : (groups
-          .find((g) => g.key === tab)
-          ?.list.split(' ')
-          .filter(Boolean) ?? [])
-  const title = tab === 'recent' ? '最近使用' : groups.find((g) => g.key === tab)?.label
 
   return (
     <>
@@ -142,37 +182,7 @@ export default function EmojiPicker({
           role="dialog"
           aria-label="選擇表情符號"
         >
-          <div className="emoji-tabs">
-            {recent.length > 0 && (
-              <button
-                type="button"
-                className={tab === 'recent' ? 'on' : ''}
-                title="最近使用"
-                onClick={() => setTab('recent')}
-              >
-                🕘
-              </button>
-            )}
-            {groups.map((g) => (
-              <button
-                key={g.key}
-                type="button"
-                className={tab === g.key ? 'on' : ''}
-                title={g.label}
-                onClick={() => setTab(g.key)}
-              >
-                {g.icon}
-              </button>
-            ))}
-          </div>
-          <div className="emoji-title muted small-text">{title}</div>
-          <div className="emoji-grid">
-            {list.map((e) => (
-              <button key={e} type="button" className="emoji-cell" onClick={() => pick(e)} aria-label={e}>
-                {e}
-              </button>
-            ))}
-          </div>
+          <EmojiPanel onPick={pick} />
         </div>
       )}
     </>

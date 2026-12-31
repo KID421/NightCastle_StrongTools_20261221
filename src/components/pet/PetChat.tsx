@@ -6,6 +6,7 @@ import AnswerText from '../../pages/assistant/AnswerText'
 import { aiStop, askAssistant, currentConversation, MAX_QUESTION, useAiUsage, type AiQuestion } from '../../lib/assistant'
 import { cleanPetName, MAX_PET_NAME, setPetPrefs, usePetPrefs } from '../../lib/pet'
 import { supabase } from '../../lib/supabase'
+import { useKeyboardRoom } from '../../lib/keyboard'
 import type { PetAct } from './engine'
 
 type Turn = Pick<AiQuestion, 'id' | 'question' | 'answer' | 'sources'>
@@ -26,6 +27,7 @@ export default function PetChat({
   onThinking,
   onAnswer,
   as,
+  dock = false,
 }: {
   open: boolean
   /** 寵物中央的 x，視窗會對齊牠 */
@@ -36,6 +38,8 @@ export default function PetChat({
   onAnswer: (text: string) => void
   /** 固定的名字，不能改；街道上的小腸腸用 */
   as?: string
+  /** 手機街道：靠在左邊、跟著畫面一起轉，不用對齊寵物 */
+  dock?: boolean
 }) {
   const own = usePetPrefs().name
   const name = as ?? own
@@ -81,23 +85,7 @@ export default function PetChat({
   }, [open])
 
   // 手機鍵盤會蓋住固定在底部的東西，把視窗往上推
-  useEffect(() => {
-    const vv = window.visualViewport
-    if (!open || !vv) return
-    const fit = () => {
-      const covered = window.innerHeight - vv.height - vv.offsetTop
-      panel.current?.style.setProperty('--room', `${Math.round(vv.height)}px`)
-      panel.current?.style.setProperty('--keyboard', `${Math.round(Math.max(0, covered))}px`)
-      panel.current?.classList.toggle('typing', covered > 120)
-    }
-    fit()
-    vv.addEventListener('resize', fit)
-    vv.addEventListener('scroll', fit)
-    return () => {
-      vv.removeEventListener('resize', fit)
-      vv.removeEventListener('scroll', fit)
-    }
-  }, [open])
+  useKeyboardRoom(panel, open)
 
   const stop = usage && aiStop(usage)
   const off = usage ? (stop ? '現在不能聊天，還是可以跟我玩' : null) : usageError ? '我還不會聊天，等管理員啟用工具人 AI。現在可以先摸摸我' : null
@@ -131,11 +119,11 @@ export default function PetChat({
   return (
     <div
       ref={panel}
-      className="pet-chat"
+      className={`pet-chat ${dock ? 'dock' : ''}`}
       role="dialog"
       aria-label={`和${name}聊天`}
       hidden={!open}
-      style={{ left: Math.max(12, Math.min(anchor - PANEL_W / 2, window.innerWidth - PANEL_W - 24)) }}
+      style={dock ? undefined : { left: Math.max(12, Math.min(anchor - PANEL_W / 2, window.innerWidth - PANEL_W - 24)) }}
     >
       <header>
         {renaming ? (
