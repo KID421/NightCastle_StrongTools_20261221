@@ -6,7 +6,7 @@ import type { AvatarSpec } from './streetAvatars'
 import { buildTown, type Town } from './streetTown'
 import { buildNeon } from './streetNeonTown'
 import { maps, type MapKey } from './streetMaps'
-import { MID, NEON } from './streetNeon'
+import { BACK, MID, NEON } from './streetNeon'
 import type { Board } from './streetYards'
 import { HOME_KEYS, homes } from './streetZones'
 import { INDOOR, skyAt, type Sky } from './streetClock'
@@ -21,7 +21,7 @@ const DIST = SEEN / 2 / Math.tan((FOV / 2) * (Math.PI / 180))
 /** 立牌是直的，斜著看會變矮，先拉高補回來 */
 const STRETCH = 1 / Math.cos(PITCH)
 /** 霓虹街區的鏡頭比較平、比較遠，像在看一幅街景，看得到屋頂、天空和河 */
-const NEON_VIEW = { pitch: 0.3, zoom: 1.5, lift: 134, high: 16 }
+const NEON_VIEW = { pitch: 0.33, zoom: 1.5, lift: 124, high: 16 }
 const SKY_GAP = 5000 // 天色多久更新一次
 
 /** 立牌：內容用 2D 畫布畫，像素感放大 */
@@ -86,7 +86,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean, first: Map
   scene.background = new THREE.Color()
   const fog = new THREE.Fog('#000', DIST * 0.95, DIST * 1.85)
   scene.fog = fog
-  const camera = new THREE.PerspectiveCamera(FOV, 1, 60, 3200)
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 60, 4600)
   camera.rotation.x = -PITCH
 
   const dome = new THREE.HemisphereLight()
@@ -182,7 +182,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean, first: Map
     maps[key].stars.map(([x, y, z]) => {
       const m = new THREE.Mesh(starGeo, starMat)
       m.position.set(x, y, z)
-      m.castShadow = true
+      m.castShadow = key === 'classic' // 霓虹街區的影子不會每格重算，會動的東西就不投影
       scene.add(m)
       return m
     })
@@ -244,8 +244,14 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean, first: Map
   let level = 0
   let slow = 0
   let size = { w: 1, h: 1 }
-  let shadows = true // 跑得動即時影子；霓虹街區的光影是畫好的，在街上不用算
-  const castShadows = () => (sun.castShadow = shadows && (indoor || key === 'classic'))
+  let shadows = true // 跑得動影子
+  const castShadows = () => {
+    sun.castShadow = shadows
+    const wide = key === 'neon' && !indoor ? 1250 : 950
+    Object.assign(sun.shadow.camera, { left: -wide, right: wide })
+    sun.shadow.camera.updateProjectionMatrix()
+    sun.shadow.needsUpdate = true
+  }
   castShadows()
   const apply = () => {
     // 整頁大小時像素很多，總量也要有上限
@@ -274,9 +280,13 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean, first: Map
   const place = () => {
     camera.position.set(at.x, at.y + 34 + Math.sin(pitch) * DIST * zoom, at.z + Math.cos(pitch) * DIST * zoom)
     camera.updateMatrixWorld()
-    // 影子的範圍跟著走，對齊格子才不會閃
-    const snap = 8
-    sun.target.position.set(Math.round(at.x / snap) * snap, at.y, Math.round((at.z - 170) / snap) * snap)
+    // 影子的範圍跟著走，對齊格子才不會閃；霓虹街區的房子不會動，走遠了才重算一次
+    const still = key === 'neon' && !indoor
+    const snap = still ? 240 : 8
+    const was = sun.target.position.x + sun.target.position.z * 1e5
+    sun.target.position.set(Math.round(at.x / snap) * snap, still ? 100 : at.y, Math.round((at.z - 170) / snap) * snap)
+    sun.shadow.autoUpdate = !still
+    if (was !== sun.target.position.x + sun.target.position.z * 1e5) sun.shadow.needsUpdate = true
     sun.position.copy(sun.target.position).addScaledVector(from.set(...air.from), 1.5)
   }
 
@@ -320,14 +330,14 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean, first: Map
         // 走上石階時鏡頭跟著升高；前排看得到河，中排看得到軌道與天際線
         const base = ground(x, z)
         const wide = Math.min(430, SEEN * zoom * camera.aspect * 0.42)
-        v.set(Math.min(NEON.x1 - wide, Math.max(NEON.x0 + wide, x)), base + (y - base) * 0.5 + NEON_VIEW.lift + (NEON_VIEW.high - NEON_VIEW.lift) * (base / MID.y), Math.min(110, Math.max(-560, z)) - 85)
+        v.set(Math.min(NEON.x1 - wide, Math.max(NEON.x0 + wide, x)), base + (y - base) * 0.5 + NEON_VIEW.lift + (NEON_VIEW.high - NEON_VIEW.lift) * (base / MID.y), Math.min(110, Math.max(BACK - 240, z)) - 85)
       }
       else v.set(Math.min(WORLD_W - half, Math.max(half, x)), y + lift, Math.min(EDGE.z1 - 90, Math.max(-520, z)) - 85)
       at.lerp(v, ease)
       zoom += (far - zoom) * ease
-      // 霓虹街區的遠近是畫出來的，不起霧
-      fog.near = flat ? 4000 : DIST * zoom * 0.95
-      fog.far = flat ? 8000 : DIST * zoom * 1.85
+      // 霓虹街區只有遠方的城市罩著一層雨霧
+      fog.near = flat ? 1700 : DIST * zoom * 0.95
+      fog.far = flat ? 5200 : DIST * zoom * 1.85
       place()
     },
     project(x, y, z) {
@@ -470,6 +480,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean, first: Map
     star: (i, visible) => (starMeshes[i].visible = visible),
     snack: (i, visible) => (snackMeshes[i].visible = visible),
     giant(g) {
+      if (roast.visible !== !!g) sun.shadow.needsUpdate = true
       roast.visible = !!g
       if (!g) return
       const now = time.value
@@ -511,6 +522,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean, first: Map
       // 稍微轉個角度，看得到側面
       d.group.rotation.y = code === 'arcade' ? -0.42 : code === 'cat' ? -0.22 : -0.12
       scene.add(d.group)
+      sun.shadow.needsUpdate = true
       return d
     },
     resize(w, h) {
