@@ -587,6 +587,10 @@ table.members { table-layout: fixed; }
 .txn-list li.clickable, .event-list li.clickable { cursor: pointer; border-radius: 6px }
 .txn-list li.clickable:hover, .event-list li.clickable:hover { background: var(--hover) }
 .txn-date { width: 38px; font-size: 0.8rem; flex: none }
+/* 分類標籤與金額不可被長說明擠到換行；太長的分類名稱改用刪節號 */
+.txn-list .tag, .advance-item-body .tag { flex: none; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.txn-list .tag.owed, .txn-list .tag.repaid { flex: 0 1 auto; min-width: 3.5rem; }
+.txn-list .pos, .txn-list .neg { flex: none; white-space: nowrap; }
 .event-list li.past { opacity: 0.5 }
 .task-list li.done .task-title { text-decoration: line-through; color: var(--muted) }
 .check-btn.on { border-color: var(--pos); background: rgba(62, 196, 126, 0.15); color: var(--pos) }
