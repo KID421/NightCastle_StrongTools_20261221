@@ -47,7 +47,7 @@ export default function StreetTagBar({
   if (phase === 'lobby') {
     const picked = players.some((p) => p.id === oni) ? oni : ''
     return (
-      <div className="tag-bar" role="status">
+      <div className="street-tag-bar" role="status">
         <strong>👹 鬼抓人報名中</strong>
         <span>
           一局 {game.minutes} 分鐘，被抓到也會變成鬼。已加入 {players.length} 人{players.length > 0 && `：${names(players)}`}
@@ -81,7 +81,7 @@ export default function StreetTagBar({
 
   if (phase === 'over')
     return (
-      <div className="tag-bar" role="status">
+      <div className="street-tag-bar" role="status">
         <strong>{game.result === 'human' ? '🎉 時間到，人類獲勝！' : game.result === 'oni' ? '👹 全部抓到了，鬼獲勝！' : '這一局取消了'}</strong>
         {game.result === 'human' && <span>沒被抓到：{names(people)}</span>}
         {game.result === 'oni' && <span>一開始的鬼：{names(players.filter((p) => p.first)) || '已經離開了'}</span>}
@@ -95,7 +95,7 @@ export default function StreetTagBar({
   const now = performance.now()
   const hiding = phase === 'hide'
   return (
-    <div className={`tag-bar small ${mine?.oni ? 'oni' : ''}`} role="status">
+    <div className={`street-tag-bar small ${mine?.oni ? 'oni' : ''}`} role="status">
       <strong className="tag-clock">{clock((hiding ? game.hideAt : game.endAt) - now)}</strong>
       <span>
         {!mine
