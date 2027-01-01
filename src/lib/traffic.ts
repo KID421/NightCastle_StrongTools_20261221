@@ -80,6 +80,35 @@ function restore(now: number): Visit {
   return newVisit(now, referrerHost())
 }
 
+// 放開目前造訪的鎖
+let release = () => {}
+
+/**
+ * 占住這次造訪的編號。「複製分頁」會連 sessionStorage 一起複製，兩個分頁若共用編號，同一頁的時間只會留較大的；
+ * 鎖已被另一個分頁拿走時，這個分頁改成新的造訪。重新整理時舊頁面的鎖可能晚一點才放開，所以等 300 毫秒。
+ */
+function claim(v: Visit) {
+  release()
+  release = () => {}
+  if (!navigator.locks) return
+  const wait = new AbortController()
+  const timer = setTimeout(() => wait.abort(), 300)
+  let done = () => {}
+  const held = new Promise<void>((resolve) => (done = resolve))
+  release = done
+  navigator.locks
+    .request(`${VISIT_KEY}:${v.id}`, { signal: wait.signal }, () => {
+      clearTimeout(timer)
+      return held
+    })
+    .catch(() => {
+      if (!wait.signal.aborted || visit !== v) return
+      // 複製來的數字屬於原本的分頁，不送出，直接從零開始
+      begin(Date.now(), v.user)
+      save()
+    })
+}
+
 const countOf = (v: Visit, path: string) => (v.pages[path] ??= [0, 0, 0])
 
 /** 把上次到現在的時間加進目前頁面（分頁有顯示、而且最近有動作才算） */
@@ -120,14 +149,21 @@ function flush() {
     })
 }
 
-/** 結束目前的造訪，從目前頁面開始新的一次 */
-function rotate(now: number) {
-  flush()
+/** 從目前頁面開始新的造訪 */
+function begin(now: number, user: string | null) {
   visit = newVisit(now, null)
+  visit.user = user
+  claim(visit)
   if (page) {
     countOf(visit, page)[0] = 1
     dirty = true
   }
+}
+
+/** 結束目前的造訪，開始新的一次 */
+function rotate(now: number) {
+  flush()
+  begin(now, null)
 }
 
 /** 有動作：太久沒動或跨日就開始新的造訪 */
@@ -155,6 +191,7 @@ function start() {
   started = true
   const now = Date.now()
   visit = restore(now)
+  claim(visit)
   lastTick = now
   for (const type of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'scroll', 'touchmove'])
     window.addEventListener(type, touch, { passive: true, capture: true })
@@ -191,10 +228,13 @@ export function trafficPath(pathname: string, role: Role | null | undefined, sit
   if (site) return site[2] ? `/site/${site[2]}/:id` : p
   if (!role) return p === '/' && siteOpen ? '/site' : '/login'
   if (role === 'pending') return '/pending'
+  // track_visit() 只收小寫字母、斜線與冒號，有「-」的網址要換寫法，否則整頁不會被記錄
+  if (p === '/site-editor') return '/site/editor'
   const t = p.replace(/^\/(projects|surveys|jam|draw|boards)\/[^/]+/, '/$1/:id')
   return t in trafficPages ? t : null
 }
 
+/** 統計用的頁面名稱；路徑只能用小寫字母、「/」與「:」（0032 的 track_visit() 會丟掉其他的） */
 export const trafficPages: Record<string, string> = {
   '/': '總覽',
   '/features': '所有功能',
@@ -224,7 +264,7 @@ export const trafficPages: Record<string, string> = {
   '/resources': '資料區',
   '/insights': '數據洞察',
   '/engagement': '活躍成員',
-  '/site-editor': '官網編輯器',
+  '/site/editor': '官網編輯器',
   '/jam/:id': 'Game Jam 大螢幕',
   '/draw/:id': '抽獎大螢幕',
   '/site': '公開官網首頁',
