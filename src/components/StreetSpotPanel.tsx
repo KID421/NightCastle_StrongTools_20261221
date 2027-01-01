@@ -31,7 +31,7 @@ function Row({ item }: { item: Item }) {
         {item.note && <small>{item.note}</small>}
         {item.text && <em>{item.text}</em>}
       </span>
-      {safe(item.to) && <ExternalLink size={14} />}
+      <ExternalLink size={14} />
     </>
   )
   return safe(item.to) ? (
