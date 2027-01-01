@@ -2,9 +2,9 @@ import { Link } from 'react-router-dom'
 import { CalendarDays } from 'lucide-react'
 import { parseInline, type Inline } from '../lib/markdown'
 
-/** 街道聊天的一則訊息：行內 Markdown（粗體、斜體、刪除線、程式碼、連結）、@夥伴、#活動 */
+/** 街道聊天的一則訊息：行內 Markdown（粗體、斜體、刪除線、程式碼、連結）、@夥伴、#活動。連結由 Street.tsx 統一開新分頁 */
 export default function StreetChatBody({ body }: { body: string }) {
-  return <>{draw(parseInline(body))}</>
+  return <span>{draw(parseInline(body))}</span>
 }
 
 const draw = (nodes: Inline[]) =>
@@ -32,7 +32,7 @@ const draw = (nodes: Inline[]) =>
         )
       case 'event':
         return (
-          <Link key={i} to={t.path} className="chat-event" title={`前往「${t.name}」`} onMouseDown={(e) => e.preventDefault()}>
+          <Link key={i} to={t.path} className="chat-event" title={`在新分頁打開「${t.name}」`} onMouseDown={(e) => e.preventDefault()}>
             <CalendarDays size={13} /> {t.name}
           </Link>
         )

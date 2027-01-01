@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CalendarClock, TriangleAlert, VolumeX, WifiOff, X } from 'lucide-react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
@@ -72,6 +72,15 @@ const SOUND_GAP = 250 // 連打時最多每 0.25 秒送一次，合併期間按�
 
 /** AI 的回答帶有 Markdown 符號，放進頭上的泡泡前先拿掉 */
 const plain = (text: string) => text.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*#`>_]/g, '').replace(/\s+/g, ' ').trim()
+
+/** 街道上的連結都開新分頁，人留在街上。包含面板、聊天和 AI 回答裡的連結 */
+const openTab = (e: MouseEvent) => {
+  if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+  const a = (e.target as Element).closest<HTMLAnchorElement>('a[href]')
+  if (!a || a.target === '_blank' || a.hasAttribute('download') || !/^https?:$/.test(a.protocol)) return
+  e.preventDefault()
+  window.open(a.href, '_blank', 'noopener')
+}
 
 /** 夜城街道：2.5D 小鎮，看得到其他在線成員走動。整頁都是遊戲，不放在 Layout 裡 */
 export default function Street() {
@@ -646,7 +655,7 @@ export default function Street() {
   )
 
   return (
-    <div className={`street-page ${touch ? 'touch' : ''}`}>
+    <div className={`street-page ${touch ? 'touch' : ''}`} onClickCapture={openTab}>
       <div className={`street-stage ${rotated ? 'rotated' : ''}`}>
         <canvas ref={stage} className="street-canvas street-3d" aria-hidden="true" />
         <canvas ref={canvas} className="street-canvas" role="img" aria-label="夜城街道遊戲畫面" />
