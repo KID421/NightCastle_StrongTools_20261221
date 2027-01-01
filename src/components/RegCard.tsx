@@ -14,6 +14,7 @@ import InvoiceFields from './InvoiceFields'
 import PayInfoList from './PayInfoList'
 import RegInfo from './RegInfo'
 import TransferPay from './TransferPay'
+import MentionText from './MentionText'
 
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString('zh-TW', {
@@ -209,7 +210,7 @@ export default function RegCard({
       {t.refund_policy && (valid || waiting) && (
         <details className="refund-policy small">
           <summary>退費規定</summary>
-          <p>{t.refund_policy}</p>
+          <MentionText text={t.refund_policy} onTagClick={null} />
         </details>
       )}
       {children}

@@ -5,7 +5,7 @@ import { supabase, type Profile } from '../../lib/supabase'
 import { useAuth } from '../../auth/AuthProvider'
 import { useRealtime } from '../../lib/realtime'
 import { useUI } from '../../lib/ui'
-import { plainText } from '../../lib/mentions'
+import { plainText } from '../../lib/markdown'
 import MentionText from '../../components/MentionText'
 import StoredImg from '../../components/StoredImg'
 import {
@@ -508,8 +508,8 @@ function TextList({ texts }: { texts: string[] }) {
       {texts.length > 8 && <input placeholder="搜尋回答…" value={q} onChange={(e) => setQ(e.target.value)} />}
       <ul>
         {(all ? shown : shown.slice(0, 8)).map((t, i) => (
-          <li key={i} className="pre">
-            {t}
+          <li key={i}>
+            <MentionText text={t} onTagClick={null} />
           </li>
         ))}
       </ul>

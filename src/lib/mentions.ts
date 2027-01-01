@@ -48,10 +48,6 @@ export function tokenize(text: string): TextToken[] {
   return out
 }
 
-/** 顯示用：把標記換成「@名字」（給卡片摘要、通知等純文字場合） */
-export const plainText = (text: string | null | undefined) =>
-  (text ?? '').replace(new RegExp(`@\\[([^\\]\\n]{1,64})\\]\\(member:${UUID}\\)`, 'g'), '@$1')
-
 /** 打開全站搜尋（例如點標籤時搜尋 #標籤） */
 export function openSearch(q = '') {
   window.dispatchEvent(new CustomEvent('nc:search', { detail: q }))

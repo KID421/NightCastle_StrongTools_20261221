@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { siteLinks } from '../../lib/siteLinks'
 import { supabase } from '../../lib/supabase'
 import { useUI } from '../../lib/ui'
+import MdPreview from '../../components/MdPreview'
 
 /** 公開官網的文字與連結 */
 export default function SiteSettings() {
@@ -142,6 +143,7 @@ export default function SiteSettings() {
         placeholder="介紹夜城是什麼樣的社群、平常辦哪些活動…"
         onChange={(e) => setAbout(e.target.value)}
       />
+      <MdPreview text={about} />
       <div className="props">
         {siteLinks.map((f) => (
           <label key={f.key} className="contents">

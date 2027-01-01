@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { inlineText, parseInline } from './markdown'
 import { supabase } from './supabase'
 
 /**
@@ -29,11 +30,8 @@ export function chatTokens(body: string): ChatToken[] {
   return out
 }
 
-/** 頭上的泡泡只顯示文字 */
-export const chatPlain = (body: string) =>
-  chatTokens(body)
-    .map((t) => (t.type === 'text' ? t.text : t.type === 'member' ? `@${t.name}` : `🎫${t.name}`))
-    .join('')
+/** 頭上的泡泡只顯示文字，Markdown 符號也拿掉 */
+export const chatPlain = (body: string) => inlineText(parseInline(body))
 
 export const mentions = (body: string, id: string) => chatTokens(body).some((t) => t.type === 'member' && t.id === id)
 

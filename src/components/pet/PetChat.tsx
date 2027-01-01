@@ -8,6 +8,7 @@ import { cleanPetName, MAX_PET_NAME, setPetPrefs, usePetPrefs } from '../../lib/
 import { supabase } from '../../lib/supabase'
 import { useKeyboardRoom } from '../../lib/keyboard'
 import type { PetAct } from './engine'
+import MentionText from '../../components/MentionText'
 
 type Turn = Pick<AiQuestion, 'id' | 'question' | 'answer' | 'sources'>
 
@@ -154,7 +155,7 @@ export default function PetChat({
         {list.length === 0 && !asking && <p className="pet-hello">嗨，我是{name}！可以跟我聊天，也可以問我夜城的事。</p>}
         {list.map((q) => (
           <div key={q.id} className="ai-turn">
-            <p className="ai-q">{q.question}</p>
+            <MentionText className="ai-q" text={q.question} onTagClick={null} />
             <div>
               <AnswerText text={q.answer ?? ''} />
               {q.sources.length > 0 && <small className="muted">參考：{q.sources.join('、')}</small>}
@@ -163,7 +164,7 @@ export default function PetChat({
         ))}
         {asking && (
           <div className="ai-turn">
-            <p className="ai-q">{asking}</p>
+            <MentionText className="ai-q" text={asking} onTagClick={null} />
             <div className="ai-thinking" role="status" aria-label={`${name}正在想`}>
               <i />
               <i />

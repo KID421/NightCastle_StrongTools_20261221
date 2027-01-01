@@ -17,6 +17,7 @@ import SiteVideos from '../../components/SiteVideos'
 import SiteWorks from '../../components/SiteWorks'
 import StreetEventBoard from '../../components/StreetEventBoard'
 import { DiscordEventCard, EventCard, PollCard, PostCard, SurveyCard, UpdateList, type SiteData, type SiteDiscord } from './SiteCards'
+import MentionText from '../../components/MentionText'
 
 /** 編輯器才會傳：有它的時候文字可以直接點著改，空的區塊也會顯示提示 */
 export interface BlockEdit {
@@ -64,14 +65,19 @@ function T({
   onBlur,
   placeholder,
   multiline,
+  md = multiline,
+  noLinks,
 }: {
   value: string | undefined
   onChange?: (v: string) => void
   onBlur?: () => void
   placeholder?: string
   multiline?: boolean
+  /** 說明文字支援 Markdown，標題和按鈕不支援 */
+  md?: boolean
+  noLinks?: boolean
 }) {
-  if (!onChange) return <>{value}</>
+  if (!onChange) return md ? <MentionText inline={!multiline} text={value} onTagClick={null} noLinks={noLinks} /> : <>{value}</>
   return <EditableText value={value ?? ''} onChange={onChange} onBlur={onBlur} placeholder={placeholder} multiline={multiline} />
 }
 
@@ -231,6 +237,7 @@ function BlockBody({ block: b, data, discord, urls, afterHero, edit }: BlockProp
       onChange={edit ? (v) => setItem(x.id, { [field]: v }, field) : undefined}
       placeholder={placeholder}
       multiline={field === 'body'}
+      noLinks={Boolean(siteHref(x.href))}
     />
   )
 
@@ -246,7 +253,7 @@ function BlockBody({ block: b, data, discord, urls, afterHero, edit }: BlockProp
           </h1>
           {(edit || b.body) && (
             <p className="site-tagline">
-              <T value={b.body} onChange={set('body')} placeholder="一句標語" />
+              <T value={b.body} onChange={set('body')} placeholder="一句標語" md />
             </p>
           )}
           {b.counts !== false && discord?.members != null && (
@@ -300,9 +307,9 @@ function BlockBody({ block: b, data, discord, urls, afterHero, edit }: BlockProp
       return (
         <section className="site-section site-about" id="about">
           {heading('關於我們')}
-          <p>
+          <div className="site-md">
             <T value={b.body} onChange={set('body')} placeholder="介紹夜城是什麼樣的社群、平常辦哪些活動…（留空就不顯示）" multiline />
-          </p>
+          </div>
         </section>
       )
 
@@ -394,6 +401,7 @@ function BlockBody({ block: b, data, discord, urls, afterHero, edit }: BlockProp
                   onChange={set('body')}
                   onBlur={() => b.body?.trim() === '' && edit?.patch({ body: undefined })}
                   placeholder="介紹文字"
+                  md
                 />
               </p>
             </div>
@@ -497,7 +505,7 @@ function BlockBody({ block: b, data, discord, urls, afterHero, edit }: BlockProp
             </SmartLink>
             {(edit || b.body) && (
               <figcaption className="muted">
-                <T value={b.body} onChange={set('body')} placeholder="圖片說明（可留空）" />
+                <T value={b.body} onChange={set('body')} placeholder="圖片說明（可留空）" md />
               </figcaption>
             )}
           </figure>
@@ -514,9 +522,9 @@ function BlockBody({ block: b, data, discord, urls, afterHero, edit }: BlockProp
           )}
           <div className="site-split-text">
             {heading()}
-            <p>
+            <div className="site-md">
               <T value={b.body} onChange={set('body')} placeholder="介紹文字" multiline />
-            </p>
+            </div>
             <BlockButton block={b} edit={edit} />
           </div>
         </section>
@@ -536,7 +544,7 @@ function BlockBody({ block: b, data, discord, urls, afterHero, edit }: BlockProp
                 )}
                 <div className="site-card-body">
                   {(edit || x.title) && <strong>{itemText(x, 'title', '卡片標題')}</strong>}
-                  {(edit || x.body) && <p className="site-pre">{itemText(x, 'body', '說明')}</p>}
+                  {(edit || x.body) && <div className="site-pre site-md">{itemText(x, 'body', '說明')}</div>}
                   {siteHref(x.href) && (
                     <span className="site-card-cta">
                       了解更多 <ArrowRight size={14} />
@@ -591,9 +599,9 @@ function BlockBody({ block: b, data, discord, urls, afterHero, edit }: BlockProp
         <section className="site-section site-cta">
           {heading()}
           {(edit || b.body) && (
-            <p>
+            <div className="site-md">
               <T value={b.body} onChange={set('body')} placeholder="說明文字" multiline />
-            </p>
+            </div>
           )}
           <BlockButton block={b} edit={edit} />
         </section>
@@ -608,7 +616,7 @@ function BlockBody({ block: b, data, discord, urls, afterHero, edit }: BlockProp
               edit ? (
                 <div key={x.id} className="site-faq-item">
                   <strong>{itemText(x, 'title', '問題')}</strong>
-                  <p>{itemText(x, 'body', '回答')}</p>
+                  <div className="site-md">{itemText(x, 'body', '回答')}</div>
                 </div>
               ) : (
                 <details key={x.id} className="site-faq-item">
@@ -616,7 +624,7 @@ function BlockBody({ block: b, data, discord, urls, afterHero, edit }: BlockProp
                     {x.title}
                     <ChevronDown size={16} />
                   </summary>
-                  <p>{x.body}</p>
+                  <MentionText className="site-md" text={x.body} onTagClick={null} />
                 </details>
               ),
             )}

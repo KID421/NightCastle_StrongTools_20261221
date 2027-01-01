@@ -30,6 +30,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { plainText } from '../lib/markdown'
 import { useAllTags } from '../lib/mentions'
 
 interface Hit {
@@ -363,7 +364,7 @@ export default function CommandPalette({
                 >
                   <Icon size={16} className="muted" />
                   <span className="palette-title">{h.title}</span>
-                  {h.subtitle && <span className="palette-sub">{h.subtitle}</span>}
+                  {h.subtitle && <span className="palette-sub">{plainText(h.subtitle)}</span>}
                 </button>
               </div>
             )

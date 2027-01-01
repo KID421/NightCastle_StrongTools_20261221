@@ -5,6 +5,7 @@ import { shortDate } from '../lib/date'
 import { excerpt } from '../lib/richtext'
 import type { Notice } from '../lib/streetNotices'
 import type { StreetSpot } from '../lib/streetSpots'
+import { plainText } from '../lib/markdown'
 
 /** 霓虹街區的公告板：列出最新消息，點一下看全文 */
 export function StreetNoticePanel({ title, notices, onClose }: { title: string; notices: Notice[]; onClose: () => void }) {
@@ -45,7 +46,7 @@ export function StreetChannelPanel({ spots, onOpen, onClose }: { spots: StreetSp
                 <span className="spot-emoji">{s.emoji}</span>
                 <span>
                   <strong>{s.name}</strong>
-                  {s.intro && <em>{s.intro}</em>}
+                  {s.intro && <em>{plainText(s.intro)}</em>}
                 </span>
                 {s.locked && <Lock size={14} aria-label="有權限限制" />}
               </button>

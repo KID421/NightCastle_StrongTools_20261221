@@ -9,6 +9,7 @@ import { formatDateTime, toLocalInput, twd } from '../../lib/date'
 import { useRealtime } from '../../lib/realtime'
 import { useUI } from '../../lib/ui'
 import { MealDrawer } from '../../components/MealOrder'
+import MentionText from '../../components/MentionText'
 
 type View = 'dish' | 'people' | 'menu'
 
@@ -208,7 +209,7 @@ export default function MealTab({ project, onProjectSaved }: { project: Project;
                     </small>
                   )}
                   {p.short > 0 && <small className="warn-text">低消還差 {twd(p.short)}</small>}
-                  {p.note && <small>備註：{p.note}</small>}
+                  {p.note && <small>備註：<MentionText inline text={p.note} onTagClick={null} /></small>}
                 </div>
               </li>
             ))}

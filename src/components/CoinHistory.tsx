@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { coinText, signedCoin, type CoinEntry } from '../lib/coins'
+import MentionText from './MentionText'
 
 const PAGE = 10
 
@@ -35,7 +36,7 @@ export default function CoinHistory({ userId, refresh }: { userId: string; refre
         {rows.slice(0, limit).map((r) => (
           <li key={r.id}>
             <div className="coin-entry">
-              <span>{r.note || (r.amount > 0 ? '管理員發放' : '管理員扣除')}</span>
+              <MentionText inline text={r.note || (r.amount > 0 ? '管理員發放' : '管理員扣除')} onTagClick={null} />
               <small className="muted">
                 {new Date(r.created_at).toLocaleString('zh-TW', { dateStyle: 'medium', timeStyle: 'short' })}
               </small>

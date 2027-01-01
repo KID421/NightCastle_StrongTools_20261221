@@ -7,6 +7,8 @@ import { shortDate, twd, ymd } from '../../lib/date'
 import { useUI } from '../../lib/ui'
 import { useAuth } from '../../auth/AuthProvider'
 import Avatar from '../../components/Avatar'
+import MentionText from '../../components/MentionText'
+import { plainText } from '../../lib/markdown'
 
 export default function AdvancesTab({
   fin,
@@ -164,7 +166,7 @@ export default function AdvancesTab({
                     <button className="advance-item-body" onClick={() => onOpen(t)}>
                       <span className="muted">{shortDate(t.occurred_on)}</span>
                       <span className="tag expense">{t.category}</span>
-                      <span className="ellipsis">{[t.project, t.note].filter(Boolean).join(' · ')}</span>
+                      <span className="ellipsis">{[t.project, plainText(t.note)].filter(Boolean).join(' · ')}</span>
                     </button>
                     <span className="num">{t.amount.toLocaleString('zh-TW')}</span>
                   </li>
@@ -253,7 +255,13 @@ export default function AdvancesTab({
                   </td>
                   <td className="muted">{fin.accounts.find((a) => a.id === r.account_id)?.name ?? '—'}</td>
                   <td className="muted ellipsis">
-                    {items.length} 筆代墊{r.note ? ` · ${r.note}` : ''}
+                    {items.length} 筆代墊
+                    {r.note && (
+                      <>
+                        {' · '}
+                        <MentionText inline text={r.note} onTagClick={null} />
+                      </>
+                    )}
                   </td>
                   <td className="num neg">−{r.amount.toLocaleString('zh-TW')}</td>
                   <td>

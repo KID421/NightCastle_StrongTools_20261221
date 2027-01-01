@@ -1,5 +1,5 @@
 /** 問卷：型別、題型設定與統計工具 */
-import { plainText } from './mentions'
+import { plainText } from './markdown'
 
 export type QuestionType =
   | 'short'

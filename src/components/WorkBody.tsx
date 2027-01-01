@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Code2, Play, Smartphone, Video } from 'lucide-react'
 import { PHOTO_BUCKET, useSignedUrls } from '../lib/receipts'
 import { platformOf, workLinks, youtubeEmbed, type WorkDetail } from '../lib/works'
+import MentionText from './MentionText'
 
 /** 作品內容：封面、連結、介紹、影片、截圖。平台的作品面板與官網作品頁共用 */
 export default function WorkBody({ work }: { work: WorkDetail }) {
@@ -40,7 +41,7 @@ export default function WorkBody({ work }: { work: WorkDetail }) {
           )}
         </div>
       )}
-      {work.description && <p className="work-desc">{work.description}</p>}
+      {work.description && <MentionText className="work-desc" text={work.description} onTagClick={null} />}
       {embed && (
         <iframe
           className="work-video"

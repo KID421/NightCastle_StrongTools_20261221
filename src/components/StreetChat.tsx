@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 import { AtSign, CalendarDays, MessageCircle, SendHorizontal, Smile, Trash2, X } from 'lucide-react'
 import { CHAT_MAX, type ChatLine } from '../lib/streetChat'
-import { chatTokens, mentions, pickEvent, pickMember, withTokens, type ChatEvent, type Pick } from '../lib/streetChatTags'
+import { mentions, pickEvent, pickMember, withTokens, type ChatEvent, type Pick } from '../lib/streetChatTags'
 import { formatTime, shortDate } from '../lib/date'
 import { useKeyboardRoom } from '../lib/keyboard'
 import { useMembers } from '../lib/members'
@@ -11,6 +10,7 @@ import type { Profile } from '../lib/supabase'
 import { useUI } from '../lib/ui'
 import Avatar from './Avatar'
 import { EmojiPanel } from './EmojiPicker'
+import StreetChatBody from './StreetChatBody'
 
 const FADE = 15_000 // 沒在聊天時，新訊息顯示多久
 
@@ -184,19 +184,7 @@ export default function StreetChat({
             {open && <time>{formatTime(l.created_at)}</time>}
             <b className={l.user_id === me ? 'mine' : undefined}>{l.name ?? '未命名'}</b>
             <span>
-              {chatTokens(l.body).map((t, i) =>
-                t.type === 'text' ? (
-                  t.text
-                ) : t.type === 'member' ? (
-                  <span key={i} className="chat-at">
-                    @{t.name}
-                  </span>
-                ) : (
-                  <Link key={i} to={t.path} className="chat-event" title={`前往「${t.name}」`} onMouseDown={keep}>
-                    <CalendarDays size={13} /> {t.name}
-                  </Link>
-                ),
-              )}
+              <StreetChatBody body={l.body} />
             </span>
             {open && (admin || l.user_id === me) && (
               <button className="icon-btn" aria-label="收回這則訊息" title="收回" onMouseDown={keep} onClick={() => void remove(l.id)}>

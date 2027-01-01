@@ -8,6 +8,8 @@ import { formatDateTime, shortDate } from '../lib/date'
 import { releases } from '../lib/changelog'
 import { usePublicWorks } from '../lib/works'
 import { useYoutube, viewCount } from '../lib/youtube'
+import MentionText from './MentionText'
+import { plainText } from '../lib/markdown'
 
 interface Item {
   key: string
@@ -19,7 +21,7 @@ interface Item {
   to: string
 }
 
-const plain = (s: string | null | undefined) => (s ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
+const plain = (s: string | null | undefined) => plainText((s ?? '').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim()
 const safe = (url: string) => /^https:\/\//.test(url)
 
 function Row({ item }: { item: Item }) {
@@ -188,7 +190,7 @@ export default function StreetSpotPanel({ spot, onEdit, onClose }: { spot: Stree
           {spot.nsfw ? '這是 Discord 上的 18+ 頻道，未滿 18 歲請勿進入。' : '這個頻道有權限限制，沒有身分組的人點過去會看不到。'}
         </p>
       )}
-      {spot.intro && <p className="spot-intro">{spot.intro}</p>}
+      {spot.intro && <MentionText className="spot-intro" text={spot.intro} onTagClick={null} />}
       {spot.links.length > 0 && (
         <section className="spot-feed">
           <h3>精選</h3>

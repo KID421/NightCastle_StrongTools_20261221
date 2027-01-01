@@ -4,6 +4,7 @@ import Drawer from './Drawer'
 import StoredImg from './StoredImg'
 import { platformOf } from '../lib/works'
 import type { Floor } from '../lib/streetFloors'
+import MentionText from './MentionText'
 
 /** 樓層的內容：遊戲宣傳、連結與介紹 */
 export default function StreetFloorPanel({
@@ -78,12 +79,12 @@ export default function StreetFloorPanel({
     >
       {floor.hidden && <p className="spot-lock">這一層被管理員收起來了，只有主人和管理員看得到。</p>}
       {game === null && links}
-      {floor.intro && <p className="spot-intro">{floor.intro}</p>}
+      {floor.intro && <MentionText className="spot-intro" text={floor.intro} onTagClick={null} />}
       {games.map((g, i) => (
         <article key={i} className="floor-game">
           {g.image && <StoredImg path={g.image} alt={g.title} />}
           <h3>{g.title}</h3>
-          {g.text && <p>{g.text}</p>}
+          <MentionText text={g.text} onTagClick={null} />
           {g.url && (
             <a className="btn" href={g.url} target="_blank" rel="noreferrer noopener nofollow">
               <ExternalLink size={15} /> {platformOf(g.url) ? `到 ${platformOf(g.url)} 看` : '前往遊戲'}

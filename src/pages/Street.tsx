@@ -38,6 +38,7 @@ import { HudTop, StreetHud, useMedia } from '../components/StreetTouch'
 import type { RoomView } from '../lib/streetRoom'
 import { LOBBY } from '../lib/streetWorld'
 import { createStreet, parseMove, COMBO_MS, EMOTES, FEAST_COMBO, STAR_TOTAL, type Decor, type Dir, type Person, type Place, type Street as Game } from '../lib/street'
+import { plainText } from '../lib/markdown'
 
 const PetChat = lazy(() => import('../components/pet/PetChat'))
 const StreetAvatarDialog = lazy(() => import('../components/StreetAvatarDialog'))
@@ -711,7 +712,7 @@ export default function Street() {
             <p className="street-note">
               <VolumeX size={15} /> 你被管理員禁聲
               {myMute.until ? `到 ${formatDateTime(myMute.until)}` : '，直到管理員解除'}，暫時不能聊天、播語音和發表情。
-              {myMute.reason && `原因：${myMute.reason}`}
+              {myMute.reason && `原因：${plainText(myMute.reason)}`}
             </p>
           )}
           {!live && next && !noteClosed && (

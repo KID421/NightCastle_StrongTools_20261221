@@ -7,6 +7,8 @@ import { useUI } from '../lib/ui'
 import CoverPicker from './CoverPicker'
 import Drawer from './Drawer'
 import ReceiptsField from './ReceiptsField'
+import MentionText from './MentionText'
+import MdPreview from './MdPreview'
 
 const OTHER = 'other'
 
@@ -153,10 +155,10 @@ export default function WorkForm({
     >
       <div className="work-form">
         {work?.status === 'rejected' && work.review_note && (
-          <p className="work-note">
+          <div className="work-note">
             <strong>需要修改：</strong>
-            {work.review_note}
-          </p>
+            <MentionText text={work.review_note} onTagClick={null} />
+          </div>
         )}
         {work?.status === 'approved' && !isAdmin && (
           <p className="work-note">這件作品已經上架。修改後會先從作品牆與官網拿下，重新審核通過才會再出現。</p>
@@ -279,6 +281,7 @@ export default function WorkForm({
             placeholder="玩法、操作方式、製作過程的故事"
             onChange={(e) => set({ description: e.target.value })}
           />
+          <MdPreview text={f.description} />
         </label>
         <ReceiptsField
           txnId={folder}

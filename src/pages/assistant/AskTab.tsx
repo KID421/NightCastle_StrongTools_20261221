@@ -15,6 +15,7 @@ import { supabase } from '../../lib/supabase'
 import { useUI } from '../../lib/ui'
 import AiUsageBar from './AiUsageBar'
 import AnswerText from './AnswerText'
+import MentionText from '../../components/MentionText'
 
 const examples = ['你可以回答哪些問題？', '最近有什麼活動？', '要怎麼加入夜城 Discord？']
 
@@ -115,7 +116,7 @@ export default function AskTab({ admin }: { admin: boolean }) {
         )}
         {list.map((q) => (
           <div key={q.id} className="ai-turn">
-            <p className="ai-q">{q.question}</p>
+            <MentionText className="ai-q" text={q.question} onTagClick={null} />
             <div className="ai-a">
               <AnswerText text={q.answer ?? ''} />
               <div className="ai-meta">
@@ -133,7 +134,7 @@ export default function AskTab({ admin }: { admin: boolean }) {
         ))}
         {asking && (
           <div className="ai-turn">
-            <p className="ai-q">{asking}</p>
+            <MentionText className="ai-q" text={asking} onTagClick={null} />
             <div className="ai-a ai-thinking" role="status" aria-label="正在找答案">
               <i />
               <i />

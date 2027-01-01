@@ -23,6 +23,7 @@ import { removeReceipts } from '../lib/receipts'
 import AccountsTab from './ledger/AccountsTab'
 import AdvancesTab from './ledger/AdvancesTab'
 import AuditTab from './ledger/AuditTab'
+import MentionText from '../components/MentionText'
 
 // 圖表色（深色模式驗證過的類別色：1 藍、2 橘）
 const C_INCOME = '#338ced'
@@ -403,7 +404,7 @@ export default function Ledger() {
                     </td>
                     <td>{r.project ?? <span className="muted">—</span>}</td>
                     <td className="muted ellipsis">
-                      {r.payment_method && <span className="tag">{r.payment_method}</span>} {r.note}
+                      {r.payment_method && <span className="tag">{r.payment_method}</span>} <MentionText inline text={r.note} onTagClick={null} />
                     </td>
                     <td>
                       {r.paid_by ? (

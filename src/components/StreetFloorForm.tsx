@@ -4,6 +4,7 @@ import CoverPicker from './CoverPicker'
 import { cleanUrl } from '../lib/works'
 import { MAX_GAMES, MAX_LINES, MAX_LINKS, npcLooks, propNames, themeNames, type Floor, type FloorDraft, type FloorGame } from '../lib/streetFloors'
 import type { ThemeKey } from '../lib/streetRoom'
+import MdPreview from './MdPreview'
 
 const https = (url: string, label: string) => {
   const u = cleanUrl(url, label)
@@ -88,6 +89,7 @@ export default function StreetFloorForm({
         <label>
           介紹
           <textarea rows={2} value={f.intro} maxLength={500} onChange={(e) => set('intro', e.target.value)} />
+          <MdPreview text={f.intro} />
         </label>
         <div className="spot-form-row">
           {['左邊的擺設', '右邊的擺設'].map((label, i) => (
@@ -117,6 +119,7 @@ export default function StreetFloorForm({
                   </button>
                 </div>
                 <textarea aria-label="遊戲介紹" placeholder="一兩句介紹" rows={2} value={g.text} maxLength={300} onChange={(e) => setGame(i, { text: e.target.value })} />
+                <MdPreview text={g.text} />
                 <input aria-label="遊戲連結" placeholder="https://…（itch.io、Steam…）" value={g.url} maxLength={300} onChange={(e) => setGame(i, { url: e.target.value })} />
               </div>
             </div>

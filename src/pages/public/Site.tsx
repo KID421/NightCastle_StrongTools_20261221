@@ -29,6 +29,7 @@ import EventPhotos from '../../components/EventPhotos'
 import EventPlace from '../../components/EventPlace'
 import ShareButton from '../../components/ShareButton'
 import { shareSiteEventUrl, shareText } from '../../lib/share'
+import MentionText from '../../components/MentionText'
 
 /** 官網共用外框：品牌、導覽、夥伴登入、頁尾 */
 export function SiteShell({
@@ -241,7 +242,7 @@ export function SiteEventPage() {
           </span>
           <EventPlace location={p.location} url={p.location_url} size={15} />
         </div>
-        {p.summary && <p className="site-lead">{p.summary}</p>}
+        {p.summary && <MentionText className="site-lead" text={p.summary} onTagClick={null} />}
         <div className="site-actions">
           {p.reg_slug && (
             <Link className="site-btn" to={`/e/${p.reg_slug}`}>
@@ -273,7 +274,7 @@ export function SiteEventPage() {
                     {g.team}
                   </small>
                   <strong>{g.title || g.team}</strong>
-                  {g.description && <p>{g.description}</p>}
+                  <MentionText text={g.description} onTagClick={null} />
                   <div className="row-left wrap">
                     {g.play_url && (
                       <a className="site-btn small" href={g.play_url} target="_blank" rel="noreferrer noopener">

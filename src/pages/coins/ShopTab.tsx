@@ -4,6 +4,7 @@ import { coinText } from '../../lib/coins'
 import { useUI } from '../../lib/ui'
 import { shopKinds, type LookKind, type ShopItem, type ShopKind, type ShopOrder } from '../../lib/shop'
 import ItemPreview from './ItemPreview'
+import MentionText from '../../components/MentionText'
 
 export default function ShopTab({
   items,
@@ -70,7 +71,7 @@ export default function ShopTab({
                   <article key={i.id} className="shop-card">
                     <ItemPreview item={i} name={name} />
                     <strong>{i.name}</strong>
-                    {i.description && i.kind !== 'title' && <small className="muted">{i.description}</small>}
+                    {i.description && i.kind !== 'title' && <MentionText className="muted small-text" text={i.description} onTagClick={null} />}
                     {left !== null && left > 0 && <small className="muted">剩 {left} 份</small>}
                     <button
                       className={`shop-buy ${owned || limit || left === 0 || short ? 'ghost' : ''}`}
