@@ -8,8 +8,9 @@ import { starter } from './streetDoll'
 import { drawSprite } from './streetSprites'
 import {
   ARCH, BACK, BANYAN, BAZAAR, bikes, cats, CHAT, FAR, FOUNTAIN, FRONT, houses, inNeon, MID, midBeds, midBikes, midCats, midSeats, midTrees, neonCrates, neonGrills, neonPads, NEWS, parkBeds, parkSeats,
-  PAVILION, PINNED, PLAZA, planters, QUAY, rails, roofThings, sakuras, seats, STEP_HALF, steps, TOWER, TRACK, tubs, walkers,
+  PAVILION, PINNED, PLAZA, planters, QUAY, rails, RIDGE, roofThings, sakuras, seats, STEP_HALF, steps, TOWER, TRACK, tubs, walkers,
 } from './streetNeon'
+import { fireworks, flock, goldYear, isNewYear } from './streetNewYear'
 import * as art from './streetNeonPaint'
 import * as model from './streetNeonModels'
 
@@ -42,7 +43,7 @@ function flecks(count: number, r: () => number, time: { value: number }, at: THR
   return m
 }
 
-export function buildNeon(scene: THREE.Object3D, { list, setNight }: ReturnType<typeof createMaterials>, time: { value: number }): Town {
+export function buildNeon(scene: THREE.Object3D, { list, setNight }: ReturnType<typeof createMaterials>, time: { value: number }, camera: { up: number; back: number }): Town {
   const group = new THREE.Group()
   scene.add(group)
   setNight(1)
@@ -219,6 +220,8 @@ export function buildNeon(scene: THREE.Object3D, { list, setNight }: ReturnType<
   const ck = new Kit()
   ck.at(ARCH.x, 0, ARCH.z, () => model.gateTop(ck))
   ck.box('flat', ARCH.x, ARCH.top + 8, ARCH.z + 30, 200, 62, 6, '#3d0d18')
+  // 屋脊後面的「2027」
+  if (isNewYear()) ck.at(ARCH.x, ARCH.top + 150, ARCH.z + RIDGE.z - 12, () => goldYear(ck, 8))
   ck.build(list, crown)
   crown.add(label(art.gateSign(), ARCH.x, ARCH.top + 39, ARCH.z + 34, 196, 58))
   group.add(crown)
@@ -368,8 +371,34 @@ export function buildNeon(scene: THREE.Object3D, { list, setNight }: ReturnType<
   rain.renderOrder = splash.renderOrder = 6
   group.add(rain, splash)
 
+  // ---------- 新年：天上的煙火、排隊散步的小羊 ----------
+  const makeDecor = createDecors(list)
+  const show = isNewYear() ? fireworks(group, camera, MID.shop + 46, MID.y + 8, phone) : null
+  const strollers = show
+    ? flock.codes.map((code, i) => {
+        const it = makeDecor(`${code}-stroll`)!
+        it.group.scale.setScalar(i ? 0.72 : 0.95) // 羊媽媽帶著小羊
+        it.group.traverse((o) => (o.castShadow = false))
+        group.add(it.group)
+        return it
+      })
+    : []
+  const herd = (now: number) => {
+    const long = flock.to - flock.from
+    strollers.forEach((it, i) => {
+      const gone = (now / 1000) * flock.speed + 620 - i * flock.gap
+      const lap = ((gone % (long * 2)) + long * 2) % (long * 2)
+      const right = lap < long
+      it.group.position.set(flock.from + (right ? lap : long * 2 - lap), 0, flock.z)
+      // 走到底時慢慢轉身
+      const turn = Math.min(1, (right ? lap : lap - long) / 40)
+      it.group.rotation.y = (right ? 1 : -1) * (turn * 2 - 1) * 1.15
+      it.update(now, 1e6)
+    })
+  }
+
   return {
-    makeDecor: createDecors(list),
+    makeDecor,
     room: (view) => buildRoom(scene, list, view),
     move(now, _dt, me, eye) {
       // 進大樓之後整條街都不用畫
@@ -383,6 +412,7 @@ export function buildNeon(scene: THREE.Object3D, { list, setNight }: ReturnType<
         passers.material.uniforms.map.value.dispose()
         passers.material.uniforms.map.value = crowd()
       }
+      if (inNeon(me.x)) herd(now)
       marker.position.y = 126 + Math.sin(now / 520) * 4
       crown.visible = !(me.z < ARCH.z - 58 && me.z > BACK && Math.abs(me.x - ARCH.x) < ARCH.alley)
       const inside = me.z < BAZAAR.arch - 20 && me.z > BACK && Math.abs(me.x - BAZAAR.x) < BAZAAR.half
@@ -390,6 +420,7 @@ export function buildNeon(scene: THREE.Object3D, { list, setNight }: ReturnType<
       // 有人往大門裡走時，圖釘變淡，不擋住自己
       const behind = me.z < marker.position.z && Math.abs(me.x - PLAZA.x) < 90
       marker.material.opacity += ((behind ? 0.18 : 1) - marker.material.opacity) * 0.12
+      return inNeon(me.x) && !!show?.move(now, eye)
     },
     setSky: (s) => setNight(s.night),
     setBoards: () => {},

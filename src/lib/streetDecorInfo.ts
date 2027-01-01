@@ -14,6 +14,7 @@ interface DecorInfo {
 }
 
 const pick = (list: string[]) => (r: number) => list[r % list.length]
+const SHEEP = ['咩～新年快樂！', '咩！2027 請多指教', '羊年要到了，喜氣羊羊～', '咩咩咩（毛很蓬，可以再摸一下）', '三羊開泰，遊戲大賣', '數到第幾隻羊你才要睡？', '咩～今年的 Bug 都被我吃掉了']
 
 export const decorInfo: Record<string, DecorInfo> = {
   lantern: {
@@ -72,6 +73,27 @@ export const decorInfo: Record<string, DecorInfo> = {
     bits: ['❤️', '🐾', '✨'],
     size: [32, 32, 64],
     say: pick(['喵～（瞇起眼睛）', '呼嚕呼嚕呼嚕……', '再摸一下就要收費了', '（翻肚，但這是陷阱）', '魚是我的，企鵝也是我的', '喵？你有預約嗎']),
+  },
+  sheep: {
+    verb: '🐑 摸摸小羊',
+    sound: 'baa',
+    bits: ['❤️', '✨', '🧧'],
+    size: [34, 36, 56],
+    say: pick(SHEEP),
+  },
+  'sheep-dark': {
+    verb: '🐑 摸摸小羊',
+    sound: 'baa',
+    bits: ['❤️', '✨', '🧧'],
+    size: [34, 36, 56],
+    say: pick(SHEEP),
+  },
+  kumquat: {
+    verb: '🍊 摘一顆金桔',
+    sound: 'leaf',
+    bits: ['🍊', '🧧', '✨'],
+    size: [32, 30, 76],
+    say: pick(['大吉大利！', '金桔到手，好運跟著走', '紅包是空的，祝福是滿的', '2027 平安順心', '新專案一路長紅']),
   },
   statue: {
     verb: '🌭 拜一拜銅像',

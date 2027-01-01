@@ -70,8 +70,8 @@ export interface Scene3D {
   /** 成員的裝飾；不認得的種類回傳 null */
   decor: (code: string, x: number, y: number, z: number) => DecorModel | null
   resize: (w: number, h: number) => void
-  /** me＝自己站的位置，走到大樓後面時大樓會收起樓上 */
-  render: (now: number, dt: number, me: { x: number; z: number }) => void
+  /** me＝自己站的位置，走到大樓後面時大樓會收起樓上。回傳這一格有沒有大煙火炸開 */
+  render: (now: number, dt: number, me: { x: number; z: number }) => boolean
   /** 現在的天色，疊在上層的光線用 */
   sky: () => Sky
   destroy: () => void
@@ -117,7 +117,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean, first: Map
   const build = () => {
     world = new THREE.Group()
     scene.add(world)
-    return key === 'neon' ? buildNeon(world, mats, time) : buildTown(world, mats, time, fog)
+    return key === 'neon' ? buildNeon(world, mats, time, { up: 34 + Math.sin(NEON_VIEW.pitch) * DIST * NEON_VIEW.zoom, back: Math.cos(NEON_VIEW.pitch) * DIST * NEON_VIEW.zoom }) : buildTown(world, mats, time, fog)
   }
   // 著色器先在背景編譯好再畫第一格，剛進來和換地圖時瀏覽器才不會卡住；最多等 5 秒
   let waiting: Set<THREE.Material> | null = null
@@ -537,7 +537,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean, first: Map
         skyFrom = now
         paintSky(indoor ? INDOOR : (maps[key].sky ?? skyAt()))
       }
-      town.move(calm ? 0 : now, calm ? 0 : Math.min(dt, 0.1), me, at)
+      const bang = town.move(calm ? 0 : now, calm ? 0 : Math.min(dt, 0.1), me, at)
       // 透視會讓畫面兩側的立牌往外倒，轉回來站直
       const tall = Math.cos(PITCH) / Math.cos(pitch)
       for (const m of cards) {
@@ -550,6 +550,7 @@ export function createScene(canvas: HTMLCanvasElement, calm: boolean, first: Map
         m.position.y = maps[key].stars[i][1] + (calm ? 0 : Math.sin(now / 350 + i) * 4)
       })
       if (warm(now)) renderer.render(scene, camera)
+      return bang === true
     },
     destroy() {
       for (const p of templates.values()) p.then(({ t }) => t.dispose(), () => {})

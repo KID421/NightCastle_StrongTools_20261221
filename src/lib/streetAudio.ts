@@ -4,7 +4,7 @@ import { inNeon, QUAY } from './streetNeon'
 import { skyAt } from './streetClock'
 import { mixer, silence } from './sounds'
 
-export type Sfx = 'stone' | 'wood' | 'metal' | 'jump' | 'land' | 'star' | 'eat' | 'chat' | 'open' | 'emote' | 'bell' | 'leaf' | 'meow' | 'arcade' | 'gong' | 'penguin'
+export type Sfx = 'stone' | 'wood' | 'metal' | 'jump' | 'land' | 'star' | 'eat' | 'chat' | 'open' | 'emote' | 'bell' | 'leaf' | 'meow' | 'arcade' | 'gong' | 'penguin' | 'baa' | 'firework'
 
 // ---------- 音量 ----------
 export type Track = 'music' | 'sfx'
@@ -216,6 +216,40 @@ export function playSfx(c: Ctx, out: AudioNode, buf: AudioBuffer, kind: Sfx, at:
       o.start(at)
       return o.stop(at + 0.52)
     }
+    case 'baa': {
+      // 抖抖的「咩～」
+      const o = c.createOscillator()
+      const shake = c.createOscillator()
+      const deep = c.createGain()
+      const f = c.createBiquadFilter()
+      const g = c.createGain()
+      o.type = 'sawtooth'
+      o.frequency.setValueAtTime(390 * vary, at)
+      o.frequency.linearRampToValueAtTime(330 * vary, at + 0.6)
+      shake.frequency.value = 13
+      deep.gain.value = 24
+      shake.connect(deep).connect(o.frequency)
+      f.type = 'bandpass'
+      f.Q.value = 1.8
+      f.frequency.setValueAtTime(700, at)
+      f.frequency.linearRampToValueAtTime(1500, at + 0.12)
+      g.gain.setValueAtTime(0, at)
+      g.gain.linearRampToValueAtTime(0.2, at + 0.06)
+      g.gain.setValueAtTime(0.2, at + 0.4)
+      g.gain.linearRampToValueAtTime(0, at + 0.66)
+      o.connect(f).connect(g).connect(out)
+      for (const s of [o, shake]) {
+        s.start(at)
+        s.stop(at + 0.7)
+      }
+      return
+    }
+    case 'firework':
+      // 遠遠的一聲悶響，接著劈啪作響
+      note(c, out, at, 62, 0.7, 0.2, 'sine')
+      hiss(c, out, buf, at, 0.6, 0.12, 320, 0.7, 'lowpass')
+      for (let i = 0; i < 12; i++) hiss(c, out, buf, at + 0.25 + Math.random() * 1.1, 0.05, 0.022, 3600 + Math.random() * 2600, 1.4)
+      return
     case 'arcade':
       return [72, 76, 79, 84, 79, 84, 88].forEach((p, i) => note(c, out, at + i * 0.075, hz(p), 0.09, 0.05, 'square'))
     case 'gong':

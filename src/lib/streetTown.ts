@@ -10,6 +10,7 @@ import { buildHomes } from './streetHomes'
 import { noticeBoards, zonePoles, type Board } from './streetYards'
 import { CITY_GATE, homes, MARKET } from './streetZones'
 import type { Sky } from './streetClock'
+import { goldYear, isNewYear } from './streetNewYear'
 
 /** 夜城街道：未來的臺灣。騎樓店面、鐵窗、廟、捷運與霓虹招牌，全部由程式產生，沒有外部模型 */
 
@@ -760,8 +761,8 @@ export interface Town {
   /** 蓋一間大樓裡的房間，回傳收掉它的方法 */
   room: (view: RoomView) => () => void
   makeDecor: (code: string) => DecorModel | null
-  /** 每一格呼叫：大樓的動物、捷運、飛行車；at 是自己站的位置，eye 是鏡頭看著的位置 */
-  move: (now: number, dt: number, at: { x: number; z: number }, eye: THREE.Vector3) => void
+  /** 每一格呼叫：大樓的動物、捷運、飛行車；at 是自己站的位置，eye 是鏡頭看著的位置。有大煙火炸開時回傳 true */
+  move: (now: number, dt: number, at: { x: number; z: number }, eye: THREE.Vector3) => boolean | void
   setSky: (sky: Sky) => void
   /** 蓋佈告欄與各區的招牌；重蓋時先拆掉舊的 */
   setBoards: (list: Board[]) => void
@@ -868,6 +869,7 @@ export function buildTown(scene: THREE.Object3D, { list, map, setNight }: Return
     m.rotation.x = -Math.PI / 2
     m.position.set(x, y, z)
   }, lights)
+  if (isNewYear()) k.at(WALL.logo, 0, WALL.z + 44, () => goldYear(k, 7))
   k.build(list, scene)
 
   // 地面最後做，才知道哪裡有燈
