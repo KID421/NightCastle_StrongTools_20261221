@@ -22,6 +22,7 @@ import {
 import { supabase, type AppNotification } from '../lib/supabase'
 import { useRealtime } from '../lib/realtime'
 import { usePopover } from '../lib/popover'
+import { plainText } from '../lib/markdown'
 
 const kinds: Record<string, { icon: LucideIcon; color: string }> = {
   todo_assigned: { icon: ClipboardList, color: '#f2a93b' },
@@ -69,7 +70,7 @@ export function useNotifications(userId: string | undefined) {
     if (lastId.current !== null && newest !== null && newest > lastId.current && document.hidden) {
       for (const n of rows.filter((r) => r.id > lastId.current! && !r.read_at).slice(0, 3)) {
         if ('Notification' in window && Notification.permission === 'granted') {
-          new Notification(n.title, { body: n.body ?? undefined, icon: './icons/icon-192.png', tag: `nc-${n.id}` })
+          new Notification(n.title, { body: plainText(n.body) || undefined, icon: './icons/icon-192.png', tag: `nc-${n.id}` })
         }
       }
     }
@@ -167,7 +168,7 @@ export default function NotificationBell({ state }: { state: NotificationsState 
                   </span>
                   <span className="notif-text">
                     <span className="notif-title">{n.title}</span>
-                    {n.body && <span className="notif-body">{n.body}</span>}
+                    {n.body && <span className="notif-body">{plainText(n.body)}</span>}
                     <small className="muted">{timeAgo(n.created_at)}</small>
                   </span>
                   {!n.read_at && <span className="notif-dot" aria-label="未讀" />}

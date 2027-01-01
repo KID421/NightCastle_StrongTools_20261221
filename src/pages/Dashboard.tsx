@@ -11,6 +11,7 @@ import { useUI } from '../lib/ui'
 import { accountBalances, outstandingByMember, useFinance } from '../lib/finance'
 import NewsStrip from '../components/posts/NewsStrip'
 import StreetEventBoard from '../components/StreetEventBoard'
+import { plainText } from '../lib/markdown'
 
 const weekdays = ['日', '一', '二', '三', '四', '五', '六']
 
@@ -225,7 +226,7 @@ export default function Dashboard() {
             {monthTxns.slice(0, 6).map((r) => (
               <li key={r.id}>
                 <span className={`tag ${r.kind}`}>{r.category}</span>
-                <span className="muted ellipsis">{r.project ?? r.note ?? ''}</span>
+                <span className="muted ellipsis">{r.project ?? plainText(r.note)}</span>
                 <span style={{ flex: 1 }} />
                 <span className={r.kind === 'income' ? 'pos' : 'neg'}>
                   {r.kind === 'income' ? '+' : '−'}

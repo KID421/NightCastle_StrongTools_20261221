@@ -4,6 +4,8 @@ import { formatDateTime, twd } from '../lib/date'
 import { itemLabel, loadMealMenu, mealBill, menuSections, orderTotal, placeMealOrder, type MealMenu } from '../lib/meals'
 import { useUI } from '../lib/ui'
 import Drawer from './Drawer'
+import MentionText from './MentionText'
+import MdPreview from './MdPreview'
 
 /** 「我的報名」裡的點餐：自己點了什麼、多少錢，按鈕打開菜單。活動沒有點餐時不顯示 */
 export default function MealOrder({ token, paid }: { token: string; paid: number }) {
@@ -217,7 +219,7 @@ export function MealDrawer({
       {!menu && (error ? <p className="error">{error}</p> : <div className="skeleton" style={{ height: 240 }} />)}
       {menu && (
         <>
-          {menu.note && <p className="meal-note">{menu.note}</p>}
+          {menu.note && <MentionText className="meal-note" text={menu.note} onTagClick={null} />}
           {planned > 0 && (
             <section className="meal-section">
               <h3>
@@ -279,6 +281,7 @@ export function MealDrawer({
           <label className="meal-section">
             <h3>備註</h3>
             <textarea rows={2} maxLength={200} placeholder="例如：不要辣、對蝦過敏" value={note} onChange={(e) => setNote(e.target.value)} />
+            <MdPreview text={note} />
           </label>
         </>
       )}

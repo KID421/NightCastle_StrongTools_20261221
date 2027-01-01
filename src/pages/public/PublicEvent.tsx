@@ -16,6 +16,8 @@ import EventPhotos from '../../components/EventPhotos'
 import EventPlace from '../../components/EventPlace'
 import ShareButton from '../../components/ShareButton'
 import { shareEventUrl, shareText } from '../../lib/share'
+import MentionText from '../../components/MentionText'
+import MdPreview from '../../components/MdPreview'
 
 interface PublicTicket {
   id: string
@@ -270,7 +272,7 @@ export default function PublicEvent() {
       </div>
 
       <div className="public-body">
-        {ev.intro && <div className="public-intro">{ev.intro}</div>}
+        {ev.intro && <MentionText className="public-intro" text={ev.intro} onTagClick={null} />}
         <EventPhotos photos={ev.photos} />
 
         {ev.open && !authLoading && !session && (
@@ -336,7 +338,7 @@ export default function PublicEvent() {
                     />
                     <div className="ticket-option-text">
                       <strong>{t.name}</strong>
-                      {t.description && <small className="muted">{t.description}</small>}
+                      {t.description && <MentionText className="muted small-text" text={t.description} onTagClick={null} />}
                       {t.on_sale !== false && t.sale_ends_at && (
                         <small className="warn-text">販售到 {fmt(t.sale_ends_at)}</small>
                       )}
@@ -405,6 +407,7 @@ export default function PublicEvent() {
                       value={form.note}
                       onChange={(e) => set('note', e.target.value)}
                     />
+                    <MdPreview text={form.note} />
                   </label>
                 </div>
                 {discordName && (
@@ -433,12 +436,15 @@ export default function PublicEvent() {
                               ))}
                             </select>
                           ) : q.type === 'textarea' ? (
-                            <textarea
-                              rows={3}
-                              maxLength={500}
-                              value={answers[q.id] ?? ''}
-                              onChange={(e) => setAnswers((a) => ({ ...a, [q.id]: e.target.value }))}
-                            />
+                            <>
+                              <textarea
+                                rows={3}
+                                maxLength={500}
+                                value={answers[q.id] ?? ''}
+                                onChange={(e) => setAnswers((a) => ({ ...a, [q.id]: e.target.value }))}
+                              />
+                              <MdPreview text={answers[q.id] ?? ''} />
+                            </>
                           ) : (
                             <input
                               maxLength={200}
@@ -512,7 +518,7 @@ export default function PublicEvent() {
                 {ev.refund_policy && (
                   <div className="refund-policy">
                     <strong>退費規定</strong>
-                    <p>{ev.refund_policy}</p>
+                    <MentionText text={ev.refund_policy} onTagClick={null} />
                     <label className="check">
                       <input type="checkbox" checked={agreeRefund} onChange={(e) => setAgreeRefund(e.target.checked)} />
                       我已閱讀並同意退費規定

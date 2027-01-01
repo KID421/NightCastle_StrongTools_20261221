@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { supabase, type DiscordEvent } from '../lib/supabase'
 import { formatDateTime } from '../lib/date'
 import { useUI } from '../lib/ui'
+import MentionText from './MentionText'
 
 const kinds = { stage: '舞台', voice: '語音頻道', external: '' }
 
@@ -50,7 +51,7 @@ export default function DiscordEventDialog({
             <Users size={15} /> {e.interested} 人有興趣
           </span>
         </div>
-        {e.description && <p className="dc-desc">{e.description}</p>}
+        {e.description && <MentionText className="dc-desc" text={e.description} onTagClick={null} />}
         {profile?.role === 'admin' &&
           (e.private ? (
             <p className="muted small-text">這個活動辦在非公開頻道，官網不會顯示。</p>

@@ -7,6 +7,7 @@ import ReceiptsField from './ReceiptsField'
 import { removeReceipts } from '../lib/receipts'
 import { resolveProjectId, useProjects } from '../lib/projects'
 import { RecordHistory } from '../pages/ledger/AuditTab'
+import MdPreview from './MdPreview'
 
 const defaultCategories = {
   expense: ['場地', '餐飲', '交通', '住宿', '器材', '獎品', '行銷', '雜支'],
@@ -279,6 +280,7 @@ export default function TxnDrawer({
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
+          <MdPreview text={note} />
         </fieldset>
         <ReceiptsField
           txnId={txnId}

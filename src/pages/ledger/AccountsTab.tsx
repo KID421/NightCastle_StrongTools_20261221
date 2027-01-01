@@ -18,6 +18,7 @@ import { twd, ymd } from '../../lib/date'
 import { useUI } from '../../lib/ui'
 import { useAuth } from '../../auth/AuthProvider'
 import Drawer from '../../components/Drawer'
+import MentionText from '../../components/MentionText'
 
 const kindIcon = { bank: Landmark, cash: Banknote, ewallet: Smartphone, other: Wallet }
 
@@ -215,7 +216,7 @@ export default function AccountsTab({ fin, members }: { fin: FinanceData; member
                 </td>
                 <td>
                   <div>{m.label}</div>
-                  {m.sub && <small className="muted">{m.sub}</small>}
+                  {m.sub && <MentionText inline className="muted small-text" text={m.sub} onTagClick={null} />}
                 </td>
                 <td className="muted" style={{ width: 160 }}>
                   {accName(m.account)}

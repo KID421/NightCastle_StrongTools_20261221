@@ -11,6 +11,8 @@ import Drawer from '../components/Drawer'
 import WorkBody from '../components/WorkBody'
 import WorkForm from '../components/WorkForm'
 import WorksGrid from '../components/WorksGrid'
+import MentionText from '../components/MentionText'
+import MdPreview from '../components/MdPreview'
 
 type Tab = 'wall' | 'mine' | 'review'
 type Item = WorkDetail & { row: Work }
@@ -285,13 +287,14 @@ function WorkDrawer({
         <label className="work-reason">
           要請作者修改什麼？（作者會看到）
           <textarea autoFocus rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+          <MdPreview text={note} />
         </label>
       )}
       {w.status === 'rejected' && w.review_note && (
-        <p className="work-note">
+        <div className="work-note">
           <strong>需要修改：</strong>
-          {w.review_note}
-        </p>
+          <MentionText text={w.review_note} onTagClick={null} />
+        </div>
       )}
       {item.event && (
         <small className="muted work-event">

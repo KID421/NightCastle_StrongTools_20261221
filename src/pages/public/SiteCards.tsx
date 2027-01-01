@@ -6,6 +6,8 @@ import type { announcements } from '../../lib/changelog'
 import { excerpt } from '../../lib/richtext'
 import { useAuth } from '../../auth/AuthProvider'
 import MemberLink from '../../components/MemberLink'
+import MentionText from '../../components/MentionText'
+import { plainText } from '../../lib/markdown'
 
 /* ---------- 資料型別（對應 0019 的公開函式） ---------- */
 export interface SiteEvent {
@@ -118,7 +120,7 @@ export function DiscordEventCard({ e }: { e: SiteDiscord['events'][number] }) {
           )}
         </small>
         <strong>{e.name}</strong>
-        {e.description && <p className="site-clamp">{e.description}</p>}
+        {e.description && <p className="site-clamp">{plainText(e.description)}</p>}
         <span className="site-card-cta">
           到 Discord 查看{e.interested > 0 && `（${e.interested} 人有興趣）`} <ArrowRight size={14} />
         </span>
@@ -150,7 +152,7 @@ export function EventCard({ e, url, past }: { e: SiteEvent; url?: string; past?:
           )}
         </small>
         <strong>{e.name}</strong>
-        {e.summary && <p>{e.summary}</p>}
+        {e.summary && <p>{plainText(e.summary)}</p>}
         <span className="site-card-cta">
           {past ? (e.posts ? `${e.posts} 篇回顧` : '看活動') : e.reg_slug ? '報名中' : '了解更多'}{' '}
           <ArrowRight size={14} />
@@ -198,12 +200,12 @@ export function PollCard({ p }: { p: SitePoll }) {
           {p.open && p.closes_at && ` · ${fmtTime(p.closes_at)} 截止`}
         </small>
         <strong>{p.title}</strong>
-        {p.description && <p className="site-clamp">{p.description}</p>}
+        {p.description && <MentionText className="site-clamp" text={p.description} onTagClick={null} />}
         <ul className="site-poll">
           {p.options.map((o, i) => (
             <li key={i} className={!p.open && o.count === max ? 'win' : ''}>
               {o.count !== null && <span className="site-poll-fill" style={{ width: `${(o.count / max) * 100}%` }} />}
-              <span>{o.label}</span>
+              <MentionText inline text={o.label} onTagClick={null} />
               {o.count !== null && (
                 <span className="site-poll-count">
                   {o.count} 票 <small>{p.total ? Math.round((o.count / p.total) * 100) : 0}%</small>
@@ -240,7 +242,7 @@ export function SurveyCard({ s, url }: { s: SiteSurvey; url?: string }) {
           {s.closes_at && ` · ${fmtTime(s.closes_at)} 截止`}
         </small>
         <strong>{s.title}</strong>
-        {s.description && <p className="site-clamp">{s.description}</p>}
+        {s.description && <p className="site-clamp">{plainText(s.description)}</p>}
         <span className="site-card-cta">
           {s.audience === 'community' && guestLimited ? (
             '目前沒有開放填寫'

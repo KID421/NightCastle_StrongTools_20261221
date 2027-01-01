@@ -34,7 +34,7 @@ import { countRegs, regCountNote } from '../../lib/regCount'
 import RegMeter from '../../components/RegMeter'
 import { useRealtime } from '../../lib/realtime'
 import { twd } from '../../lib/date'
-import { plainText } from '../../lib/mentions'
+import { plainText } from '../../lib/markdown'
 import { useUI } from '../../lib/ui'
 import Drawer from '../../components/Drawer'
 import CheckInScanner from '../../components/CheckInScanner'
@@ -45,6 +45,7 @@ import RegEdit from './RegEdit'
 import RegNote from './RegNote'
 import RegPayment from './RegPayment'
 import TransferProofs from './TransferProofs'
+import MdPreview from '../../components/MdPreview'
 
 type Filter = 'valid' | 'pending' | 'waitlist' | 'checked' | 'refund' | 'all'
 
@@ -475,6 +476,7 @@ export default function RegistrationTab({
             value={intro}
             onChange={(e) => setIntro(e.target.value)}
           />
+          <MdPreview text={intro} />
           <span className="prop-label">重要資訊（顯示在報名者的「我的報名」和票券，一行一項）</span>
           <textarea
             rows={4}
@@ -482,6 +484,7 @@ export default function RegistrationTab({
             value={notice}
             onChange={(e) => setNotice(e.target.value)}
           />
+          <MdPreview text={notice} />
           <div className="settings-row">
             <div className="settings-text">
               <strong>額滿後開放候補</strong>
@@ -554,6 +557,7 @@ export default function RegistrationTab({
             value={refundPolicy}
             onChange={(e) => setRefundPolicy(e.target.value)}
           />
+          <MdPreview text={refundPolicy} />
           <div className="row-left wrap">
             <button onClick={saveSettings} disabled={!dirty}>
               儲存報名設定
@@ -856,11 +860,11 @@ export default function RegistrationTab({
                 <DiscordLink key={openReg.id} reg={openReg} />
               </dd>
               <dt>報名者備註</dt>
-              <dd className="pre">{openReg.note ?? '—'}</dd>
+              <dd>{openReg.note ? <MentionText text={openReg.note} onTagClick={null} /> : '—'}</dd>
               {(project.reg_questions ?? []).map((q) => (
                 <Fragment key={q.id}>
                   <dt>{q.label}</dt>
-                  <dd className="pre">{openReg.answers?.[q.id] ?? '—'}</dd>
+                  <dd>{openReg.answers?.[q.id] ? <MentionText text={openReg.answers[q.id]} onTagClick={null} /> : '—'}</dd>
                 </Fragment>
               ))}
               {openReg.discount_code && (
@@ -1105,6 +1109,7 @@ function TicketDrawer({
         value={desc}
         onChange={(e) => setDesc(e.target.value)}
       />
+      <MdPreview text={desc} />
       {error && <p className="error">{error}</p>}
     </Drawer>
   )

@@ -13,6 +13,7 @@ import EventPhotosField from './EventPhotosField'
 import { isStaticPhoto } from '../lib/eventPhotos'
 import { PHOTO_BUCKET, removeReceipts } from '../lib/receipts'
 import { projectLeads } from '../lib/todo'
+import MdPreview from './MdPreview'
 
 interface LineDraft {
   id?: string
@@ -350,6 +351,7 @@ export default function ProjectDrawer({
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
             />
+            <MdPreview text={summary} />
             <span className="prop-label">封面</span>
             <CoverPicker value={cover} folder={`${id}/cover`} onChange={setCover} />
           </>

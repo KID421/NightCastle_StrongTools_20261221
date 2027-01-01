@@ -5,8 +5,9 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../auth/AuthProvider'
 import MentionText from '../../components/MentionText'
 import StoredImg from '../../components/StoredImg'
-import { plainText } from '../../lib/mentions'
+import { plainText } from '../../lib/markdown'
 import { scaleValues, type Answer, type Question } from '../../lib/surveys'
+import MdPreview from '../../components/MdPreview'
 
 interface FormData {
   state: 'open' | 'closed' | 'done' | 'draft' | 'login' | 'forbidden'
@@ -380,12 +381,15 @@ function AnswerInput({
   }
   if (q.type === 'long') {
     return (
-      <textarea
-        rows={4}
-        maxLength={5000}
-        value={typeof value === 'string' ? value : ''}
-        onChange={(e) => onChange(e.target.value)}
-      />
+      <>
+        <textarea
+          rows={4}
+          maxLength={5000}
+          value={typeof value === 'string' ? value : ''}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <MdPreview text={typeof value === 'string' ? value : ''} />
+      </>
     )
   }
   if (q.type === 'number') {

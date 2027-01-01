@@ -4,6 +4,7 @@ import { formatDateTime } from '../lib/date'
 import { useMembers } from '../lib/members'
 import type { StreetMute } from '../lib/streetMutes'
 import { useUI } from '../lib/ui'
+import { plainText } from '../lib/markdown'
 
 const lengths = [
   { minutes: 10, label: '10 分鐘' },
@@ -121,7 +122,7 @@ export default function StreetMuteDialog({
                   {m.name ?? '未命名'}
                   <small className="muted">
                     {m.until ? `到 ${formatDateTime(m.until)}` : '直到解除'}
-                    {m.reason && `・${m.reason}`}
+                    {m.reason && `・${plainText(m.reason)}`}
                   </small>
                 </div>
                 <button

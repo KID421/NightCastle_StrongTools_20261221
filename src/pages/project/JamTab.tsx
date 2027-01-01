@@ -22,6 +22,8 @@ import { useUI } from '../../lib/ui'
 import Drawer from '../../components/Drawer'
 import MemberPicker, { AvatarStack } from '../../components/MemberPicker'
 import CoverPicker from '../../components/CoverPicker'
+import MentionText from '../../components/MentionText'
+import MdPreview from '../../components/MdPreview'
 
 const toLocalInput = (iso: string | null | undefined) => {
   if (!iso) return ''
@@ -402,7 +404,7 @@ function TeamCard({
             {[...people.map((p) => p.display_name), team.guests].filter(Boolean).join('、') || '還沒有隊員'}
           </small>
         </div>
-        {team.description && <p className="team-desc">{team.description}</p>}
+        {team.description && <MentionText className="team-desc" text={team.description} onTagClick={null} />}
         <div className="row-left wrap">
           {team.play_url && (
             <a className="ghost small button-like" href={team.play_url} target="_blank" rel="noreferrer">
@@ -608,6 +610,7 @@ function TeamDrawer({
         value={desc}
         onChange={(e) => setDesc(e.target.value)}
       />
+      <MdPreview text={desc} />
       <span className="prop-label">作品截圖</span>
       <CoverPicker value={cover} folder={`${projectId}/jam/${id}`} onChange={setCover} label="上傳截圖" />
       {error && <p className="error">{error}</p>}
@@ -689,6 +692,7 @@ function JudgeDrawer({
       </div>
       <span className="prop-label">講評（選填，夥伴都看得到）</span>
       <textarea rows={4} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} />
+      <MdPreview text={comment} />
       {error && <p className="error">{error}</p>}
     </Drawer>
   )

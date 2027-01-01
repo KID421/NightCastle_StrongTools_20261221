@@ -8,6 +8,7 @@ import { shopKinds, type QuestSettings, type ShopItem, type ShopKind, type ShopO
 import Avatar from '../../components/Avatar'
 import CoverPicker from '../../components/CoverPicker'
 import Drawer from '../../components/Drawer'
+import MdPreview from '../../components/MdPreview'
 
 type Pending = ShopOrder & { buyer: Profile | null }
 
@@ -259,6 +260,7 @@ function ItemDrawer({ item, onClose, onSaved }: { item: Partial<ShopItem>; onClo
         value={description}
         onChange={(e) => setDescription(e.target.value)}
       />
+      <MdPreview text={description} />
       {item.id && item.sold ? <p className="muted small-text">已換出 {item.sold} 份，總數量包含已換出的。</p> : null}
       {error && <p className="error">{error}</p>}
     </Drawer>

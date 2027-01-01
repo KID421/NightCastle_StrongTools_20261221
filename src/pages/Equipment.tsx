@@ -20,6 +20,9 @@ import { useAuth } from '../auth/AuthProvider'
 import Avatar from '../components/Avatar'
 import Drawer from '../components/Drawer'
 import CoverPicker from '../components/CoverPicker'
+import MentionText from '../components/MentionText'
+import MdPreview from '../components/MdPreview'
+import { plainText } from '../lib/markdown'
 
 const itemStatuses: Record<EquipmentStatus, string> = { available: '可借用', maintenance: '送修中', retired: '已報廢' }
 const loanStatuses: Record<LoanStatus, { label: string; tone: string }> = {
@@ -274,7 +277,7 @@ export default function EquipmentPage() {
                     <td>
                       <span className={`tag ${overdue(l) ? 'neg' : st.tone}`}>{overdue(l) ? '逾期' : st.label}</span>
                     </td>
-                    <td className="muted">{l.purpose ?? ''}</td>
+                    <td className="muted"><MentionText inline text={l.purpose} onTagClick={null} /></td>
                   </tr>
                 )
               })}
@@ -365,9 +368,9 @@ function LoanRow({
       <div className="loan-main" onClick={onOpen} role={onOpen ? 'button' : undefined}>
         <strong>{title}</strong>
         <small className="muted">
-          {[who, `${md(loan.starts_on)} – ${md(loan.due_on)}`, project, loan.purpose].filter(Boolean).join('・')}
+          {[who, `${md(loan.starts_on)} – ${md(loan.due_on)}`, project, plainText(loan.purpose)].filter(Boolean).join('・')}
         </small>
-        {loan.return_note && <small className="muted">歸還備註：{loan.return_note}</small>}
+        {loan.return_note && <small className="muted">歸還備註：<MentionText inline text={loan.return_note} onTagClick={null} /></small>}
       </div>
       <span className={`tag ${overdue(loan) ? 'neg' : st.tone}`}>{overdue(loan) ? '逾期' : st.label}</span>
       <div className="row-left">
@@ -577,6 +580,7 @@ function ItemDrawer({
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
           />
+          <MdPreview text={notes} />
           {error && <p className="error">{error}</p>}
         </>
       ) : (
@@ -665,7 +669,7 @@ function ItemDrawer({
                   {md(l.starts_on)} – {md(l.due_on)}
                 </span>
                 <span className={`tag ${loanStatuses[l.status].tone}`}>{loanStatuses[l.status].label}</span>
-                {l.return_note && <small className="muted">{l.return_note}</small>}
+                {l.return_note && <MentionText inline className="muted small-text" text={l.return_note} onTagClick={null} />}
               </li>
             ))}
           </ul>
@@ -699,7 +703,7 @@ function ItemHeader({ item, keeper, onEdit }: { item: Item; keeper?: Profile; on
         </button>
       </div>
       {item.status !== 'available' && <span className="tag">{itemStatuses[item.status]}</span>}
-      {item.notes && <p className="pre small-text">{item.notes}</p>}
+      {item.notes && <MentionText className="small-text" text={item.notes} />}
     </div>
   )
 }

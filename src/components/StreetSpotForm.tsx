@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useUI } from '../lib/ui'
 import { audienceNames, feedNames, zoneNames, type Feed, type SpotAudience, type StreetSpot } from '../lib/streetSpots'
 import { zoneInfo, type Zone } from '../lib/streetZones'
+import MdPreview from './MdPreview'
 
 /** 管理員新增或修改街上的佈告欄 */
 export default function StreetSpotForm({ spot, spots, onSaved, onClose }: { spot: StreetSpot | null; spots: StreetSpot[]; onSaved: () => void; onClose: () => void }) {
@@ -94,6 +95,7 @@ export default function StreetSpotForm({ spot, spots, onSaved, onClose }: { spot
         <label>
           介紹
           <textarea rows={3} value={f.intro} maxLength={500} onChange={(e) => set('intro', e.target.value)} />
+          <MdPreview text={f.intro} />
         </label>
         <fieldset>
           <legend>精選（例如值得看的討論串）</legend>

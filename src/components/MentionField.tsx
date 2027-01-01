@@ -9,6 +9,7 @@ import { loadAllTags, tokenize } from '../lib/mentions'
 import { hashtag, isValidTag, memberMention } from './editor/extensions'
 import type { SuggestionItem } from './editor/SuggestionList'
 import EmojiPicker from './EmojiPicker'
+import MdPreview from './MdPreview'
 
 export interface MentionFieldProps {
   value: string
@@ -181,6 +182,7 @@ export default function MentionField({
       <div className="mention-field-tools">
         <EmojiPicker onPick={(e) => editor?.chain().focus().insertContent(e).run()} />
       </div>
+      <MdPreview text={value} members={members} inline={singleLine} />
     </div>
   )
 }

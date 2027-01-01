@@ -21,6 +21,7 @@ import { useRealtime } from '../../lib/realtime'
 import type { Survey, SurveyResponse } from '../../lib/surveys'
 import { useUI } from '../../lib/ui'
 import { Bars, TrendChart } from '../insights/charts'
+import MentionText from '../../components/MentionText'
 
 const count = (n: number) => n.toLocaleString('zh-TW')
 
@@ -374,7 +375,7 @@ function SurveyBlock({ survey, rows, people, onUnlink }: { survey: Survey; rows:
                   format={(n) => `${n} 人`}
                 />
               )}
-              {f.quotes?.map((q, i) => <blockquote key={i}>{q}</blockquote>)}
+              {f.quotes?.map((q, i) => <blockquote key={i}><MentionText text={q} onTagClick={null} /></blockquote>)}
             </dd>
           </div>
         ))}
