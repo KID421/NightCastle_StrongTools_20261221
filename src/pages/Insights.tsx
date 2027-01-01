@@ -9,7 +9,7 @@ import DiscordTab from './insights/DiscordTab'
 import { Bars, ChartPanel, Heatmap, Legend, Spark, TrendChart, type Table } from './insights/charts'
 import {
   audienceLabel, dayCount, deviceLabel, downloadCsv, duration, metricKeys, metrics, num, pageLabel, shiftDay, slotLabel,
-  taipeiToday, weekdays, type Audience, type MetricKey, type PageRow, type PersonRow, type Report, type Slot,
+  stayNote, taipeiToday, weekdays, type Audience, type MetricKey, type PageRow, type PersonRow, type Report, type Slot,
 } from './insights/report'
 
 const tabs = { overview: '總覽', pages: '互動', audience: '受眾', members: '成員', discord: 'Discord' } as const
@@ -328,38 +328,41 @@ function PagesTable({ rows, comparable, prevName }: { rows: PageRow[]; comparabl
   const full = useMemo(() => rows.map((p) => ({ ...p, avg: p.views ? p.seconds / p.views : 0 })), [rows])
   const { sorted, th } = useSort(full, 'views')
   return (
-    <div className="table-panel ins-table-wrap tall">
-      <table>
-        <thead>
-          <tr>
-            <th>頁面</th>
-            {th('views', '瀏覽')}
-            {th('visitors', '人數')}
-            {th('clicks', '點擊')}
-            {th('avg', '平均停留')}
-            {th('seconds', '總停留')}
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map((p) => {
-            const diff = comparable && p.prev_views ? Math.round(((p.views - p.prev_views) / p.prev_views) * 100) : null
-            return (
-              <tr key={p.path}>
-                <td>{pageLabel(p.path)}</td>
-                <td className="num">
-                  {num(p.views)}
-                  {!!diff && <small className={diff > 0 ? 'pos' : 'neg'} title={`${prevName}是 ${num(p.prev_views)} 次`}> {diff > 0 ? '↑' : '↓'}{num(Math.abs(diff))}%</small>}
-                </td>
-                <td className="num">{num(p.visitors)}</td>
-                <td className="num">{num(p.clicks)}</td>
-                <td className="num">{duration(p.avg)}</td>
-                <td className="num">{duration(p.seconds)}</td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
+    <>
+      <p className="muted small-text">{stayNote}</p>
+      <div className="table-panel ins-table-wrap tall">
+        <table>
+          <thead>
+            <tr>
+              <th>頁面</th>
+              {th('views', '瀏覽')}
+              {th('visitors', '人數')}
+              {th('clicks', '點擊')}
+              {th('avg', '平均停留')}
+              {th('seconds', '總停留')}
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((p) => {
+              const diff = comparable && p.prev_views ? Math.round(((p.views - p.prev_views) / p.prev_views) * 100) : null
+              return (
+                <tr key={p.path}>
+                  <td>{pageLabel(p.path)}</td>
+                  <td className="num">
+                    {num(p.views)}
+                    {!!diff && <small className={diff > 0 ? 'pos' : 'neg'} title={`${prevName}是 ${num(p.prev_views)} 次`}> {diff > 0 ? '↑' : '↓'}{num(Math.abs(diff))}%</small>}
+                  </td>
+                  <td className="num">{num(p.visitors)}</td>
+                  <td className="num">{num(p.clicks)}</td>
+                  <td className="num">{duration(p.avg)}</td>
+                  <td className="num">{duration(p.seconds)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
   )
 }
 
@@ -367,41 +370,44 @@ function PeopleTable({ rows, members }: { rows: PersonRow[]; members: ReturnType
   const { sorted, th } = useSort(rows, 'seconds')
   if (!rows.length) return <div className="empty-state"><p>這段期間沒有登入的成員來過。</p></div>
   return (
-    <div className="table-panel ins-table-wrap tall">
-      <table>
-        <thead>
-          <tr>
-            <th>成員</th>
-            {th('logins', '登入')}
-            {th('visits', '造訪')}
-            {th('views', '瀏覽')}
-            {th('clicks', '點擊')}
-            {th('seconds', '總停留')}
-            {th('last_at', '最後上線')}
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map((p) => {
-            const who = members.find((x) => x.id === p.user_id)
-            return (
-              <tr key={p.user_id}>
-                <td>
-                  <span className="who">
-                    <Avatar profile={who} size={26} />
-                    <span>{who?.display_name ?? '未命名'}</span>
-                  </span>
-                </td>
-                <td className="num">{num(p.logins)}</td>
-                <td className="num">{num(p.visits)}</td>
-                <td className="num">{num(p.views)}</td>
-                <td className="num">{num(p.clicks)}</td>
-                <td className="num">{duration(p.seconds)}</td>
-                <td className="num">{formatDateTime(p.last_at)}</td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
+    <>
+      <p className="muted small-text">{stayNote}</p>
+      <div className="table-panel ins-table-wrap tall">
+        <table>
+          <thead>
+            <tr>
+              <th>成員</th>
+              {th('logins', '登入')}
+              {th('visits', '造訪')}
+              {th('views', '瀏覽')}
+              {th('clicks', '點擊')}
+              {th('seconds', '總停留')}
+              {th('last_at', '最後上線')}
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((p) => {
+              const who = members.find((x) => x.id === p.user_id)
+              return (
+                <tr key={p.user_id}>
+                  <td>
+                    <span className="who">
+                      <Avatar profile={who} size={26} />
+                      <span>{who?.display_name ?? '未命名'}</span>
+                    </span>
+                  </td>
+                  <td className="num">{num(p.logins)}</td>
+                  <td className="num">{num(p.visits)}</td>
+                  <td className="num">{num(p.views)}</td>
+                  <td className="num">{num(p.clicks)}</td>
+                  <td className="num">{duration(p.seconds)}</td>
+                  <td className="num">{formatDateTime(p.last_at)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
   )
 }

@@ -77,6 +77,8 @@ export const metrics: Record<MetricKey, { label: string; hint: string; of: (t: C
     format: duration,
   },
 }
+/** 表格上方的說明：總停留怎麼算 */
+export const stayNote = '總停留只算正在使用網站的時間：切到別的分頁、縮小視窗，或超過 5 分鐘沒有動作都不算；只加總上方選的日期範圍。'
 export const metricKeys = Object.keys(metrics) as MetricKey[]
 
 export const weekdays = ['週一', '週二', '週三', '週四', '週五', '週六', '週日']
