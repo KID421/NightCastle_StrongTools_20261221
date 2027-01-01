@@ -511,6 +511,114 @@ export function createDecors(mats: Materials) {
     },
   }
 
+  type Blob3 = Parameters<typeof lump>[1][number]
+  /** 小羊：毛茸茸的身體、彎彎的角，脖子上綁著新年的紅圍巾 */
+  const bead = (r: number, x = 1, y = 1, z = 1) => new THREE.SphereGeometry(r, r > 6 ? 14 : 8, r > 6 ? 10 : 6).scale(x, y, z)
+  const sheep = (wool: string, shade: string, face: string, stroll = false): Kind => ({
+    build(g) {
+      const body = part(g, 'body', 0, 0, 0)
+      for (const [name, pair] of [['legA', [[-8, 9], [8, -9]]], ['legB', [[8, 9], [-8, -9]]]] as const) {
+        const leg = part(body, name, 0, 15, 0)
+        lump(leg, pair.flatMap(([x, z]) => [
+          [face, new THREE.CylinderGeometry(3, 2.7, 13, 6, 1, true), x, -7, z] as Blob3,
+          ['#3a2a34', new THREE.CylinderGeometry(2.9, 3.1, 3.4, 6), x, -13.2, z] as Blob3,
+        ]))
+      }
+      const puff = (r: number) => new THREE.SphereGeometry(r, 9, 6)
+      const fluff: Blob3[] = [[wool, puff(16).scale(1, 0.88, 1.15), 0, 27, -3]]
+      // 一圈一圈的毛球
+      for (const [n, y, rx, rz, q] of [[9, 20, 13, 16, 6.4], [10, 29, 15, 18, 7], [7, 38, 10, 12, 6.6], [3, 42, 4, 5, 6.2]])
+        for (let i = 0; i < n; i++) {
+          const a = ((i + (y % 2) / 2) / n) * Math.PI * 2
+          fluff.push([i % 3 ? wool : shade, puff(q), Math.sin(a) * rx, y, -3 + Math.cos(a) * rz])
+        }
+      fluff.push([wool, puff(5), 0, 30, -25])
+      lump(body, fluff)
+      const head = part(body, 'head', 0, 37, 15)
+      lump(head, [
+        // 紅圍巾與金鈴鐺
+        ['#d8262f', new THREE.TorusGeometry(8.6, 3, 6, 14), 0, -4, 0, [1.25, 0, 0]],
+        ['#b31c28', new THREE.BoxGeometry(5, 12, 2.4), 7, -12, 8.5, [-0.2, 0, 0.25]],
+        ['#ffcb45', puff(3), 0, -7.5, 11],
+        [face, bead(11, 1, 0.95, 0.95), 0, 7, 5],
+        [face, bead(6.6, 1.1, 0.78, 0.8), 0, 3, 12],
+        // 頭頂的毛
+        ...[[-6, 15, 3], [0, 17.5, 4], [6, 15, 3], [-3, 17, -2], [4, 17, -2]].map(([x, y, z]) => [wool, puff(5), x, y, z] as Blob3),
+        // 彎角
+        ...[-1, 1].flatMap((s) => [
+          ['#e8b45a', new THREE.TorusGeometry(4.6, 2, 5, 10, 4.6), s * 11.5, 11, 1, [0, s * 1.2, 0]] as Blob3,
+          ['#241820', bead(2.5, 0.85, 1.2, 0.6), s * 5, 8.6, 14] as Blob3,
+          ['#ffffff', bead(0.95), s * 5 + 0.8, 9.9, 15.3] as Blob3,
+          ['#ff9fb0', bead(2.2, 1.1, 0.7, 0.5), s * 7.6, 4.4, 12.6] as Blob3,
+        ]),
+        // 耳朵
+        ...[-1, 1].flatMap((s) => [
+          [face, bead(5, 1.35, 0.55, 0.7), s * 15.5, 4.5, 4, [0, 0, -s * 0.35]] as Blob3,
+          ['#f2a0ac', bead(3.4, 1.35, 0.45, 0.6), s * 15.8, 4.4, 5.6, [0, 0, -s * 0.35]] as Blob3,
+        ]),
+        ['#e8808c', bead(1.7, 1.3, 0.8, 0.7), 0, 5, 17.2],
+      ])
+    },
+    move(g, p, now, age) {
+      const e = energy(age, 1900)
+      const own = g.position.x * 0.37 // 每隻的節奏不一樣
+      const t = stroll ? now / 130 + own : 0
+      // 散步時一跳一跳；被摸的時候開心地跳起來
+      p('body').position.y = stroll ? Math.abs(Math.sin(t / 2)) * 3.4 : Math.abs(Math.sin(age / 150)) * 17 * e
+      p('body').rotation.z = stroll ? Math.sin(t / 2) * 0.04 : Math.sin(age / 110) * 0.08 * e
+      p('body').scale.y = 1 + Math.sin(now / 620 + own) * 0.018
+      p('legA').rotation.x = stroll ? Math.sin(t) * 0.5 : Math.sin(age / 70) * 0.5 * e
+      p('legB').rotation.x = -p('legA').rotation.x
+      // 偶爾低頭、歪頭
+      const nod = stroll ? 0 : Math.max(0, Math.sin(now / 2300 + own) - 0.55) * 1.1 * (1 - e)
+      p('head').rotation.x = nod
+      p('head').rotation.z = Math.sin(now / 1500 + own) * 0.09 + Math.sin(age / 130) * 0.16 * e
+    },
+  })
+  const [WHITE, DUSK] = [['#fff8ee', '#efe2da', '#ffe0c8'], ['#6b5a74', '#594a64', '#f0d2bc']] as [string, string, string][]
+  kinds.sheep = sheep(...WHITE)
+  kinds['sheep-dark'] = sheep(...DUSK)
+  // 排隊散步的；不能互動，所以不在 streetDecorInfo.ts 裡
+  kinds['sheep-stroll'] = sheep(...WHITE, true)
+  kinds['sheep-dark-stroll'] = sheep(...DUSK, true)
+
+  kinds.kumquat = {
+    build(g) {
+      kit(g, (k) => {
+        const r = rng(27)
+        k.cyl('flat', 0, 0, 0, 12, 15, 18, 12, '#c42632')
+        k.cyl('flat', 0, 17, 0, 16.5, 16.5, 4, 12, '#e8b040')
+        k.cyl('plank', 0, 20, 0, 3, 2.4, 20, 7, '#8a5a3c')
+        k.cyl('flat', 0, 36, 0, 12, 7, 38, 8, '#1f6a44')
+        k.foliage(r, 0, 50, 0, 17, 21, 52, 13, ['#3f9a58', '#57b468', '#2f8450'])
+      })
+      const top = part(g, 'top', 0, 0, 0)
+      const r = rng(9)
+      lump(top, [
+        ...Array.from({ length: 24 }, (_, i) => {
+          const [a, h] = [i * 2.39996, (i + 0.5) / 24]
+          const q = 20 * Math.sqrt(1 - (h * 1.7 - 0.85) ** 2) + 2
+          return [i % 4 ? '#ff9a2a' : '#ffb84a', bead(3.1 + r() * 0.8), Math.sin(a) * q, 34 + h * 36, Math.cos(a) * q] as Blob3
+        }),
+        // 紅包與春聯
+        ['#d8262f', new THREE.BoxGeometry(8, 12, 1), -9, 44, 20, [0, -0.3, 0.1]],
+        ['#ffd45e', new THREE.BoxGeometry(3.4, 3.4, 1.4), -9, 45, 20.2, [0, -0.3, 0.1]],
+        ['#d8262f', new THREE.BoxGeometry(8, 12, 1), 11, 56, 17, [0, 0.4, -0.1]],
+        ['#ffd45e', new THREE.BoxGeometry(3.4, 3.4, 1.4), 11, 57, 17.2, [0, 0.4, -0.1]],
+      ])
+      const word = plate(13, 13, words(48, 48, '福', '#d8262f', '#ffe08a', 36))
+      word.position.set(0, 10, 15.6)
+      word.rotation.z = Math.PI / 4
+      g.add(word)
+    },
+    move(g, p, now, age) {
+      const e = energy(age)
+      p('top').rotation.z = Math.sin(age / 60) * 0.05 * e
+      p('top').position.y = Math.abs(Math.sin(age / 90)) * 2.5 * e
+      g.rotation.z = Math.sin(now / 1700) * 0.006
+    },
+  }
+
   const templates = new Map<string, THREE.Group>()
   /** 做一個；同一種共用模型與材質。不認得的種類回傳 null */
   return (code: string): DecorModel | null => {

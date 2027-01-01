@@ -12,6 +12,7 @@ import { drawSprite, frameOf, HEAD, keyOf, TALL, type Action, type Facing } from
 import { EDGE, floorAt, ground, inside, LOBBY, setBoards, ROOM, roomX, setDecorSolids, setFurniture, setRoast, standing, stars, surface, walk, WALL, WORLD_W } from './streetWorld'
 import { maps, neonPlaces, type MapKey } from './streetMaps'
 import { BACK, BANYAN, BAZAAR, CHAT, FRONT, inNeon, NEON, NEWS, PAVILION, PINNED, PLAZA, STEP_HALF, steps, TOWER } from './streetNeon'
+import { isNewYear, newYearPets } from './streetNewYear'
 import { BOARD, CITY_GATE, HELPER, HOME_KEYS, homes, MARKET, placeSpots, zones, ZONE_KEYS, type Placed, type ZoneSpot } from './streetZones'
 import type { Sfx } from './streetAudio'
 
@@ -1096,7 +1097,7 @@ export function createStreet(
     for (const d of decors) if (Math.abs(d.x - v.x) < v.w * 0.75 + 150) d.model.update(calm ? 0 : now, calm ? 1e6 : Math.min(now - d.pokedAt, 1e6))
     const giant = live && live.goal > 0 ? live : null
     scene.giant(giant && { progress: Math.min(1, giant.total / giant.goal), spin: Math.max(0, 1 - (now - turnedAt) / 260) })
-    scene.render(now, gap, mine)
+    if (scene.render(now, gap, mine)) on.sound('firework')
 
     // 上層
     ctx.setTransform(scale, 0, 0, scale, 0, 0)
@@ -1167,7 +1168,7 @@ export function createStreet(
     const old = new Map(decors.map((d) => [d.decor.id, d]))
     for (const d of decors) d.model.remove()
     // 大樓門口的動物位置固定
-    const pets = [{ ...HELPER, ...map.helper }, ...(map.key === 'neon' ? [] : HOME_KEYS.flatMap((k) => homes[k].pets))].map((p) => ({ decor: p, x: p.x, y: ground(p.x, p.z), z: p.z }))
+    const pets = [{ ...HELPER, ...map.helper }, ...(map.key === 'neon' ? [] : HOME_KEYS.flatMap((k) => homes[k].pets)), ...(isNewYear() ? newYearPets[map.key] : [])].map((p) => ({ decor: p, x: p.x, y: ground(p.x, p.z), z: p.z }))
     // 目前這一層的擺設與 NPC
     const x0 = room ? roomX(room.floor) : 0
     const indoor = room
