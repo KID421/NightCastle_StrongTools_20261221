@@ -21,6 +21,7 @@ import { setPetPrefs, usePetPrefs } from '../../lib/pet'
 import { PHOTO_BUCKET, useSignedUrls } from '../../lib/receipts'
 import { useAuth } from '../../auth/AuthProvider'
 import BrandIcon from '../../components/BrandIcon'
+import FastImg from '../../components/FastImg'
 import RichContent from '../../components/RichContent'
 import SiteNav from '../../components/SiteNav'
 import BlockView, { useSiteUrls } from './SiteBlocks'
@@ -223,7 +224,6 @@ export function SiteEventPage() {
     [p],
   )
   const urls = useSignedUrls(covers, PHOTO_BUCKET, true)
-  const cover = useSignedUrls(p?.cover ? [p.cover] : [], PHOTO_BUCKET)[p?.cover ?? '']
 
   if (missing) return <NotFound links={site.data?.links} title={site.data?.title} />
   if (!p) return <SiteShell title={site.data?.title}>{null}</SiteShell>
@@ -234,7 +234,7 @@ export function SiteEventPage() {
         <ArrowLeft size={15} /> 回首頁
       </Link>
       <article className="site-article">
-        {cover && <img className="site-article-cover" src={cover} alt="" />}
+        {p.cover && <FastImg className="site-article-cover" path={p.cover} />}
         <h1>{p.name}</h1>
         <div className="project-meta">
           <span>
@@ -330,7 +330,7 @@ export function SitePostPage() {
       document.title = `${(data as PostData).title}｜夜城`
     })
   }, [id])
-  const urls = useSignedUrls([...(p?.cover ? [p.cover] : []), ...(p?.photos ?? [])], PHOTO_BUCKET)
+  const urls = useSignedUrls(p?.photos ?? [], PHOTO_BUCKET)
 
   if (missing) return <NotFound links={site.data?.links} title={site.data?.title} />
   if (!p) return <SiteShell title={site.data?.title}>{null}</SiteShell>
@@ -341,7 +341,7 @@ export function SitePostPage() {
         <ArrowLeft size={15} /> {p.project_name ?? '回首頁'}
       </Link>
       <article className="site-article">
-        {p.cover && urls[p.cover] && <img className="site-article-cover" src={urls[p.cover]} alt="" />}
+        {p.cover && <FastImg className="site-article-cover" path={p.cover} />}
         <h1>{p.title}</h1>
         <small className="muted">
           {p.happened_on.replaceAll('-', '/')}
