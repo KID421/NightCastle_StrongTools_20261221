@@ -6,6 +6,7 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Link2,
   Paperclip,
   Pencil,
   Percent,
@@ -41,6 +42,7 @@ import CheckInScanner from '../../components/CheckInScanner'
 import MentionText from '../../components/MentionText'
 import DiscordLink from './DiscordLink'
 import RegAccount, { ConfirmTransfer } from './RegAccount'
+import RegLinkDrawer from './RegLinkDrawer'
 import RegEdit from './RegEdit'
 import RegNote from './RegNote'
 import RegPayment from './RegPayment'
@@ -100,6 +102,7 @@ export default function RegistrationTab({
   /** 正在選收入帳戶、準備確認收款的報名 */
   const [confirming, setConfirming] = useState<Registration | null>(null)
   const [scanning, setScanning] = useState(false)
+  const [linking, setLinking] = useState(false)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('valid')
   /** 依單選題的回答分類名單：題目 ID → 分類 */
@@ -648,7 +651,10 @@ export default function RegistrationTab({
 
       <div className="section-head">
         <h3>報名名單</h3>
-        <div className="row-left">
+        <div className="row-left wrap">
+          <button className="ghost small" onClick={() => setLinking(true)}>
+            <Link2 size={14} /> 幫成員產生連結
+          </button>
           <button className="ghost small" onClick={exportCsv} disabled={!shown.length}>
             <Download size={14} /> 匯出 CSV
           </button>
@@ -990,6 +996,7 @@ export default function RegistrationTab({
         />
       )}
 
+      {linking && <RegLinkDrawer project={project} onClose={() => setLinking(false)} />}
       {scanning && <CheckInScanner projectId={project.id} onClose={() => setScanning(false)} onDone={load} />}
     </div>
   )
