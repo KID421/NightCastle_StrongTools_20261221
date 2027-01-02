@@ -100,6 +100,7 @@
 94. `0094_street_neon_expand_ai_doc.sql`：更新工具人 AI 裡的夜城街道說明，補上霓虹街區的商店街、列車與兩側廣場（需先執行 0052；沒執行時只有 AI 會回答舊的介紹）
 95. `0095_newcomers.sql`：可疑新成員名單（需先執行 0016、0035、0036；執行後要重新部署 `discord-sync`）
 96. `0096_hide_avatar.sql`：管理員可以把成員頭像換成預設圖（需先執行 0027、0081、0095；之後如果重跑 0027，要再跑一次 0096）
+97. `0097_discord_desk.sql`：Discord 服務台：建議箱、住客申請、定期提醒（需先執行 0016、0027、0035；執行後照下面「Discord 服務台」部署 `discord-bot`）
 
 ### 工具人 AI
 1. 在 SQL Editor 執行 `0052_assistant.sql`。
@@ -132,6 +133,15 @@
 3. **Edge Functions → Deploy a new function → Via Editor**，名稱填 `discord-sync`，貼上 `supabase/functions/discord-sync/index.ts` → **Deploy**，再把 **Verify JWT** 關掉（函式自己檢查身分）。
 4. 網站「通知設定」→「Discord 同步」：按「檢查連線」→「邀請機器人」→ 再檢查一次 → 打開同步 → 儲存。
 5. Developer Portal 的 **General Information → Privacy Policy URL** 填 `https://kid421.github.io/NightCastle_StrongTools_20261221/#/site/privacy`。
+
+### Discord 服務台（建議箱、住客申請、定期提醒）
+按鈕和表單由 Discord 直接傳到 Edge Function，不用 24 小時主機，也不用打開 Message Content Intent。要先完成上面的「Discord 同步」設定（共用 `DISCORD_BOT_TOKEN`）。
+
+1. 在 SQL Editor 執行 `0097_discord_desk.sql`。
+2. **Edge Functions → Deploy a new function → Via Editor**，名稱填 `discord-bot`，貼上 `supabase/functions/discord-bot/index.ts` → **Deploy**，再把 **Verify JWT** 關掉（函式自己驗證 Discord 的簽章和登入身分）。
+3. 網站「Discord 服務台」→「設定」：按「連接 Discord」；缺權限時按「補上權限」重新授權，再檢查一次。
+4. 選頻道發送「建議箱」和「住客登記」按鈕，試填一次，再刪掉舊機器人發的按鈕。
+5. 「定期提醒」貼上舊機器人的 `scheduledChannels.json` 匯入，挑一則按「測試」。先關掉舊機器人的提醒，再打開「自動提醒」。
 
 ### 2. Discord 登入
 1. 到 [Discord Developer Portal](https://discord.com/developers/applications) 建立 Application。

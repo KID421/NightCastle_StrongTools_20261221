@@ -38,6 +38,9 @@ const kinds: Record<string, { icon: LucideIcon; color: string }> = {
   event_report: { icon: ChartColumn, color: '#8b7cff' },
   work: { icon: Joystick, color: '#ff8ac2' },
   shop: { icon: Gift, color: '#f5c451' },
+  suggestion: { icon: Megaphone, color: '#f2a93b' },
+  resident: { icon: FolderKanban, color: '#3ec47e' },
+  reminder: { icon: ClipboardList, color: '#f0746b' },
   newcomers: { icon: UserSearch, color: '#f2a93b' },
   poll: { icon: Vote, color: '#2ec4b6' },
 }

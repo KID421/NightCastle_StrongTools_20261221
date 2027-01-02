@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { CheckCircle2, RefreshCw, TriangleAlert, UserPlus, XCircle } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { callDiscordSync } from '../../lib/discordSync'
+import { botInvite } from '../../lib/discordBot'
 import { formatDateTime } from '../../lib/date'
 import { useUI } from '../../lib/ui'
 
@@ -23,8 +24,6 @@ interface SyncState {
   warnings: string[]
 }
 
-// 檢視頻道：判斷活動辦在公開還是非公開頻道，機器人只需要這個權限
-const PERMISSIONS = 1024
 const STATE_COLUMNS =
   'app_id, bot_name, guild_name, members, online, last_run_at, last_ok_at, error, warnings'
 
@@ -125,7 +124,7 @@ export default function DiscordSyncSettings() {
   const problem = error ?? state?.error
   const connected = Boolean(state?.guild_name && state.last_ok_at)
   const invite = state?.app_id
-    ? `https://discord.com/oauth2/authorize?client_id=${state.app_id}&scope=bot&permissions=${PERMISSIONS}`
+    ? botInvite(state.app_id)
     : null
 
   return (

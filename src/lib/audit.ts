@@ -56,6 +56,8 @@ export const auditTables: Record<string, string> = {
   ai_docs: 'AI 資料',
   ai_settings: '工具人 AI 設定',
   discord_sync: 'Discord 同步設定',
+  bot_settings: 'Discord 服務台設定',
+  bot_reminders: '定期提醒',
 }
 
 export const auditActions: Record<AuditEntry['action'], { label: string; tone: string }> = {
@@ -87,6 +89,17 @@ const fieldLabels: Record<string, string> = {
   moved_on: '轉帳日',
   // 0027 之後
   title: '標題',
+  channel_name: '頻道',
+  mention_name: '標記對象',
+  schedule: '時間',
+  adult: '18 禁',
+  suggest_thread_id: '建議討論串',
+  resident_role_id: '住客申請標記的身分組',
+  resident_rules: '樓層規範',
+  reminders_enabled: '自動提醒',
+  remind_title: '提醒標題',
+  remind_text: '提醒內容',
+  remind_text_adult: '提醒內容（18 禁）',
   description: '說明',
   status: '狀態',
   priority: '優先度',
@@ -272,6 +285,7 @@ const statusLabels: Record<string, Record<string, string>> = {
   equipment_loans: { reserved: '已預約', out: '已借出', returned: '已歸還', cancelled: '已取消' },
 }
 const enumLabels: Record<string, Record<string, string>> = {
+  schedule: { monday: '每週一', monthly: '每月 1 號', half_monthly: '每月 15 號', second_sat: '每月第二個週六' },
   costume: { none: '不變裝', party: '派對帽', santa: '聖誕帽', sausage: '全街香腸人' },
   role: { pending: '待審核', guest: '一般成員', member: '夥伴', admin: '管理員' },
   avatar_hidden: { true: '預設圖', false: 'Discord 頭像' },
@@ -397,9 +411,12 @@ export function describeRecord(e: AuditEntry, ctx: AuditContext) {
     case 'site_layouts':
     case 'notify_settings':
     case 'discord_sync':
+    case 'bot_settings':
     case 'quest_settings':
     case 'ai_settings':
       return ''
+    case 'bot_reminders':
+      return r.channel_name ? `「#${r.channel_name}」` : ''
     case 'raffle_settings': {
       const name = ctx.projects?.find((p) => p.id === r.project_id)?.name
       return name ? `（${name}）` : ''
@@ -457,6 +474,10 @@ export function auditPath(e: AuditEntry): string | null {
       return `/works?open=${id}`
     case 'resource_links':
       return '/resources'
+    case 'bot_settings':
+      return '/desk?tab=settings'
+    case 'bot_reminders':
+      return '/desk?tab=reminders'
     case 'ai_docs':
       return '/ai?tab=docs'
     case 'ai_settings':
