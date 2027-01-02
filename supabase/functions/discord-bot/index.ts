@@ -1,9 +1,9 @@
-// 夜城工具人：Discord 服務台（建議箱、住客申請、定期提醒；資料表見 0097）
+// 夜城工具人：Discord 服務台（建議箱、住客申請、定期提醒；資料表見 0097、0098）
 //
 // 誰會呼叫：
 //   - Discord：有人按按鈕、送出表單（Interactions Endpoint），每次都驗證簽章
 //   - 資料庫排程：帶 x-sync-key，{"task":"remind"} 送出今天的提醒
-//   - 網站：帶登入憑證。審核申請夥伴就可以，其他只有管理員
+//   - 網站：帶登入憑證。審核申請、建立樓層夥伴就可以，其他只有管理員
 //
 // 只會收到別人主動按的按鈕和填的表單，讀不到聊天內容，不需要 Message Content Intent，也不用 24 小時主機。
 //
@@ -18,11 +18,16 @@ const env = (k: string): string | undefined => (g.Deno ? g.Deno.env.get(k) : g.p
 
 const API = 'https://discord.com/api/v10'
 const ADMINISTRATOR = 1n << 3n
+const MANAGE_CHANNELS = 1n << 4n
+const VIEW = 1n << 10n
+const SEND = 1n << 11n
+const EMBED = 1n << 14n
 const MANAGE_THREADS = 1n << 34n
 const EPHEMERAL = 64
 const PURPLE = 0x8b7cff
 /** 服務台需要的權限；網站 src/lib/discordBot.ts 的邀請連結要一致 */
 const NEEDED: [bigint, string][] = [
+  [MANAGE_CHANNELS, '管理頻道'],
   [1n << 10n, '檢視頻道'],
   [1n << 11n, '發送訊息'],
   [1n << 14n, '嵌入連結'],
@@ -67,7 +72,8 @@ async function db(path: string, init: RequestInit = {}): Promise<Any> {
     headers: { ...serviceHeaders(), 'Content-Type': 'application/json', ...(init.headers ?? {}) },
   })
   const text = await res.text()
-  if (res.status === 404 && text.includes('bot_')) throw new HttpError(400, '請先在 Supabase 執行 0097_discord_desk')
+  if (res.status === 404 && text.includes('bot_'))
+    throw new HttpError(400, `請先在 Supabase 執行 ${text.includes('bot_floor') ? '0098_resident_floors' : '0097_discord_desk'}`)
   if (!res.ok) throw new Error(`資料庫錯誤 ${res.status}: ${text}`)
   return text ? JSON.parse(text) : null
 }
@@ -555,6 +561,63 @@ async function review(body: Any, actor: string) {
   }
 }
 
+/** 建立樓層：類別、文字頻道、選填的語音頻道。只新增，不會改到現有的頻道 */
+async function buildFloor(body: Any) {
+  const name = (v: unknown) => String(v ?? '').trim().slice(0, 100)
+  const [category, text, voice] = [name(body.category), name(body.text), name(body.voice)]
+  if (!category || !text) throw new HttpError(400, '請填寫樓層名稱和文字頻道名稱')
+  const missing = await missingPermissions()
+  if (missing.includes('管理頻道')) throw new HttpError(400, '機器人還沒有「管理頻道」權限，請管理員到「設定」按「重新檢查」，再按「補上權限」')
+  const gid = await guildId()
+  const a = await rpc('bot_floor_claim', { p_id: body.id })
+  if (a.error) throw new HttpError(409, a.error)
+
+  const row = `bot_applications?id=eq.${a.id}`
+  let ids: Record<string, string> = a.floor_ids ?? {}
+  try {
+    // 上次建到一半就接著建；類別已經被刪掉的話重新來過
+    if (ids.category)
+      await discord('GET', `/channels/${ids.category}`).catch((e) => {
+        if (!(e instanceof DiscordError && e.status === 404)) throw e
+        ids = {}
+      })
+    const me = await discord('GET', '/users/@me')
+    const owners: string[] = [...new Set([a.discord_id, ...a.managers.map((m: Any) => m.id)])].filter(isId)
+    // 只能給機器人自己也有的權限。「管理權限」只有伺服器管理員能給，所以不在這裡
+    const permission_overwrites = [
+      ...(body.hidden ? [{ id: gid, type: 0, deny: String(VIEW) }] : []),
+      { id: me.id, type: 1, allow: String(VIEW | SEND | EMBED) },
+      ...owners.map((id) => ({ id, type: 1, allow: String(VIEW | SEND | MANAGE_CHANNELS) })),
+    ]
+    const nsfw = Boolean(body.adult)
+    const make = async (key: string, channel: Record<string, unknown>) => {
+      if (ids[key]) return
+      const c = await discord('POST', `/guilds/${gid}/channels`, { ...channel, permission_overwrites })
+      ids = { ...ids, [key]: c.id }
+      await patch(row, { floor_ids: ids })
+    }
+    await make('category', { name: category, type: 4 })
+    await make('text', { name: text, type: 0, parent_id: ids.category, nsfw })
+    if (voice) await make('voice', { name: voice, type: 2, parent_id: ids.category, nsfw })
+    await patch(row, { floor_done: true })
+  } catch (e) {
+    await patch(row, { floor_claimed_at: null }).catch(() => {})
+    const why = e instanceof DiscordError && e.status === 403 ? '機器人的權限不夠，請管理員到「設定」重新檢查' : (e as Error).message
+    throw new HttpError(502, `樓層沒有建好：${why}。再按一次會接著建剩下的。`)
+  }
+
+  try {
+    if (!a.thread_id || a.thread_closed) throw new Error('討論串已經關閉')
+    await discord('POST', `/channels/${a.thread_id}/messages`, {
+      content: `<@${a.discord_id}> 你的樓層開好了：<#${ids.text}>${ids.voice ? `、<#${ids.voice}>` : ''}`,
+      allowed_mentions: { users: [a.discord_id] },
+    })
+    return {}
+  } catch (e) {
+    return { warning: `樓層已建立，但沒有通知到申請人：${(e as Error).message}` }
+  }
+}
+
 async function closeApplication(id: unknown) {
   const [a] = await db(`bot_applications?id=eq.${encodeURIComponent(String(id))}&select=thread_id`)
   if (!a?.thread_id) throw new HttpError(404, '找不到討論串，請重新整理')
@@ -580,7 +643,7 @@ export async function handler(req: Request): Promise<Response> {
       // 下面會回「不支援的操作」
     }
     const task = body?.task
-    const staff = task === 'review' || task === 'close'
+    const staff = task === 'review' || task === 'build' || task === 'close'
     const actor = await authorize(req, staff)
     if (!config().token) throw new HttpError(400, '還沒設定 DISCORD_BOT_TOKEN，請到 Supabase 的 Edge Functions → Secrets 新增')
     if (task === 'remind') return json(await remind())
@@ -591,6 +654,7 @@ export async function handler(req: Request): Promise<Response> {
     if (task === 'panel') return json({ panel: await sendPanel(body.kind, body.channel) })
     if (task === 'test') return json({ ok: await testReminder(body.id).then(() => true) })
     if (task === 'review') return json(await review(body, actor))
+    if (task === 'build') return json(await buildFloor(body))
     if (task === 'close') return json({ ok: await closeApplication(body.id).then(() => true) })
     throw new HttpError(400, '不支援的操作')
   } catch (e) {
