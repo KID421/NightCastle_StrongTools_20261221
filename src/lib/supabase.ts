@@ -29,6 +29,8 @@ export interface Profile {
   guild_synced_at?: string | null
   /** 夜城名片的頭銜（0088） */
   card_title?: string | null
+  /** 管理員把頭像換成預設圖（0096）；這時 avatar_url 一定是空的 */
+  avatar_hidden?: boolean
 }
 
 export type TodoStatus = 'todo' | 'doing' | 'done'

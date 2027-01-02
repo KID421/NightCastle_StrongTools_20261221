@@ -62,6 +62,7 @@ export default function InviteMatch({
       known.current = await knownPeople(people.current)
       await findPeople(
         pending.current,
+        people.current,
         (found) => {
           if (stop) return
           pending.current = pending.current.filter((n) => !found.has(n))
@@ -88,7 +89,7 @@ export default function InviteMatch({
     if (!word) return
     patch(r.name, { options: null, pick: null })
     try {
-      await findPeople([word], (found) => patch(r.name, { options: rank(word, [...(found.get(word) ?? []), ...known.current]) }), () => false)
+      await findPeople([word], people.current, (found) => patch(r.name, { options: rank(word, [...(found.get(word) ?? []), ...known.current]) }), () => false)
     } catch (e) {
       patch(r.name, { options: r.options ?? [], pick: r.pick })
       toast((e as Error).message, 'error')

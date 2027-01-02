@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Coins } from 'lucide-react'
+import { Coins, ImageOff, RotateCcw } from 'lucide-react'
 import { supabase, type Profile, type Role } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { roleLabel } from '../lib/members'
 import { coinText } from '../lib/coins'
+import { useUI } from '../lib/ui'
 import { useRealtime } from '../lib/realtime'
 import CoinDialog from '../components/CoinDialog'
 import CoinDefaults from '../components/CoinDefaults'
@@ -18,6 +19,7 @@ type RoleFilter = Role | 'all'
 
 export default function Members() {
   const { profile: me } = useAuth()
+  const { confirm, toast } = useUI()
   const [rows, setRows] = useState<Profile[]>([])
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState<RoleFilter>('all')
@@ -93,6 +95,30 @@ export default function Members() {
     const { error } = await supabase.from('profiles').update({ role }).eq('id', id)
     if (error) setError(error.message)
     else load()
+  }
+
+  /** 頭像換成預設圖，或恢復成 Discord 頭像（0096） */
+  const setAvatarHidden = async (p: Profile, hide: boolean) => {
+    const name = p.display_name ?? '未命名'
+    const ok = await confirm(
+      hide
+        ? {
+            title: `把「${name}」的頭像換成預設圖？`,
+            body: '網站上會改成顯示名字的第一個字。對方重新登入或換 Discord 頭像都不會變回來，要由管理員恢復。',
+            okLabel: '換成預設圖',
+            danger: true,
+          }
+        : {
+            title: `恢復「${name}」的 Discord 頭像？`,
+            body: '請先確認對方已經換掉有問題的圖。對方下次開啟網站後，就會顯示他目前的 Discord 頭像。',
+            okLabel: '恢復',
+          },
+    )
+    if (!ok) return
+    const { error } = await supabase.from('profiles').update({ avatar_hidden: hide }).eq('id', p.id)
+    if (error) return toast(error.message, 'error')
+    toast(hide ? `已把 ${name} 的頭像換成預設圖` : `已恢復，${name} 下次開啟網站後會顯示 Discord 頭像`)
+    void load()
   }
 
   const pending = rows.filter((p) => p.role === 'pending').length
@@ -191,6 +217,17 @@ export default function Members() {
                     )}
                     <span>{p.display_name ?? '未命名'}</span>
                     {p.id === me?.id && <span className="badge">你</span>}
+                    {/* 沒有這個欄位＝還沒執行 0096 */}
+                    {p.avatar_hidden !== undefined && (p.avatar_hidden || p.avatar_url) && (
+                      <button
+                        className="icon-btn avatar-toggle"
+                        title={p.avatar_hidden ? '恢復 Discord 頭像' : '頭像換成預設圖（例如盜圖檢舉）'}
+                        aria-label={`${p.avatar_hidden ? '恢復' : '換掉'} ${p.display_name ?? '成員'} 的頭像`}
+                        onClick={() => void setAvatarHidden(p, !p.avatar_hidden)}
+                      >
+                        {p.avatar_hidden ? <RotateCcw size={15} /> : <ImageOff size={15} />}
+                      </button>
+                    )}
                   </div>
                 </td>
                 <td>
