@@ -46,6 +46,8 @@ interface PublicEventData {
   open: boolean
   tickets: PublicTicket[]
   waitlist?: boolean
+  /** 免登入報名（0101） */
+  open_reg?: boolean
   questions?: RegQuestion[]
   refund_policy?: string | null
   has_codes?: boolean
@@ -108,6 +110,11 @@ export default function PublicEvent() {
   // 機器人給的專用連結（0099）。已經登入就用登入的帳號，不看連結
   const linkInfo = useRegLink(slug)
   const link = !session && linkInfo && linkInfo !== 'bad' ? linkInfo : null
+  // 夥伴幫沒有 Discord 的人產生的連結，先填好名字
+  const guestName = link?.guest ? link.name : ''
+  useEffect(() => {
+    if (guestName) setForm((f) => (f.name ? f : { ...f, name: guestName }))
+  }, [guestName])
   useEffect(() => {
     if (!userId) return
     let alive = true
@@ -148,6 +155,9 @@ export default function PublicEvent() {
   }
   if (!ev) return <div className="public-shell" />
 
+  // 免登入報名（0101）：沒登入，也沒有專用連結
+  const openReg = Boolean(ev.open_reg && !session && !authLoading && !link && linkInfo !== null)
+  const needLogin = !authLoading && !session && !openReg && (linkInfo === undefined || linkInfo === 'bad')
   const chosen = ev.tickets.find((t) => t.id === ticket)
   const chosenFull = chosen?.remaining === 0
   const joiningWaitlist = Boolean(chosenFull && ev.waitlist)
@@ -168,10 +178,10 @@ export default function PublicEvent() {
   }
   // 會自動存進報名資料的 Discord 名稱：在夜城伺服器裡用伺服器暱稱，不在就用 Discord 名稱
   const accountName = discordAccountName(session)
-  const discordName =
-    link?.name ??
-    (profile?.guild_synced_at && !nameSync?.absent ? profile.display_name : accountName) ??
-    profile?.display_name
+  const sessionName =
+    (profile?.guild_synced_at && !nameSync?.absent ? profile.display_name : accountName) ?? profile?.display_name
+  // 沒有 Discord 的人不會存 Discord 名稱
+  const discordName = link ? (link.guest ? null : link.name) : openReg ? null : sessionName
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }))
 
   const login = () => {
@@ -183,10 +193,11 @@ export default function PublicEvent() {
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
-    if (!session && !link) return setError('請先登入再報名')
+    if (!session && !link && !openReg) return setError('請先登入再報名')
     if (!chosen) return setError('請選擇票種')
     if (!form.name.trim()) return setError('請填寫暱稱')
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim())) return setError('Email 格式不正確')
+    if (openReg && form.phone.replace(/\D/g, '').length < 8) return setError('請填寫手機號碼，主辦單位才聯絡得到你')
     for (const q of ev.questions ?? []) {
       if (q.required && !answers[q.id]?.trim()) return setError(`請回答「${q.label}」`)
     }
@@ -200,7 +211,7 @@ export default function PublicEvent() {
     if (!agree) return setError('請勾選同意個人資料使用說明')
     setBusy(true)
     // 送出前再查一次夜城伺服器暱稱，存進報名資料的才是最新的；查不到或太慢就用已知的名稱
-    const latest = link
+    const latest = link || openReg
       ? null
       : await Promise.race([syncName(), new Promise<null>((done) => setTimeout(() => done(null), 4000))])
     const inGuild = !(latest ?? nameSync)?.absent
@@ -297,8 +308,19 @@ export default function PublicEvent() {
         {ev.open && !authLoading && !session && linkInfo === 'bad' && (
           <p className="error">這個專用連結已經用過或過期了，請回 Discord 再按一次「報名與點餐」，或請夥伴重新給你一個。</p>
         )}
-        {ev.open && !authLoading && !session && (linkInfo === undefined || linkInfo === 'bad') && <RegPanelHint />}
-        {ev.open && !authLoading && !session && (linkInfo === undefined || linkInfo === 'bad') && (
+        {ev.open && needLogin && <RegPanelHint />}
+        {ev.open && openReg && (
+          <div className="panel my-regs-login">
+            <div>
+              <strong>不用登入，直接填資料就能報名</strong>
+              <p className="muted small-text">有 Discord 的話，先登入再報名，票券會存到你的帳號，換手機也找得到。</p>
+            </div>
+            <button type="button" className="ghost" onClick={login}>
+              用 Discord 登入
+            </button>
+          </div>
+        )}
+        {ev.open && needLogin && (
           <div className="panel my-regs-login">
             <div>
               <strong>報名前請先登入</strong>
@@ -388,7 +410,7 @@ export default function PublicEvent() {
               {ev.tickets.length === 0 && <p className="muted">還沒有開放的票種。</p>}
             </div>
 
-            {(link || (session && registered === false)) && (
+            {(link || openReg || (session && registered === false)) && (
               <>
                 <h3>報名資料</h3>
                 <div className="public-fields">
@@ -412,7 +434,7 @@ export default function PublicEvent() {
                     />
                   </label>
                   <label>
-                    <span>手機</span>
+                    <span>手機{openReg && ' *'}</span>
                     <input
                       type="tel"
                       value={form.phone}

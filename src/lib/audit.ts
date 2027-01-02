@@ -153,6 +153,7 @@ const fieldLabels: Record<string, string> = {
   reg_deadline: '報名截止',
   reg_account_id: '入帳帳戶',
   reg_waitlist: '候補',
+  reg_open: '免登入報名',
   reg_questions: '報名問題',
   reg_refund_policy: '退費規定',
   reg_offline_pay: 'ATM／超商付款',
