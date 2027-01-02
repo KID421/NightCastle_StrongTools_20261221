@@ -445,6 +445,22 @@ const thumbs: Record<string, ReactNode> = {
       ))}
     </>
   ),
+  // 可疑新成員：放大鏡看其中一位
+  '/newcomers': (
+    <>
+      {[0, 1, 2, 3].map((i) => (
+        <g key={i}>
+          <Box x={20} y={16 + i * 39} w={280} h={33} />
+          <Dot x={42} y={32.5 + i * 39} r={11} c={i === 1 ? Y : L} />
+          <Person x={42} y={34 + i * 39} c="#fff" s={0.42} />
+          <Ln x={64} y={29 + i * 39} w={[70, 54, 82, 60][i]} h={7} c={i === 1 ? T : D} />
+          {i === 1 && <Ln x={128} y={28 + i * 39} w={46} h={9} c={Y} />}
+        </g>
+      ))}
+      <circle cx={216} cy={76} r={34} fill={V} fillOpacity={0.18} stroke={V} strokeWidth={7} />
+      <path d="M241 101l28 28" stroke={V} strokeWidth={11} strokeLinecap="round" />
+    </>
+  ),
   // 成員管理：成員列與身份
   '/members': (
     <>

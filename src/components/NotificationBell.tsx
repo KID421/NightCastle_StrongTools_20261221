@@ -17,6 +17,7 @@ import {
   Coins,
   Joystick,
   Gift,
+  UserSearch,
   type LucideIcon,
 } from 'lucide-react'
 import { supabase, type AppNotification } from '../lib/supabase'
@@ -37,6 +38,7 @@ const kinds: Record<string, { icon: LucideIcon; color: string }> = {
   event_report: { icon: ChartColumn, color: '#8b7cff' },
   work: { icon: Joystick, color: '#ff8ac2' },
   shop: { icon: Gift, color: '#f5c451' },
+  newcomers: { icon: UserSearch, color: '#f2a93b' },
   poll: { icon: Vote, color: '#2ec4b6' },
 }
 

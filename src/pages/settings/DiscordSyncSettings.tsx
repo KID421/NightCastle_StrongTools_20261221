@@ -96,7 +96,7 @@ export default function DiscordSyncSettings() {
       </span>
       <div className="settings-text">
         <strong>Discord 同步</strong>
-        <small className="muted">每天晚上 8 點讀取夜城 Discord 的活動和人數，更新到行事曆與官網，並統計「活躍成員」的發言次數，不讀訊息內容</small>
+        <small className="muted">每天晚上 8 點讀取夜城 Discord 的活動和人數，更新到行事曆與官網，並統計「活躍成員」的發言次數、檢查「可疑新成員」，不讀訊息內容</small>
       </div>
       {s && (
         <label className="switch">
@@ -174,7 +174,7 @@ export default function DiscordSyncSettings() {
             </a>
             ，打開夜城登入用的那個應用程式，選左側「Bot」。
           </li>
-          <li>按「Reset Token」並複製 Token。同一頁的三個 Privileged Gateway Intents 都不用打開。</li>
+          <li>按「Reset Token」並複製 Token。同一頁的 Privileged Gateway Intents 只打開「Server Members Intent」，用來檢查可疑新成員；另外兩個不用打開。</li>
           <li>到 Supabase 的 Edge Functions → Secrets，新增 DISCORD_BOT_TOKEN，值貼上 Token。Token 等於機器人的密碼，不要貼到其他地方。</li>
           <li>在 Edge Functions 新增名為 discord-sync 的函式，貼上程式後部署，再把 Verify JWT 關掉。</li>
           <li>確認上方「夜城 Discord 伺服器」已填伺服器 ID，按「檢查連線」，再按「邀請機器人」加入夜城，最後再檢查一次。</li>
