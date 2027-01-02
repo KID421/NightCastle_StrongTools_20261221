@@ -2600,3 +2600,30 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 .card-title-form > div { display: flex; gap: 0.5rem; }
 .card-title-form input { flex: 1; min-width: 0; }
 .card-title-form button { flex: none; }
+
+/* Discord 服務台 */
+.engage .desk-tabs { margin-bottom: 0; overflow-x: auto; }
+.desk-tabs button { white-space: nowrap; }
+.desk-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.7rem; }
+.desk-list li { display: flex; flex-direction: column; gap: 0.7rem; margin: 0; overflow-wrap: anywhere; }
+.desk-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.2rem 1rem; }
+.desk-body, .desk-facts dd { white-space: pre-wrap; margin: 0; }
+.desk-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.35rem 1rem; margin: 0; }
+.desk-facts dt { color: var(--muted); }
+.desk-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.6rem; }
+.desk-acts select { width: auto; }
+.desk-acts > :first-child { margin-right: auto; }
+.desk-acts .link { display: inline-flex; align-items: center; gap: 0.3rem; }
+.desk-list li.desk-row { flex-direction: row; align-items: center; }
+.desk-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.7rem; }
+.desk-form label, .desk-form-col label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.88rem; color: var(--muted); }
+.desk-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 240px) auto; align-items: center; gap: 0.7rem; }
+.engage .settings-block { margin-bottom: 0; }
+.engage .panel.settings-row { padding: 0.9rem 1.2rem; }
+@media (max-width: 640px) {
+  .desk-facts { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
+  .desk-facts dd { margin-bottom: 0.5rem; }
+  .desk-list li.desk-row { flex-direction: column; align-items: stretch; }
+  .desk-panel { grid-template-columns: minmax(0, 1fr) auto; }
+  .desk-panel .settings-text { grid-column: 1 / -1; }
+}

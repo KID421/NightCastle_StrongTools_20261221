@@ -53,6 +53,7 @@ const Card = lazy(() => import('./pages/Card'))
 const Features = lazy(() => import('./pages/Features'))
 const Resources = lazy(() => import('./pages/Resources'))
 const Engagement = lazy(() => import('./pages/Engagement'))
+const Desk = lazy(() => import('./pages/Desk'))
 const Newcomers = lazy(() => import('./pages/Newcomers'))
 const Insights = lazy(() => import('./pages/Insights'))
 
@@ -294,6 +295,7 @@ export default function App() {
         <Route path="members" element={profile.role === 'admin' ? <Members /> : <Navigate to="/" replace />} />
         <Route path="resources" element={profile.role === 'admin' ? lazyPage(<Resources />) : <Navigate to="/" replace />} />
         <Route path="engagement" element={profile.role === 'admin' ? lazyPage(<Engagement />) : <Navigate to="/" replace />} />
+        <Route path="desk" element={lazyPage(<Desk />)} />
         <Route path="newcomers" element={profile.role === 'admin' ? lazyPage(<Newcomers />) : <Navigate to="/" replace />} />
         <Route path="insights" element={profile.role === 'admin' ? lazyPage(<Insights />) : <Navigate to="/" replace />} />
         <Route path="settings" element={profile.role === 'admin' ? <Settings /> : <Navigate to="/" replace />} />
