@@ -2620,6 +2620,9 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 .desk-floor p { margin: 0; }
 .desk-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.7rem; }
 .desk-form label, .desk-form-col label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.88rem; color: var(--muted); }
+.desk-reg-events { display: flex; flex-direction: column; gap: 0.35rem; }
+.desk-reg-events label { display: flex; flex-direction: row; align-items: center; gap: 0.5rem; }
+.desk-reg-events input { width: auto; }
 .desk-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 240px) auto; align-items: center; gap: 0.7rem; }
 .engage .settings-block { margin-bottom: 0; }
 .engage .panel.settings-row { padding: 0.9rem 1.2rem; }

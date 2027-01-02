@@ -7,12 +7,14 @@ import { projectDates } from '../../lib/projects'
 import { goToPayment, invoiceError } from '../../lib/registration'
 import { saveDeviceTicket } from '../../lib/myRegs'
 import { rememberEvent } from '../../lib/openEvents'
+import { forgetRegLink, useRegLink } from '../../lib/regLink'
 import InvoiceFields from '../../components/InvoiceFields'
 import { twd } from '../../lib/date'
 import type { InvoiceInfo, RegQuestion } from '../../lib/supabase'
 import { useAuth } from '../../auth/AuthProvider'
 import { discordAccountName } from '../../lib/discord'
 import EventPhotos from '../../components/EventPhotos'
+import RegPanelHint from '../../components/RegPanelHint'
 import EventPlace from '../../components/EventPlace'
 import ShareButton from '../../components/ShareButton'
 import { shareEventUrl, shareText } from '../../lib/share'
@@ -103,6 +105,9 @@ export default function PublicEvent() {
   // 同一個 Discord 帳號只能報名一次（0073）：已經報名就不顯示表單。null＝還在查；查不到時照常顯示，由資料庫擋
   const [registered, setRegistered] = useState<{ status: string } | false | null>(null)
   const userId = session?.user.id
+  // 機器人給的專用連結（0099）。已經登入就用登入的帳號，不看連結
+  const linkInfo = useRegLink(slug)
+  const link = !session && linkInfo && linkInfo !== 'bad' ? linkInfo : null
   useEffect(() => {
     if (!userId) return
     let alive = true
@@ -164,7 +169,9 @@ export default function PublicEvent() {
   // 會自動存進報名資料的 Discord 名稱：在夜城伺服器裡用伺服器暱稱，不在就用 Discord 名稱
   const accountName = discordAccountName(session)
   const discordName =
-    (profile?.guild_synced_at && !nameSync?.absent ? profile.display_name : accountName) ?? profile?.display_name
+    link?.name ??
+    (profile?.guild_synced_at && !nameSync?.absent ? profile.display_name : accountName) ??
+    profile?.display_name
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }))
 
   const login = () => {
@@ -176,7 +183,7 @@ export default function PublicEvent() {
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
-    if (!session) return setError('請先登入再報名')
+    if (!session && !link) return setError('請先登入再報名')
     if (!chosen) return setError('請選擇票種')
     if (!form.name.trim()) return setError('請填寫暱稱')
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim())) return setError('Email 格式不正確')
@@ -193,7 +200,9 @@ export default function PublicEvent() {
     if (!agree) return setError('請勾選同意個人資料使用說明')
     setBusy(true)
     // 送出前再查一次夜城伺服器暱稱，存進報名資料的才是最新的；查不到或太慢就用已知的名稱
-    const latest = await Promise.race([syncName(), new Promise<null>((done) => setTimeout(() => done(null), 4000))])
+    const latest = link
+      ? null
+      : await Promise.race([syncName(), new Promise<null>((done) => setTimeout(() => done(null), 4000))])
     const inGuild = !(latest ?? nameSync)?.absent
     const { data, error } = await supabase.rpc('register_event', {
       p_slug: slug,
@@ -208,6 +217,7 @@ export default function PublicEvent() {
       ...(transferNow ? { p_last5: last5 } : {}),
       // 名稱由資料庫填；只有不在夜城伺服器時才需要說明（0072）
       ...(inGuild ? {} : { p_in_guild: false }),
+      ...(link ? { p_link: link.token } : {}),
     })
     if (error) {
       setBusy(false)
@@ -216,6 +226,7 @@ export default function PublicEvent() {
     const r = data as { token: string; status: string }
     saveDeviceTicket(r.token)
     sessionStorage.removeItem(draftKey(slug))
+    forgetRegLink(slug)
     if (needInvoice) {
       const { error: invError } = await supabase.rpc('set_registration_invoice', {
         p_token: r.token,
@@ -275,7 +286,19 @@ export default function PublicEvent() {
         {ev.intro && <MentionText className="public-intro" text={ev.intro} onTagClick={null} />}
         <EventPhotos photos={ev.photos} />
 
-        {ev.open && !authLoading && !session && (
+        {ev.open && link && (
+          <div className="panel my-regs-login">
+            <div>
+              <strong>{link.name}，直接填資料就能報名</strong>
+              <p className="muted small-text">這是機器人給你的專用連結，不用登入，報名成功後就會失效。請不要傳給別人。</p>
+            </div>
+          </div>
+        )}
+        {ev.open && !authLoading && !session && linkInfo === 'bad' && (
+          <p className="error">這個專用連結已經用過或過期了，請回 Discord 再按一次「報名與點餐」。</p>
+        )}
+        {ev.open && !authLoading && !session && (linkInfo === undefined || linkInfo === 'bad') && <RegPanelHint />}
+        {ev.open && !authLoading && !session && (linkInfo === undefined || linkInfo === 'bad') && (
           <div className="panel my-regs-login">
             <div>
               <strong>報名前請先登入</strong>
@@ -365,7 +388,7 @@ export default function PublicEvent() {
               {ev.tickets.length === 0 && <p className="muted">還沒有開放的票種。</p>}
             </div>
 
-            {session && registered === false && (
+            {(link || (session && registered === false)) && (
               <>
                 <h3>報名資料</h3>
                 <div className="public-fields">
@@ -497,7 +520,7 @@ export default function PublicEvent() {
                           <strong>{twd(price)}</strong>
                         </dd>
                         <dt>匯款帳戶</dt>
-                        <dd className="pre">{ev.transfer_info ?? '請聯絡主辦單位'}</dd>
+                        <dd className="pre">{link?.transfer_info ?? ev.transfer_info ?? '請聯絡主辦單位'}</dd>
                       </dl>
                     </div>
                     <div className="public-fields">

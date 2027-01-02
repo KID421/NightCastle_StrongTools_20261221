@@ -1,4 +1,4 @@
-// 夜城工具人：Discord 服務台（建議箱、住客申請、定期提醒；資料表見 0097、0098）
+// 夜城工具人：Discord 服務台（建議箱、住客申請、定期提醒、報名與點餐；資料表見 0097～0099）
 //
 // 誰會呼叫：
 //   - Discord：有人按按鈕、送出表單（Interactions Endpoint），每次都驗證簽章
@@ -72,6 +72,7 @@ async function db(path: string, init: RequestInit = {}): Promise<Any> {
     headers: { ...serviceHeaders(), 'Content-Type': 'application/json', ...(init.headers ?? {}) },
   })
   const text = await res.text()
+  if (!res.ok && /bot_reg_menu|reg_panel/.test(text)) throw new HttpError(400, '請先在 Supabase 執行 0099_reg_links')
   if (res.status === 404 && text.includes('bot_'))
     throw new HttpError(400, `請先在 Supabase 執行 ${text.includes('bot_floor') ? '0098_resident_floors' : '0097_discord_desk'}`)
   if (!res.ok) throw new Error(`資料庫錯誤 ${res.status}: ${text}`)
@@ -350,6 +351,33 @@ async function saveApplication(i: Any, user: Any) {
   return { content: `✅ 申請已送出，請到 <#${thread.id}> 查看。` }
 }
 
+const REG_STATUS: Record<string, string> = { paid: '報名成功', free: '報名成功', pending: '等待付款或確認收款', waitlist: '候補中' }
+
+/** 專用連結：只回給按按鈕的人。已報名的給票券，還沒報名的給單次報名連結，都不能登入帳號 */
+async function regMenu(i: Any, user: Any) {
+  const r = await rpc('bot_reg_menu', { p_guild: i.guild_id ?? null, p_discord: user.id, p_name: personName(i.member, user) })
+  if (r.error) return { content: `❌ ${r.error}` }
+  const site = `${config().siteUrl.replace(/[#?].*$/, '').replace(/\/+$/, '')}/`
+  // 每個連結一列，一則訊息最多 5 列；票券優先
+  const items = [
+    ...(r.tickets as Any[]).map((t) => ({
+      line: `🎟️ **${t.event}**：${REG_STATUS[t.status] ?? t.status}`,
+      label: `${t.meal ? '看票券、點餐' : '看我的報名'}：${t.event}`,
+      url: `${site}#/r/${t.token}`,
+    })),
+    ...(r.events as Any[]).map((e) => ({
+      line: `📝 **${e.event}**：還沒報名`,
+      label: `我要報名：${e.event}`,
+      url: `${site}#/e/${encodeURIComponent(e.slug)}?k=${e.token}`,
+    })),
+  ].slice(0, 5)
+  if (!items.length) return { content: '你目前沒有進行中的報名，也沒有開放報名的活動。' }
+  return {
+    content: `${items.map((x) => x.line).join('\n')}\n\n下面是你專用的連結，打開就能用，不用登入。請不要傳給別人，拿到的人可以用你的名義報名或改你的點餐。${r.events.length ? '報名連結 24 小時內有效，過期再按一次按鈕就好。' : ''}`,
+    components: items.map((x) => ({ type: 1, components: [{ type: 2, style: 5, label: [...x.label].slice(0, 78).join(''), url: x.url }] })),
+  }
+}
+
 const lockThread = (id: string) => discord('PATCH', `/channels/${id}`, { archived: true, locked: true })
 
 function interaction(i: Any): Response {
@@ -362,6 +390,7 @@ function interaction(i: Any): Response {
     // 表單必須在 3 秒內直接回傳，所以這兩個不查資料庫
     if (id === 'nc:suggest') return json({ type: 9, data: suggestModal })
     if (id === 'nc:resident:write') return json({ type: 9, data: residentModal })
+    if (id === 'nc:reg') return later(i, () => regMenu(i, user))
     if (id === 'nc:resident') return later(i, () => residentStart(i, user))
     if (id.startsWith('nc:close:')) {
       const perms = BigInt(i.member?.permissions ?? '0')
@@ -477,13 +506,20 @@ const panels: Record<string, { column: string; message: Record<string, unknown> 
       components: [button('nc:resident', '入住申請', 3, '📩')],
     },
   },
+  reg: {
+    column: 'reg_panel',
+    message: {
+      embeds: [{ title: '🎟️ 活動報名與點餐', description: '用手機也能報名、看票券、點餐，不用登入網站。\n按下方按鈕，機器人會給你專用連結，只有你看得到。', color: PURPLE }],
+      components: [button('nc:reg', '報名與點餐', 1, '🎫')],
+    },
+  },
 }
 
 /** 發送按鈕面板；原本發過的會刪掉 */
 async function sendPanel(kind: unknown, channel: unknown) {
   const p = panels[String(kind)]
   if (!p || !isId(channel)) throw new HttpError(400, '請選擇頻道')
-  const [s] = await db('bot_settings?select=connected_at,suggest_panel,resident_panel')
+  const [s] = await db('bot_settings?select=*')
   if (!s?.connected_at) throw new HttpError(400, '請先按「連接 Discord」')
   const ch = await discord('GET', `/channels/${channel}`)
   if (ch.guild_id !== (await guildId()) || ch.type !== 0) throw new HttpError(400, '請選夜城的文字頻道')
