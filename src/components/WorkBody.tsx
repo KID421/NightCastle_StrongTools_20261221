@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Code2, Play, Smartphone, Video } from 'lucide-react'
+import FastImg from './FastImg'
 import { PHOTO_BUCKET, useSignedUrls } from '../lib/receipts'
 import { platformOf, workLinks, youtubeEmbed, type WorkDetail } from '../lib/works'
 import MentionText from './MentionText'
@@ -7,7 +8,7 @@ import MentionText from './MentionText'
 /** 作品內容：封面、連結、介紹、影片、截圖。平台的作品面板與官網作品頁共用 */
 export default function WorkBody({ work }: { work: WorkDetail }) {
   const [view, setView] = useState<string | null>(null)
-  const urls = useSignedUrls([...(work.cover ? [work.cover] : []), ...work.photos], PHOTO_BUCKET)
+  const urls = useSignedUrls(work.photos, PHOTO_BUCKET)
   const thumbs = useSignedUrls(work.photos, PHOTO_BUCKET, true)
   const embed = youtubeEmbed(work.video_url)
   const links = workLinks(work)
@@ -15,7 +16,7 @@ export default function WorkBody({ work }: { work: WorkDetail }) {
 
   return (
     <div className="work-body">
-      {work.cover && urls[work.cover] && <img className="work-cover" src={urls[work.cover]} alt="" />}
+      {work.cover && <FastImg className="work-cover" path={work.cover} />}
       {work.tagline && <p className="site-lead">{work.tagline}</p>}
       {people.length > 0 && <small className="muted">{people.join(' · ')}</small>}
       {(links.length > 0 || work.repo_url || (work.video_url && !embed)) && (

@@ -65,11 +65,15 @@ export function stripSignedSrc(html: string) {
   return doc.body.innerHTML
 }
 
-/** 把 data-path 換成可以看的限時網址 */
-export async function hydrateImages(html: string, bucket: string) {
+/** 把 data-path 換成可以看的限時網址。thumb：先用縮圖 */
+export async function hydrateImages(html: string, bucket: string, thumb = false) {
   const paths = imagePaths(html)
   if (!paths.length) return html
-  const urls = await signUrls(paths, bucket)
+  return withUrls(html, await signUrls(paths, bucket, thumb))
+}
+
+/** 把 data-path 換成已經拿到的網址 */
+export function withUrls(html: string, urls: Record<string, string>) {
   const doc = new DOMParser().parseFromString(html, 'text/html')
   doc.querySelectorAll<HTMLImageElement>('img[data-path]').forEach((img) => {
     const url = urls[img.dataset.path ?? '']

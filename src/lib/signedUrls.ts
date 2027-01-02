@@ -117,3 +117,13 @@ export async function signUrls(paths: string[], bucket: string, thumb = false) {
   if (need.length) await request(bucket, need)
   return cachedUrls(paths, bucket, thumb)
 }
+
+/** 先把圖片下載到瀏覽器；回傳有沒有成功 */
+export function preloadImage(url: string) {
+  const img = new Image()
+  img.src = url
+  return img.decode().then(
+    () => true,
+    () => false,
+  )
+}

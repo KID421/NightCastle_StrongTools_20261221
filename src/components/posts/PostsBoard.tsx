@@ -20,6 +20,8 @@ import {
 } from 'lucide-react'
 import { supabase, type Profile, type ProjectPost } from '../../lib/supabase'
 import { PHOTO_BUCKET, removeReceipts, uploadReceipt, useSignedUrls } from '../../lib/receipts'
+import { preloadImage, signUrls } from '../../lib/signedUrls'
+import FastImg from '../FastImg'
 import {
   excerpt,
   extractRefs,
@@ -246,8 +248,11 @@ function PostList({
   const posts = useMemo(() => (all && tag ? all.filter((p) => p.tags?.includes(tag)) : all), [all, tag])
   const covers = useMemo(() => (posts ?? []).map(coverOf).filter((c): c is string => Boolean(c)), [posts])
   const thumbs = useSignedUrls(covers, PHOTO_BUCKET, true)
-  // 第一篇是大圖，用原圖
-  const large = useSignedUrls(covers.slice(0, 1), PHOTO_BUCKET)
+  // 手指或滑鼠碰到卡片就先下載文章開頭的圖，點進去時通常已經好了
+  const warm = (p: ProjectPost) => {
+    const first = [...new Set([p.cover, ...imagePaths(p.body)])].filter((x): x is string => Boolean(x)).slice(0, 3)
+    void signUrls(first, PHOTO_BUCKET).then((m) => Object.values(m).forEach((u) => void preloadImage(u)))
+  }
   const imageCount = useMemo(() => (all ?? []).reduce((s, p) => s + filesOf(p).length, 0), [all])
   const isNews = scope.projectId === null
 
@@ -304,17 +309,25 @@ function PostList({
         {posts?.map((p, i) => {
           const author = members.find((m) => m.id === p.author_id)
           const cover = coverOf(p)
-          const src = cover && (i === 0 && !tag ? large : thumbs)[cover]
+          const featured = i === 0 && !tag
           return (
             <button
               key={p.id}
               type="button"
-              className={`post-card ${i === 0 && !tag ? 'featured' : ''} ${cover ? '' : 'no-cover'}`}
+              className={`post-card ${featured ? 'featured' : ''} ${cover ? '' : 'no-cover'}`}
+              onPointerEnter={() => warm(p)}
+              onFocus={() => warm(p)}
               onClick={() => onOpen(p.id)}
             >
               {cover && (
                 <div className="post-cover">
-                  {src ? <img src={src} alt="" loading="lazy" /> : <span className="skeleton" />}
+                  {featured ? (
+                    <FastImg path={cover} />
+                  ) : thumbs[cover] ? (
+                    <img src={thumbs[cover]} alt="" loading="lazy" />
+                  ) : (
+                    <span className="skeleton" />
+                  )}
                 </div>
               )}
               <div className="post-card-text">
@@ -388,8 +401,7 @@ function PostReader({
   onEdit: () => void
   onDelete: () => void
 }) {
-  const paths = useMemo(() => [...(post.cover ? [post.cover] : []), ...post.photos], [post.cover, post.photos])
-  const urls = useSignedUrls(paths, PHOTO_BUCKET)
+  const urls = useSignedUrls(post.photos, PHOTO_BUCKET)
   const tiles = useSignedUrls(post.photos, PHOTO_BUCKET, true)
   // 相簿前兩張排得比較大，用原圖
   const tileUrl = (path: string, i: number) => (i < 2 ? urls : tiles)[path]
@@ -426,7 +438,7 @@ function PostReader({
 
       {post.cover && (
         <div className="post-reader-cover">
-          {urls[post.cover] ? <img src={urls[post.cover]} alt="" /> : <span className="skeleton" />}
+          <FastImg path={post.cover} />
         </div>
       )}
 

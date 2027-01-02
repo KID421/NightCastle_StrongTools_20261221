@@ -31,11 +31,12 @@ async function draw(file: Blob, side: number, type: string, quality: number) {
   }
 }
 
-/** 上傳前在瀏覽器縮圖壓縮成 JPEG，節省免費方案的儲存空間 */
+/** 上傳前在瀏覽器縮圖壓縮。WebP 0.85 比原本的 JPEG 0.82 小約四成，畫質也比較接近原圖；Safari 不會輸出 WebP，維持 JPEG */
 async function compress(file: File, side: number): Promise<Blob> {
   if (file.type === 'image/gif') return file
   try {
-    const blob = await draw(file, side, 'image/jpeg', 0.82)
+    const webp = await draw(file, side, 'image/webp', 0.85)
+    const blob = webp?.type === 'image/webp' ? webp : await draw(file, side, 'image/jpeg', 0.82)
     return blob && blob.size < file.size ? blob : file
   } catch {
     return file
@@ -92,8 +93,7 @@ export async function uploadSmall(folder: string, file: File, bucket = BUCKET) {
 
 export async function uploadReceipt(txnId: string, file: File, bucket = BUCKET, side = MAX_SIDE) {
   const blob = await compress(file, side)
-  const ext = blob.type === 'image/jpeg' ? 'jpg' : (file.name.split('.').pop() ?? 'img').toLowerCase()
-  const path = `${txnId}/${crypto.randomUUID()}.${ext}`
+  const path = `${txnId}/${crypto.randomUUID()}.${extOf(blob, file)}`
   const { error } = await supabase.storage
     .from(bucket)
     .upload(path, blob, { contentType: blob.type || file.type, cacheControl: CACHE_CONTROL })
