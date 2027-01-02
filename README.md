@@ -101,6 +101,7 @@
 95. `0095_newcomers.sql`：可疑新成員名單（需先執行 0016、0035、0036；執行後要重新部署 `discord-sync`）
 96. `0096_hide_avatar.sql`：管理員可以把成員頭像換成預設圖（需先執行 0027、0081、0095；之後如果重跑 0027，要再跑一次 0096）
 97. `0097_discord_desk.sql`：Discord 服務台：建議箱、住客申請、定期提醒（需先執行 0016、0027、0035；執行後照下面「Discord 服務台」部署 `discord-bot`）
+98. `0098_resident_floors.sql`：住客申請通過後由機器人建立樓層頻道（需先執行 0097；執行後重新部署 `discord-bot`，再到「Discord 服務台」→「設定」補上「管理頻道」權限）
 
 ### 工具人 AI
 1. 在 SQL Editor 執行 `0052_assistant.sql`。
@@ -137,11 +138,12 @@
 ### Discord 服務台（建議箱、住客申請、定期提醒）
 按鈕和表單由 Discord 直接傳到 Edge Function，不用 24 小時主機，也不用打開 Message Content Intent。要先完成上面的「Discord 同步」設定（共用 `DISCORD_BOT_TOKEN`）。
 
-1. 在 SQL Editor 執行 `0097_discord_desk.sql`。
+1. 在 SQL Editor 依序執行 `0097_discord_desk.sql`、`0098_resident_floors.sql`。
 2. **Edge Functions → Deploy a new function → Via Editor**，名稱填 `discord-bot`，貼上 `supabase/functions/discord-bot/index.ts` → **Deploy**，再把 **Verify JWT** 關掉（函式自己驗證 Discord 的簽章和登入身分）。
 3. 網站「Discord 服務台」→「設定」：按「連接 Discord」；缺權限時按「補上權限」重新授權，再檢查一次。
 4. 選頻道發送「建議箱」和「住客登記」按鈕，試填一次，再刪掉舊機器人發的按鈕。
 5. 「定期提醒」貼上舊機器人的 `scheduledChannels.json` 匯入，挑一則按「測試」。先關掉舊機器人的提醒，再打開「自動提醒」。
+6. 「住客申請」按「通過並建立樓層」，確認名稱後機器人會建立類別、文字頻道和選填的語音頻道，需要「管理頻道」權限。程式只新增頻道，不會修改或刪除現有頻道。
 
 ### 2. Discord 登入
 1. 到 [Discord Developer Portal](https://discord.com/developers/applications) 建立 Application。

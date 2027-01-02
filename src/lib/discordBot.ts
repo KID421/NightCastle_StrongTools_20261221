@@ -1,15 +1,15 @@
 import { supabase, supabaseAnonKey, supabaseUrl } from './supabase'
 
 /**
- * 邀請機器人時要的權限：檢視頻道、發送訊息、嵌入連結、管理討論串、建立私人討論串、在討論串中傳送訊息。
+ * 邀請機器人時要的權限：管理頻道、檢視頻道、發送訊息、嵌入連結、管理討論串、建立私人討論串、在討論串中傳送訊息。
  * 重新邀請會蓋掉原本的權限，所以全站的邀請連結都用這一個；要和 discord-bot 的 NEEDED 一致。
  */
-export const BOT_PERMISSIONS = [10n, 11n, 14n, 34n, 36n, 38n].reduce((sum, bit) => sum | (1n << bit), 0n).toString()
+export const BOT_PERMISSIONS = [4n, 10n, 11n, 14n, 34n, 36n, 38n].reduce((sum, bit) => sum | (1n << bit), 0n).toString()
 
 export const botInvite = (appId: string) =>
   `https://discord.com/oauth2/authorize?client_id=${appId}&scope=bot&permissions=${BOT_PERMISSIONS}`
 
-type Task = 'connect' | 'channels' | 'names' | 'panel' | 'test' | 'review' | 'close'
+type Task = 'connect' | 'channels' | 'names' | 'panel' | 'test' | 'review' | 'build' | 'close'
 
 /** 呼叫 discord-bot Edge Function（Discord 服務台，0097） */
 export async function callBot<T>(task: Task, extra: Record<string, unknown> = {}): Promise<T> {
@@ -67,6 +67,28 @@ export interface Application {
   thread_closed: boolean
   reviewed_by: string | null
   created_at: string
+  floor_ids: { category?: string; text?: string; voice?: string }
+  floor_done: boolean
+}
+
+export interface FloorDraft {
+  category: string
+  text: string
+  voice: string
+  adult: boolean
+  hidden: boolean
+}
+
+/** 從申請單猜出要建的名稱，夥伴確認後才會建立 */
+export function floorDraft(a: Pick<Application, 'floor' | 'channels' | 'options'>): FloorDraft {
+  const lines = a.channels.split('\n').map((l) => l.trim()).filter(Boolean)
+  const pick = (kind: string) => {
+    const line = lines.find((l) => new RegExp(`^${kind}[^:：]*[:：]`).test(l))
+    const name = line?.replace(/^[^:：]*[:：]/, '').trim() ?? ''
+    return /^(無|沒有|不用|不需要|否|no|none|x|-)$/i.test(name) ? '' : name.slice(0, 100)
+  }
+  const plain = lines.find((l) => !/[:：]/.test(l)) ?? ''
+  return { category: a.floor, text: pick('文字') || plain.slice(0, 100), voice: pick('語音'), adult: a.options.includes('adult'), hidden: false }
 }
 
 /** 和 discord-bot 的 residentOptions 對應 */

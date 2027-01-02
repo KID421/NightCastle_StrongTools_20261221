@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, ExternalLink, Lock, Trash2, X } from 'lucide-react'
+import { Building2, Check, ExternalLink, Lock, Trash2, X } from 'lucide-react'
 import { useAuth } from '../../auth/AuthProvider'
 import { supabase } from '../../lib/supabase'
-import { applicationOptions, callBot, needDeskSql, type Application, type ApplicationStatus } from '../../lib/discordBot'
+import { applicationOptions, callBot, floorDraft, needDeskSql, type Application, type ApplicationStatus, type FloorDraft } from '../../lib/discordBot'
 import { formatDateTime } from '../../lib/date'
 import { useUI } from '../../lib/ui'
 
@@ -21,18 +21,19 @@ export default function Residents() {
   const [error, setError] = useState('')
   const [tab, setTab] = useState<ApplicationStatus>('open')
   const [busy, setBusy] = useState(false)
+  const [floor, setFloor] = useState<{ id: string; draft: FloorDraft } | null>(null)
   const [notes, setNotes] = useState<Record<string, string>>({})
 
   const load = useCallback(async () => {
     const [{ data, error }, { data: app }] = await Promise.all([
       supabase
         .from('bot_applications')
-        .select('id, discord_id, name, floor, channels, purpose, options, managers, status, note, thread_id, thread_closed, reviewed_by, created_at')
+        .select('id, discord_id, name, floor, channels, purpose, options, managers, status, note, thread_id, thread_closed, reviewed_by, created_at, floor_ids, floor_done')
         .order('created_at', { ascending: false })
         .limit(500),
       supabase.from('app_settings').select('discord_guild_id').maybeSingle(),
     ])
-    if (error) return setError(needDeskSql(error))
+    if (error) return setError(error.code === '42703' ? '請先在 Supabase 執行 0098_resident_floors 的 SQL。' : needDeskSql(error))
     setGuild((app as { discord_guild_id: string | null } | null)?.discord_guild_id ?? '')
     setList(data as Application[])
   }, [])
@@ -55,6 +56,21 @@ export default function Residents() {
       const r = await callBot<{ warning?: string }>('review', { id: a.id, status, note: notes[a.id] ?? '' })
       if (r.warning) throw new Error(r.warning)
       return status === 'approved' ? '已通過，並在討論串通知申請人' : '已標記未通過，並在討論串通知申請人'
+    })
+  /** 建立樓層；還沒審核的會先標記通過 */
+  const build = (a: Application, draft: FloorDraft) =>
+    run(async () => {
+      const warnings: string[] = []
+      if (a.status === 'open') {
+        const r = await callBot<{ warning?: string }>('review', { id: a.id, status: 'approved', note: notes[a.id] ?? '' })
+        if (r.warning) warnings.push(r.warning)
+        setTab('approved')
+      }
+      const r = await callBot<{ warning?: string }>('build', { id: a.id, ...draft })
+      setFloor(null)
+      if (r.warning) warnings.push(r.warning)
+      if (warnings.length) throw new Error(warnings.at(-1))
+      return '樓層已建立，並在討論串通知申請人'
     })
   const close = (a: Application) =>
     run(async () => {
@@ -132,11 +148,31 @@ export default function Residents() {
                   onChange={(e) => setNotes({ ...notes, [a.id]: e.target.value })}
                 />
               )}
+              {floor?.id === a.id && (
+                <FloorForm
+                  value={floor.draft}
+                  busy={busy}
+                  label={a.status === 'open' ? '通過並建立' : '建立樓層'}
+                  onChange={(draft) => setFloor({ id: a.id, draft })}
+                  onCancel={() => setFloor(null)}
+                  onSubmit={() => void build(a, floor.draft)}
+                />
+              )}
               <div className="desk-acts">
                 {a.thread_id && guild && (
                   <a className="link small-text" href={`https://discord.com/channels/${guild}/${a.thread_id}`} target="_blank" rel="noreferrer noopener">
                     <ExternalLink size={14} /> 打開討論串
                   </a>
+                )}
+                {a.floor_done && a.floor_ids.text && guild && (
+                  <a className="link small-text" href={`https://discord.com/channels/${guild}/${a.floor_ids.text}`} target="_blank" rel="noreferrer noopener">
+                    <Building2 size={14} /> 打開樓層
+                  </a>
+                )}
+                {(a.status === 'open' || (a.status === 'approved' && !a.floor_done)) && floor?.id !== a.id && (
+                  <button className="ghost small" disabled={busy} onClick={() => setFloor({ id: a.id, draft: floorDraft(a) })}>
+                    <Building2 size={14} /> {a.status === 'open' ? '通過並建立樓層' : '建立樓層'}
+                  </button>
                 )}
                 {a.status === 'open' ? (
                   <>
@@ -144,7 +180,7 @@ export default function Residents() {
                       <X size={14} /> 不通過
                     </button>
                     <button className="small" disabled={busy} onClick={() => void review(a, 'approved')}>
-                      <Check size={14} /> 通過
+                      <Check size={14} /> 只通過
                     </button>
                   </>
                 ) : (
@@ -165,7 +201,62 @@ export default function Residents() {
           ))}
         </ul>
       )}
-      <p className="muted small-text">「通過」只會通知申請人，頻道和權限請到 Discord 建立；需要提醒的樓層，再由管理員加到「定期提醒」。</p>
+      <p className="muted small-text">「只通過」會通知申請人，不會建立頻道。需要提醒的樓層，建好後由管理員加到「定期提醒」。</p>
     </>
+  )
+}
+
+function FloorForm(props: {
+  value: FloorDraft
+  busy: boolean
+  label: string
+  onChange: (v: FloorDraft) => void
+  onCancel: () => void
+  onSubmit: () => void
+}) {
+  const { value: v, busy, label, onChange, onCancel, onSubmit } = props
+  const text = (key: 'category' | 'text' | 'voice') => ({
+    maxLength: 100,
+    value: v[key],
+    onChange: (e: { target: { value: string } }) => onChange({ ...v, [key]: e.target.value }),
+  })
+  return (
+    <form
+      className="desk-floor"
+      onSubmit={(e) => {
+        e.preventDefault()
+        onSubmit()
+      }}
+    >
+      <div className="desk-form">
+        <label>
+          樓層名稱（類別）
+          <input required {...text('category')} />
+        </label>
+        <label>
+          文字頻道
+          <input required {...text('text')} />
+        </label>
+        <label>
+          語音頻道（留空就不建立）
+          <input {...text('voice')} />
+        </label>
+      </div>
+      <label className="check">
+        <input type="checkbox" checked={v.adult} onChange={(e) => onChange({ ...v, adult: e.target.checked })} /> 18 禁，設成年齡限制頻道
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={v.hidden} onChange={(e) => onChange({ ...v, hidden: e.target.checked })} /> 不公開，只有樓主和伺服器管理員看得到
+      </label>
+      <p className="muted small-text">負責人和其他樓層管理員可以管理自己樓層的頻道。樓主想自己切換公開或私人，要由伺服器管理員在 Discord 打開「管理權限」。</p>
+      <div className="row-left wrap">
+        <button className="small" disabled={busy || !v.category.trim() || !v.text.trim()}>
+          <Building2 size={14} /> {busy ? '建立中…' : label}
+        </button>
+        <button type="button" className="ghost small" disabled={busy} onClick={onCancel}>
+          取消
+        </button>
+      </div>
+    </form>
   )
 }
