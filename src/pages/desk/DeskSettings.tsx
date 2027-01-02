@@ -19,11 +19,17 @@ interface Status {
   connected_at: string | null
   suggest_panel: Panel
   resident_panel: Panel
+  reg_panel: Panel
+}
+interface RegEvent {
+  id: string
+  name: string
 }
 
 const panels = [
   { kind: 'suggest', column: 'suggest_panel', name: '建議箱', hint: '按下後填主題和內容' },
   { kind: 'resident', column: 'resident_panel', name: '住客登記', hint: '申請人的私人討論串會開在這個頻道底下' },
+  { kind: 'reg', column: 'reg_panel', name: '報名與點餐', hint: '機器人私下給本人專用連結，手機不用登入' },
 ] as const
 
 export default function DeskSettings() {
@@ -36,16 +42,19 @@ export default function DeskSettings() {
   const [appId, setAppId] = useState('')
   const [channels, setChannels] = useState<BotChannel[] | null>(null)
   const [pick, setPick] = useState<Record<string, string>>({})
+  const [regProjects, setRegProjects] = useState<string[]>([])
+  const [regEvents, setRegEvents] = useState<RegEvent[]>([])
   const [busy, setBusy] = useState<string | null>(null)
 
   const load = useCallback(async (withForm: boolean) => {
     const { data, error } = await supabase
       .from('bot_settings')
-      .select('suggest_thread_id, resident_role_id, resident_rules, remind_title, remind_text, remind_text_adult, connected_at, suggest_panel, resident_panel')
+      .select('suggest_thread_id, resident_role_id, resident_rules, remind_title, remind_text, remind_text_adult, connected_at, suggest_panel, resident_panel, reg_panel, reg_projects')
       .maybeSingle()
-    if (error || !data) return setError(error ? needDeskSql(error) : '讀不到設定，請重新整理')
-    const { connected_at, suggest_panel, resident_panel, ...rest } = data as Status & Record<keyof Form, string | null>
-    setStatus({ connected_at, suggest_panel, resident_panel })
+    if (error || !data) return setError(error?.code === '42703' ? '請先在 Supabase 執行 0099_reg_links 的 SQL。' : error ? needDeskSql(error) : '讀不到設定，請重新整理')
+    const { connected_at, suggest_panel, resident_panel, reg_panel, reg_projects, ...rest } = data as Status & { reg_projects: string[] } & Record<keyof Form, string | null>
+    setStatus({ connected_at, suggest_panel, resident_panel, reg_panel })
+    setRegProjects(reg_projects)
     if (withForm) setForm({ ...rest, suggest_thread_id: rest.suggest_thread_id ?? '', resident_role_id: rest.resident_role_id ?? '' } as Form)
   }, [])
   const loadChannels = useCallback(
@@ -59,6 +68,13 @@ export default function DeskSettings() {
   useEffect(() => {
     void load(true)
     void loadChannels()
+    void supabase
+      .from('projects')
+      .select('id, name')
+      .eq('reg_enabled', true)
+      .not('reg_slug', 'is', null)
+      .order('starts_on')
+      .then(({ data }) => setRegEvents((data as RegEvent[] | null) ?? []))
   }, [load, loadChannels])
 
   const connect = async () => {
@@ -92,6 +108,18 @@ export default function DeskSettings() {
     }
     await load(false)
     setBusy(null)
+  }
+
+  const toggleEvent = async (id: string, on: boolean) => {
+    const next = on ? [...regProjects, id] : regProjects.filter((x) => x !== id)
+    setRegProjects(next)
+    setBusy('events')
+    const { error } = await supabase.from('bot_settings').update({ reg_projects: next }).eq('id', true)
+    setBusy(null)
+    if (error) {
+      setRegProjects(regProjects)
+      toast(error.message, 'error')
+    } else toast('已儲存')
   }
 
   const save = async () => {
@@ -167,6 +195,23 @@ export default function DeskSettings() {
             </div>
           )
         })}
+        <div className="desk-reg-events">
+          <strong>「報名與點餐」可以報名的活動</strong>
+          {regEvents.map((e) => (
+            <label key={e.id}>
+              <input
+                type="checkbox"
+                checked={regProjects.includes(e.id)}
+                disabled={busy !== null}
+                onChange={(ev) => void toggleEvent(e.id, ev.target.checked)}
+              />
+              <span>{e.name}</span>
+            </label>
+          ))}
+          <small className="muted">
+            {regEvents.length ? '改了馬上生效，不用重新發送按鈕。' : '目前沒有開放報名的活動。'}已經報名的人不受影響，按下後一定拿得到自己的票券連結。
+          </small>
+        </div>
         <p className="muted small-text">舊機器人發的按鈕還是會傳到舊機器人，換好之後請在 Discord 刪掉那幾則訊息。</p>
       </div>
 

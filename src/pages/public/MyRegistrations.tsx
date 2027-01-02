@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import { Link, useNavigationType } from 'react-router-dom'
+import RegPanelHint from '../../components/RegPanelHint'
 import { CalendarDays, LogOut, RefreshCw, Ticket } from 'lucide-react'
 import { isStaff, supabase } from '../../lib/supabase'
 import { useAuth } from '../../auth/AuthProvider'
@@ -148,6 +149,7 @@ export default function MyRegistrations() {
             <button onClick={login}>用 Discord 登入</button>
           </div>
         )}
+        {!loading && !session && <RegPanelHint />}
 
         {!regs && !error && <div className="skeleton" style={{ height: 180 }} />}
 
