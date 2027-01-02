@@ -195,6 +195,7 @@ const fieldLabels: Record<string, string> = {
   closed: '已截止',
   display_name: '名稱',
   role: '身份',
+  avatar_hidden: '頭像',
   discord_guild_id: 'Discord 伺服器',
   default_role: '新登入者身份',
   guest_features: '對一般成員開放其他功能',
@@ -273,6 +274,7 @@ const statusLabels: Record<string, Record<string, string>> = {
 const enumLabels: Record<string, Record<string, string>> = {
   costume: { none: '不變裝', party: '派對帽', santa: '聖誕帽', sausage: '全街香腸人' },
   role: { pending: '待審核', guest: '一般成員', member: '夥伴', admin: '管理員' },
+  avatar_hidden: { true: '預設圖', false: 'Discord 頭像' },
   default_role: { pending: '待審核', guest: '一般成員' },
   priority: { '0': '無', '1': '低', '2': '中', '3': '高' },
   audience: { public: '任何人', community: '一般成員以上', staff: '只有夥伴', admin: '只有管理員' },

@@ -98,7 +98,7 @@ export async function refreshOwnMember(profile: Profile): Promise<NameSync> {
     // 沒有變動就不寫入；每天至少寫一次，讓「上次同步」的日期是對的
     const syncedToday =
       !!profile.guild_synced_at && new Date(profile.guild_synced_at).toDateString() === new Date().toDateString()
-    const same = profile.display_name === name.trim().slice(0, 64) && (!avatar || profile.avatar_url === avatar)
+    const same = profile.display_name === name.trim().slice(0, 64) && (!avatar || profile.avatar_hidden || profile.avatar_url === avatar)
     if (same && syncedToday) return { ok: true, message }
     const { data: saved, error: saveError } = await supabase.rpc('sync_guild_member', { p_name: name, p_avatar_url: avatar })
     if (saveError || !saved) return { ok: false, message: `${message}，但寫入失敗：${saveError?.message ?? '沒有回傳資料'}` }

@@ -48,12 +48,13 @@ export async function knownPeople(members: Profile[]): Promise<DcPerson[]> {
   return [...list, ...active.map((p) => ({ id: p.discord_id, name: p.name, username: null, global_name: null, avatar_url: p.avatar_url }))]
 }
 
-/** 每查完一批就回報一次 */
-export async function findPeople(names: string[], onBatch: (found: Map<string, DcPerson[]>) => void, stopped: () => boolean) {
+/** 每查完一批就回報一次。這裡的頭像直接來自 Discord，管理員換成預設圖的人要另外拿掉 */
+export async function findPeople(names: string[], members: Profile[], onBatch: (found: Map<string, DcPerson[]>) => void, stopped: () => boolean) {
+  const hidden = new Set(members.filter((m) => m.avatar_hidden).map((m) => m.discord_id))
   for (let i = 0; i < names.length && !stopped(); i += BATCH) {
     const part = names.slice(i, i + BATCH)
     const { matches } = await callDiscordSync<{ matches?: DcPerson[][] }>('match', { names: part })
     if (!matches) throw new Error('請用新版程式重新部署 discord-sync Edge Function，才能用名字找 DC 帳號')
-    onBatch(new Map(part.map((n, j) => [n, matches[j] ?? []])))
+    onBatch(new Map(part.map((n, j) => [n, (matches[j] ?? []).map((p) => (hidden.has(p.id) ? { ...p, avatar_url: null } : p))])))
   }
 }

@@ -233,6 +233,9 @@ export default function Me() {
           <p className="muted small-text">
             名字和頭像來自 Discord，每次開啟網站或切回這個頁面都會更新成你在夜城伺服器的最新暱稱。Email 只有你自己在這裡看得到。
           </p>
+          {profile.avatar_hidden && (
+            <p className="small-text">你的頭像目前由管理員換成預設圖。換好 Discord 頭像後，請聯絡管理員恢復。</p>
+          )}
           {nameSync && (
             <p className={nameSync.ok ? 'small-text' : 'error small-text'} role="status">
               {nameSync.message}
