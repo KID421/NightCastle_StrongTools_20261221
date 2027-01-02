@@ -7,7 +7,7 @@ import { useAuth } from '../../auth/AuthProvider'
 import { colorHex } from '../../lib/colors'
 import { ymd } from '../../lib/date'
 import { projectDates } from '../../lib/projects'
-import { ticketBadge, type TicketData } from '../../lib/registration'
+import { ticketBadge, ticketUrl, type TicketData } from '../../lib/registration'
 import { useSiteAccess } from '../../lib/siteAccess'
 import { deviceTickets, removeDeviceTicket } from '../../lib/myRegs'
 import { useOpenEvents } from '../../lib/openEvents'
@@ -243,8 +243,18 @@ function DeviceRow({ r, signedIn, onChange }: { r: MyReg; signedIn: boolean; onC
   const { confirm } = useUI()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
   if (r.mine) return null
 
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(ticketUrl(r.token))
+      setCopied(true)
+      setError(null)
+    } catch {
+      setError(`無法自動複製，請長按這個網址：${ticketUrl(r.token)}`)
+    }
+  }
   const claim = async () => {
     setBusy(true)
     const { error } = await supabase.rpc('claim_registration', { p_token: r.token })
@@ -265,7 +275,12 @@ function DeviceRow({ r, signedIn, onChange }: { r: MyReg; signedIn: boolean; onC
   return (
     <>
       <div className="my-reg-device small-text">
-        <span className="muted">這張票只存在這台裝置</span>
+        <span className="muted">{signedIn ? '這張票只存在這台裝置' : '這張票只存在這台裝置，請保存票券連結，換手機也能打開'}</span>
+        {!signedIn && (
+          <button className="link-button small-text" onClick={() => void copyLink()}>
+            {copied ? '已複製' : '複製票券連結'}
+          </button>
+        )}
         {signedIn && (
           <button className="link-button small-text" disabled={busy} onClick={claim}>
             加到我的帳號

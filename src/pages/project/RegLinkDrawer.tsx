@@ -24,6 +24,8 @@ const SHOWN = 12
 export default function RegLinkDrawer({ project, onClose }: { project: Project; onClose: () => void }) {
   const { toast } = useUI()
   const members = useMembers(true)
+  /** 沒有 Discord 的人：只填名字（0101） */
+  const [guest, setGuest] = useState(false)
   const [word, setWord] = useState('')
   const [people, setPeople] = useState<DcPerson[] | null>(null)
   const [searching, setSearching] = useState(false)
@@ -69,6 +71,28 @@ export default function RegLinkDrawer({ project, onClose }: { project: Project; 
     if (mine === turn.current) setSearching(false)
   }
 
+  const makeGuest = async (e: FormEvent) => {
+    e.preventDefault()
+    const name = word.trim()
+    if (!name) return
+    const mine = reset()
+    setBusy(true)
+    const { data, error } = await supabase.rpc('staff_guest_link', { p_project: project.id, p_name: name })
+    if (mine !== turn.current) return
+    setBusy(false)
+    if (error) return setError(error.code === 'PGRST202' ? '請先在 Supabase 執行 0101_guest_reg 的 SQL。' : error.message)
+    setPick({ id: '', name, username: null, global_name: null, avatar_url: null })
+    setResult(data as LinkResult)
+  }
+  const switchTo = (to: boolean) => {
+    if (to === guest) return
+    reset()
+    setPeople(null)
+    setSearching(false)
+    setWord('')
+    setGuest(to)
+  }
+
   const choose = async (p: DcPerson) => {
     const mine = reset()
     setPick(p)
@@ -106,17 +130,26 @@ export default function RegLinkDrawer({ project, onClose }: { project: Project; 
   return (
     <Drawer title="幫成員產生報名連結" onClose={onClose}>
       <div className="reg-link">
-        <p className="muted small-text">給手機上不能用 Discord 的人。選好是哪一位，把連結用 LINE 等方式傳給對方，打開就能報名，不用登入。</p>
-        <form className="row-left" onSubmit={(e) => void search(e)}>
+        <p className="muted small-text">給手機上不能用 Discord，或沒有 Discord 的人。把連結用 LINE 等方式傳給對方，打開就能報名，不用登入。</p>
+        <div className="seg" role="group" aria-label="對方有沒有 Discord">
+          <button type="button" className={guest ? '' : 'on'} aria-pressed={!guest} onClick={() => switchTo(false)}>
+            夜城成員
+          </button>
+          <button type="button" className={guest ? 'on' : ''} aria-pressed={guest} onClick={() => switchTo(true)}>
+            沒有 DC
+          </button>
+        </div>
+        <form key={String(guest)} className="row-left" onSubmit={(e) => void (guest ? makeGuest(e) : search(e))}>
           <input
             autoFocus
-            aria-label="成員的 Discord 名稱"
-            placeholder="夜城暱稱或 Discord 名稱的開頭"
+            aria-label={guest ? '對方的名字' : '成員的 Discord 名稱'}
+            placeholder={guest ? '對方的名字或暱稱' : '夜城暱稱或 Discord 名稱的開頭'}
+            maxLength={50}
             value={word}
             onChange={(e) => setWord(e.target.value)}
           />
-          <button disabled={searching || !word.trim()}>
-            <Search size={15} /> {searching ? '找人中…' : '找人'}
+          <button disabled={searching || busy || !word.trim()}>
+            {guest ? <Link2 size={15} /> : <Search size={15} />} {guest ? '產生連結' : searching ? '找人中…' : '找人'}
           </button>
         </form>
 
@@ -165,7 +198,9 @@ export default function RegLinkDrawer({ project, onClose }: { project: Project; 
             <small className="muted">
               {result.registered
                 ? '拿到連結的人可以看票和改點餐，請只傳給本人。'
-                : `只能用 ${pick.name} 的名義報名這一場，${formatDateTime(result.expires_at!)} 前有效，報名成功就失效。請確認選對人，並只傳給本人。`}
+                : guest
+                  ? `只能報名這一場、一個人，${formatDateTime(result.expires_at!)} 前有效，報名成功就失效。再按一次會產生另一個連結，請一個人給一個。`
+                  : `只能用 ${pick.name} 的名義報名這一場，${formatDateTime(result.expires_at!)} 前有效，報名成功就失效。請確認選對人，並只傳給本人。`}
             </small>
           </div>
         )}

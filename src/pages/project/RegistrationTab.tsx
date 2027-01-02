@@ -116,6 +116,7 @@ export default function RegistrationTab({
   const [notice, setNotice] = useState(project.reg_notice ?? '')
   const [accountId, setAccountId] = useState(project.reg_account_id ?? '')
   const [waitlist, setWaitlist] = useState(project.reg_waitlist ?? false)
+  const [regOpen, setRegOpen] = useState(project.reg_open ?? false)
   const [refundPolicy, setRefundPolicy] = useState(project.reg_refund_policy ?? '')
   const [questions, setQuestions] = useState<RegQuestion[]>(project.reg_questions ?? [])
   const [codes, setCodes] = useState<DiscountCode[]>([])
@@ -135,6 +136,7 @@ export default function RegistrationTab({
     notice !== (project.reg_notice ?? '') ||
     accountId !== (project.reg_account_id ?? '') ||
     waitlist !== (project.reg_waitlist ?? false) ||
+    regOpen !== (project.reg_open ?? false) ||
     refundPolicy !== (project.reg_refund_policy ?? '') ||
     offlinePay !== (project.reg_offline_pay ?? false) ||
     offlineDays !== (project.reg_offline_days ?? 2) ||
@@ -241,6 +243,8 @@ export default function RegistrationTab({
         reg_notice: notice.trim() || null,
         reg_account_id: accountId || null,
         reg_waitlist: waitlist,
+        // 沒改就不送，還沒執行 0101 時其他設定照樣能存
+        ...(regOpen !== (project.reg_open ?? false) ? { reg_open: regOpen } : {}),
         reg_refund_policy: refundPolicy.trim() || null,
         reg_questions: qs,
         reg_offline_pay: offlinePay,
@@ -249,7 +253,15 @@ export default function RegistrationTab({
         reg_transfer_info: transferInfo.trim() || null,
       })
       .eq('id', project.id)
-    if (error) return toast(error.code === '23505' ? '這個網址代稱已經被其他活動使用' : error.message, 'error')
+    if (error)
+      return toast(
+        error.code === '23505'
+          ? '這個網址代稱已經被其他活動使用'
+          : error.code === 'PGRST204' && error.message.includes('reg_open')
+            ? '請先在 Supabase 執行 0101_guest_reg 的 SQL。'
+            : error.message,
+        'error',
+      )
     toast('已儲存報名設定')
     onProjectSaved()
   }
@@ -488,6 +500,19 @@ export default function RegistrationTab({
             onChange={(e) => setNotice(e.target.value)}
           />
           <MdPreview text={notice} />
+          <div className="settings-row">
+            <div className="settings-text">
+              <strong>免登入報名</strong>
+              <small className="muted">
+                沒有 Discord 的人也能直接報名，要填手機，同一個手機或 Email 只能報一次。無法確認是誰，可能有人亂填，適合對外公開的活動。
+                {payMethod === 'transfer' && '打開後，任何人都看得到匯款帳戶。'}
+              </small>
+            </div>
+            <label className="switch">
+              <input type="checkbox" aria-label="免登入報名" checked={regOpen} onChange={(e) => setRegOpen(e.target.checked)} />
+              <span />
+            </label>
+          </div>
           <div className="settings-row">
             <div className="settings-text">
               <strong>額滿後開放候補</strong>
@@ -747,6 +772,7 @@ export default function RegistrationTab({
                     <div className="reg-who">
                       <strong>{r.name}</strong>
                       {r.discord && <small>Discord：{r.discord}</small>}
+                      {r.reg_via && <small>{r.reg_via === 'open' ? '免登入報名' : '沒有 Discord，用夥伴給的連結'}</small>}
                       <small className="muted">{r.email}</small>
                       {categories.some((c) => r.answers?.[c.id]) && (
                         <small className="reg-answers">

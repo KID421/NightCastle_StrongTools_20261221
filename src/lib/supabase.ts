@@ -165,6 +165,8 @@ export interface Project {
   reg_account_id: string | null
   /** 報名強化（0017） */
   reg_waitlist?: boolean
+  /** 免登入報名，預設關閉（0101） */
+  reg_open?: boolean
   reg_questions?: RegQuestion[]
   reg_refund_policy?: string | null
   /** ATM／超商付款（0022） */
@@ -298,6 +300,8 @@ export interface Registration {
   transfer_proofs?: string[]
   /** 夥伴寫的內部備註（0079），格式見 lib/mentions.ts；報名者自己填的是 note */
   staff_note?: string
+  /** 沒有 Discord 帳號的報名：guest＝夥伴給的連結、open＝免登入報名（0101） */
+  reg_via?: 'guest' | 'open' | null
 }
 
 export type RefundMethod = 'card' | 'transfer' | 'cash' | 'other'

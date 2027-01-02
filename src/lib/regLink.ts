@@ -11,6 +11,8 @@ export interface RegLink {
   /** 夜城伺服器暱稱 */
   name: string
   transfer_info: string | null
+  /** 沒有 Discord 的人（0101），名字是夥伴填的 */
+  guest?: boolean
 }
 
 const key = (slug: string) => `nc_reg_link_${slug.toLowerCase()}`
