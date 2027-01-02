@@ -1,7 +1,7 @@
 import { supabase, supabaseAnonKey, supabaseUrl } from './supabase'
 
 /** 呼叫 discord-sync Edge Function；不帶 task 時同步活動與人數 */
-export async function callDiscordSync<T>(task?: 'activity' | 'match', extra: Record<string, unknown> = {}): Promise<T> {
+export async function callDiscordSync<T>(task?: 'activity' | 'match' | 'newcomers', extra: Record<string, unknown> = {}): Promise<T> {
   const { data: s } = await supabase.auth.getSession()
   let res: Response
   try {

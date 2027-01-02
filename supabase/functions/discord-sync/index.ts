@@ -1,4 +1,4 @@
-// 夜城工具人：從 Discord 同步活動與人數、統計發言次數（資料表見 0035、0036、0061、0081）
+// 夜城工具人：從 Discord 同步活動與人數、統計發言次數、檢查新成員（資料表見 0035、0036、0061、0081、0095）
 //
 // 誰會呼叫：
 //   - 資料庫排程每天一次，帶 x-sync-key
@@ -12,6 +12,8 @@
 //
 //   - 管理員在「活躍成員」按「更新排行」，POST 的內容是 {"task":"activity"}，只統計發言次數
 //   - 夥伴在邀請名單按「找 DC 帳號」，POST {"task":"match","names":[...]}，用名字開頭找夜城的成員，結果只回傳、不保存
+//   - 管理員在「可疑新成員」按「立即檢查」，POST {"task":"newcomers"}，只檢查新成員
+// 新成員檢查（0095）需要 Server Members Intent；成員清單只在記憶體裡比對，只保存符合線索的人，不看發言，也不會踢人。
 // 讀活動、頻道權限、人數，以及開啟網站的人自己的暱稱與頭像。
 // 發言統計（0081）只數公開頻道裡誰在哪一天發了幾則，不存內容也不存頻道；機器人沒有 Message Content Intent，
 // Discord 給的訊息內容本來就是空白，如果有人把它打開，統計會停止。名稱只查排行前面的人。
@@ -28,6 +30,7 @@ const BUCKET = 'project-photos'
 const VIEW_CHANNEL = 1n << 10n
 const ADMINISTRATOR = 1n << 3n
 const MESSAGE_CONTENT_FLAGS = (1n << 18n) | (1n << 19n)
+const GUILD_MEMBERS_FLAGS = (1n << 14n) | (1n << 15n)
 
 function config() {
   return {
@@ -440,6 +443,116 @@ async function activity(budgetMs: number) {
   }
 }
 
+/* ---------- 可疑新成員（0095） ---------- */
+
+const WATCH_DAYS = 30
+const accountTime = (id: string) => Number((BigInt(id) >> 22n) + DISCORD_EPOCH)
+
+/** 名字去掉數字、符號後剩下的部分，太短就不比 */
+function nameKey(name: string | null | undefined): string | null {
+  const key = (name ?? '').normalize('NFKC').toLowerCase().replace(/[^\p{L}]/gu, '')
+  return [...key].length >= (/\p{Script=Han}/u.test(key) ? 3 : 5) ? key : null
+}
+
+/**
+ * 從完整成員清單找出最近 30 天加入、值得看一下的人。線索都是 Discord 上看得到的事實：
+ *   young 加入時帳號建立不到 30 天（n＝天數）、noavatar 沒有頭像、burst 10 分鐘內至少 5 人一起加入（n＝人數）、
+ *   similar 名字和其他新成員幾乎一樣（n＝其他幾位）、norole 加入滿 3 天還沒有身分組（n＝天數）
+ * 帳號不到 7 天單獨就列出，其他要符合兩項以上。
+ */
+export function findNewcomers(members: Any[], guildId: string, now = Date.now()) {
+  const humans = members.filter((m) => m.user && !m.user.bot && m.joined_at)
+  // 大部分的人本來就沒有身分組時，這項沒有意義
+  const rolesMatter = humans.filter((m) => m.roles?.length).length > humans.length / 2
+  const fresh = humans
+    .map((m) => ({ m, joined: Date.parse(m.joined_at) }))
+    .filter((x) => x.joined > now - WATCH_DAYS * DAY)
+    .sort((a, b) => a.joined - b.joined)
+
+  const burst = fresh.map(() => 0)
+  for (let from = 0, to = 0; from < fresh.length; from++) {
+    while (to < fresh.length && fresh[to].joined - fresh[from].joined <= 10 * 60_000) to++
+    if (to - from >= 5) for (let i = from; i < to; i++) burst[i] = Math.max(burst[i], to - from)
+  }
+
+  const byName = new Map<string, Set<string>>()
+  const keysOf = (m: Any) =>
+    [...new Set([m.nick, m.user.global_name, m.user.username].map(nameKey))].filter((k): k is string => k !== null)
+  for (const { m } of fresh) for (const k of keysOf(m)) byName.set(k, (byName.get(k) ?? new Set()).add(m.user.id))
+
+  const people = fresh.flatMap(({ m, joined }, i) => {
+    const created = accountTime(m.user.id)
+    const age = Math.max(0, Math.floor((joined - created) / DAY))
+    const stayed = Math.floor((now - joined) / DAY)
+    const similar = new Set(keysOf(m).flatMap((k) => [...byName.get(k)!])).size - 1
+    const reasons: { k: string; n?: number }[] = []
+    if (age < 30) reasons.push({ k: 'young', n: age })
+    if (!m.user.avatar && !m.avatar) reasons.push({ k: 'noavatar' })
+    if (burst[i]) reasons.push({ k: 'burst', n: burst[i] })
+    if (similar > 0) reasons.push({ k: 'similar', n: similar })
+    if (rolesMatter && !m.roles?.length && stayed >= 3) reasons.push({ k: 'norole', n: stayed })
+    if (age >= 7 && reasons.length < 2) return []
+    return [
+      {
+        id: m.user.id as string,
+        name: m.nick ?? m.user.global_name ?? m.user.username,
+        username: m.user.username,
+        avatar_url: m.avatar
+          ? `${CDN}/guilds/${guildId}/users/${m.user.id}/avatars/${m.avatar}.png?size=128`
+          : m.user.avatar
+            ? `${CDN}/avatars/${m.user.id}/${m.user.avatar}.png?size=128`
+            : null,
+        created_on: new Date(created).toISOString(),
+        joined_at: m.joined_at,
+        reasons,
+      },
+    ]
+  })
+  return { people, checked: fresh.length }
+}
+
+/** 讀成員清單、找出可疑的新成員並存起來。清單沒讀完整就不更新，避免誤以為有人離開 */
+async function newcomers(budgetMs: number) {
+  const until = Date.now() + budgetMs
+  let settings: Any
+  try {
+    ;[settings] = await db('discord_sync?select=newcomers_enabled')
+  } catch {
+    throw new HttpError(400, '請先在 Supabase 執行 0095_newcomers')
+  }
+  if (!settings?.newcomers_enabled) return { enabled: false, found: 0, added: 0 }
+  try {
+    if (!config().token) throw new HttpError(400, '還沒設定 DISCORD_BOT_TOKEN')
+    const app = await discord('/applications/@me')
+    if ((BigInt(app.flags_new ?? app.flags ?? 0) & GUILD_MEMBERS_FLAGS) === 0n)
+      throw new HttpError(400, '還沒打開 Server Members Intent，請到 Discord Developer Portal 的 Bot 頁打開並儲存，再按「立即檢查」')
+    const [appSettings] = await db('app_settings?select=discord_guild_id')
+    const guildId = appSettings?.discord_guild_id
+    if (!guildId) throw new HttpError(400, '還沒填夜城伺服器 ID，請先到「通知設定」填寫')
+
+    const members: Any[] = []
+    for (let after = '0'; ; ) {
+      if (Date.now() > until) throw new HttpError(503, '成員太多，這次沒讀完，請稍後再試')
+      const page: Any[] = await discord(`/guilds/${guildId}/members?limit=1000&after=${after}`, true)
+      members.push(...page)
+      if (page.length < 1000) break
+      after = page.reduce((x, m) => (newer(m.user.id, x) ? m.user.id : x), after)
+    }
+    const here = new Set(members.map((m) => m.user.id))
+    const saved: Any[] = await db('discord_newcomers?select=discord_id')
+    const gone = saved.map((x) => x.discord_id).filter((id) => !here.has(id))
+    const { people, checked } = findNewcomers(members, guildId)
+    const added = await rpc('discord_newcomers_apply', { p_people: people, p_gone: gone, p_checked: checked })
+    return { enabled: true, found: people.length, added }
+  } catch (e) {
+    await db('discord_newcomers_state?id=eq.true', {
+      method: 'PATCH',
+      body: JSON.stringify({ error: (e as Error).message.slice(0, 500) }),
+    }).catch(() => {})
+    throw e
+  }
+}
+
 export async function handler(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   if (req.method === 'GET') {
@@ -461,10 +574,12 @@ export async function handler(req: Request): Promise<Response> {
     if (task === 'match') return json({ matches: await matchNames(body.names) })
     // 統計的錯誤記在自己的狀態裡，不影響活動與人數的同步狀態
     if (task === 'activity') return json({ activity: await activity(45_000) })
+    if (task === 'newcomers') return json({ newcomers: await newcomers(60_000) })
     allowed = true
     await removeImportedPosts()
     const result = await sync()
-    // 每天的排程順便更新發言次數
+    // 每天的排程順便檢查新成員、更新發言次數
+    if (caller === 'cron' && result.enabled) await newcomers(30_000).catch((e) => console.error(e))
     if (caller === 'cron' && result.enabled) await activity(60_000).catch((e) => console.error(e))
     return json(result)
   } catch (e) {

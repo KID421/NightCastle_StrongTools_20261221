@@ -2434,6 +2434,17 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
   .engage-table td:nth-child(8) { grid-area: 2 / 4 / 3 / 6; justify-self: end; }
   .engage-table td[data-label]::before { content: attr(data-label) ' '; }
 }
+.newcomer-tabs { align-self: flex-start; }
+.newcomers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.newcomers li { display: flex; align-items: center; gap: 0.8rem; padding: 0.8rem 1rem; margin: 0; }
+.newcomers .avatar { flex: none; }
+.newcomer-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.25rem; overflow-wrap: anywhere; }
+.newcomer-text .chips { margin: 0.15rem 0 0; }
+.newcomer-acts { display: flex; align-items: center; gap: 0.4rem; flex: none; }
+@media (max-width: 720px) {
+  .newcomers li { flex-wrap: wrap; align-items: flex-start; }
+  .newcomer-acts { width: 100%; justify-content: flex-end; }
+}
 .match { display: flex; flex-direction: column; gap: 0.7rem; }
 .match .panel-head, .match p, .match h4 { margin: 0; }
 .match h4 { font-size: 0.9rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
