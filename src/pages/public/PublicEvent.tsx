@@ -290,12 +290,12 @@ export default function PublicEvent() {
           <div className="panel my-regs-login">
             <div>
               <strong>{link.name}，直接填資料就能報名</strong>
-              <p className="muted small-text">這是機器人給你的專用連結，不用登入，報名成功後就會失效。請不要傳給別人。</p>
+              <p className="muted small-text">這是你的專用連結，不用登入，報名成功後就會失效。請不要傳給別人。</p>
             </div>
           </div>
         )}
         {ev.open && !authLoading && !session && linkInfo === 'bad' && (
-          <p className="error">這個專用連結已經用過或過期了，請回 Discord 再按一次「報名與點餐」。</p>
+          <p className="error">這個專用連結已經用過或過期了，請回 Discord 再按一次「報名與點餐」，或請夥伴重新給你一個。</p>
         )}
         {ev.open && !authLoading && !session && (linkInfo === undefined || linkInfo === 'bad') && <RegPanelHint />}
         {ev.open && !authLoading && !session && (linkInfo === undefined || linkInfo === 'bad') && (

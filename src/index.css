@@ -2459,6 +2459,11 @@ html.street-lock, html.street-lock body { overflow: hidden; overscroll-behavior:
 .match-option > span:not(.avatar) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .match-search { display: flex; gap: 0.3rem; }
 .match-search input { width: 9rem; padding: 0.22rem 0.5rem; font-size: 0.86rem; }
+.reg-link { display: flex; flex-direction: column; gap: 0.9rem; }
+.reg-link p { margin: 0; }
+.reg-link form input { flex: 1; min-width: 0; }
+.reg-link-result { display: flex; flex-direction: column; gap: 0.7rem; }
+.reg-link-url { overflow-wrap: anywhere; user-select: all; font-size: 0.82rem; }
 .match-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.6rem 0 0.2rem; background: var(--panel); border-top: 1px solid var(--line); }
 @media (max-width: 640px) { .match li { grid-template-columns: 1fr; } }
 
